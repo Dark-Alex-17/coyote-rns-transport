@@ -295,7 +295,7 @@ included from `rns_1_6_2_stamps.rs`, which pins that cancelling one token
 leaves an independent grind running and that one `GrindOptions` value serves
 back-to-back grinds.
 
-Fork commits `fa7ae9a1`, `f077dfac`, `3a19aec7`, `fb6ac7d3`, `e0830697` and `2be1864d`: R4, stamp policy.
+Fork commits `fa7ae9a1`, `f077dfac`, `3a19aec7`, `fb6ac7d3`, `e0830697`, `2be1864d` and `0556922b`: R4, stamp policy.
 The stamp settings of Python `Transport` at RNS 1.6.2
 (`RNS/Transport.py:192-206`) as a `StampPolicy` value in
 `src/stamp_parts/policy.rs`, stored on `TransportConfig` with an optional

@@ -35,8 +35,8 @@ R3 is stamp grinder, R4 is stamp policy, R5 is announce receive. The `ci macos r
 commits `d4cfa857`, `f3e5e1e1`, `06da6014` and `9287dd1b`. The `stamp
 grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 `29d2edd4` and `25199e62`. The `stamp policy` patch is fork commits
-`fa7ae9a1`, `f077dfac` and `3a19aec7`. The `announce receive` patch is fork
-commits `428bac07`.
+`fa7ae9a1`, `f077dfac`, `3a19aec7` and `fb6ac7d3`. The `announce receive`
+patch is fork commits `428bac07` and `996becef`.
 
 | File | Patch |
 | --- | --- |
@@ -289,7 +289,7 @@ included from `rns_1_6_2_stamps.rs`, which pins that cancelling one token
 leaves an independent grind running and that one `GrindOptions` value serves
 back-to-back grinds.
 
-Fork commits `fa7ae9a1`, `f077dfac` and `3a19aec7`: R4, stamp policy.
+Fork commits `fa7ae9a1`, `f077dfac`, `3a19aec7` and `fb6ac7d3`: R4, stamp policy.
 The stamp settings of Python `Transport` at RNS 1.6.2
 (`RNS/Transport.py:192-206`) as a `StampPolicy` value in
 `src/stamp_parts/policy.rs`, stored on `TransportConfig` with an optional
@@ -327,12 +327,13 @@ six, finds item ends with literals and comments removed and fails on a
 `policy_default.rs` is now always included and asserts the branch the build
 has; and `rngit_parts/periodic_cleanup_tests.rs` and the `lxmf-runtime`
 example `in_process_sdk_benchmark.rs` set `StampPolicy::disabled()`.
-The scanner ends a braceless `#[cfg(test)]` item only at a `;` or `,`
-outside brackets and, for a site that binds the config, requires the pin on
-that binding; the `lxmf-runtime` unit tests that build a transport
-(`src/tests.rs`, `src/tests_link_delivery.rs`) set `StampPolicy::disabled()`.
+The fourth commit, `fb6ac7d3`, makes the scanner end a braceless
+`#[cfg(test)]` item only at a `;` or `,` outside brackets and, for a site
+that binds the config, require the pin on that binding; the `lxmf-runtime`
+unit tests that build a transport (`src/tests.rs`,
+`src/tests_link_delivery.rs`) set `StampPolicy::disabled()`.
 
-Fork commit `428bac07`: R5, announce receive.
+Fork commits `428bac07` and `996becef`: R5, announce receive.
 Received RNS 1.6.2 announce stamps (`RNS/Identity.py:840-897` at Python
 Reticulum commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`): the 18-byte
 block at the end of the app data is decoded, its stamp checked at the

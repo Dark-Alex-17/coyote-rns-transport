@@ -6,6 +6,8 @@
 //! The scan is textual. A site is a line holding `TransportConfig::new(` (and, under
 //! `crates/libs/rns-transport/tests/`, `TransportConfig::default(`); it is pinned when
 //! `set_stamp_policy(` appears on that line or within the `PIN_WINDOW` lines after it.
+//! When the site line binds the config (`let mut config = TransportConfig::new(`), the
+//! pin must be `config.set_stamp_policy(`, so a neighbouring site's pin does not count.
 //! In the app crates only production code is scanned, and code is test code when:
 //! - a path segment has `test` or `tests` as an underscore-separated word (`tests/`,
 //!   `foo_tests.rs`, `bar_tests_parts/`, `test_links.rs`);
@@ -95,11 +97,25 @@ fn scanner_flags_an_unpinned_production_config_and_skips_test_code() {
                          config.set_stamp_policy(StampPolicy::disabled());\n";
     assert!(pinned(pinned_source, 0));
 
+    let neighbour_pin = "let mut first = TransportConfig::new(\"a\", &id, true);\n\
+                         let mut second = TransportConfig::new(\"b\", &id, true);\n\
+                         second.set_stamp_policy(StampPolicy::disabled());\n";
+    assert!(!pinned(neighbour_pin, 0));
+    assert!(pinned(neighbour_pin, 1));
+
     let cfg_test = "fn start() {}\n#[cfg(test)]\nmod tests {\n    fn t() {\n        \
                     Transport::new(TransportConfig::new(\"a\", &id, true));\n    }\n}\n\
                     fn after() {}\n";
     let marks = test_code_lines(cfg_test);
     assert_eq!(marks, [false, true, true, true, true, true, true, false]);
+
+    let cfg_test_fn = "#[cfg(test)]\nfn helper(a: u8, b: u8) {\n    \
+                       TransportConfig::new(\"a\", &id, true);\n}\nfn after() {}\n";
+    assert_eq!(test_code_lines(cfg_test_fn), [true, true, true, true, false]);
+
+    let cfg_test_field = "struct S {\n    #[cfg(test)]\n    map: HashMap<u8, u8>,\n    \
+                          next: u8,\n}\n";
+    assert_eq!(test_code_lines(cfg_test_field), [false, true, true, false, false]);
 
     let fragment =
         "#[tokio::test]\nasync fn t() {\n    TransportConfig::new(\"a\", &id, true);\n}\n";
@@ -134,7 +150,22 @@ fn config_sites(source: &str, patterns: &[&str]) -> Vec<usize> {
 }
 
 fn pinned(source: &str, site: usize) -> bool {
-    source.lines().skip(site).take(PIN_WINDOW + 1).any(|text| text.contains("set_stamp_policy("))
+    let site_line = source.lines().nth(site).unwrap_or_default();
+    let pin = match config_binding(site_line) {
+        Some(binding) => format!("{binding}.set_stamp_policy("),
+        None => "set_stamp_policy(".to_owned(),
+    };
+    source.lines().skip(site).take(PIN_WINDOW + 1).any(|text| text.contains(&pin))
+}
+
+/// The variable a `let [mut] <ident> = TransportConfig::...(` site line binds.
+fn config_binding(line: &str) -> Option<&str> {
+    let rest = line.trim_start().strip_prefix("let ")?;
+    let rest = rest.strip_prefix("mut ").unwrap_or(rest);
+    let (binding, value) = rest.split_once('=')?;
+    let binding = binding.trim();
+    let is_ident = !binding.is_empty() && binding.chars().all(|c| c.is_alphanumeric() || c == '_');
+    (is_ident && value.trim_start().starts_with("TransportConfig::")).then_some(binding)
 }
 
 fn test_code_lines(source: &str) -> Vec<bool> {
@@ -165,19 +196,27 @@ fn test_code_lines(source: &str) -> Vec<bool> {
 
 /// The last line of the item starting at `start`: the line whose closing brace balances
 /// the item's first opening brace, or the line ending a braceless item (a `use`, an
-/// out-of-line `mod`, a struct field) with `;` or `,`. Panics when the file ends first.
+/// out-of-line `mod`, a struct field) with a `;` or `,` outside any `()`, `[]` or `<>`
+/// (so a parameter list or a generic argument list does not end it). Panics when the
+/// file ends first.
 fn item_end(lines: &[String], start: usize) -> usize {
     let mut depth = 0_i64;
+    let mut nesting = 0_i64;
     let mut opened = false;
     for (index, text) in lines.iter().enumerate().skip(start) {
-        for byte in text.bytes() {
+        let bytes = text.as_bytes();
+        for (at, byte) in bytes.iter().enumerate() {
+            let arrow = at > 0 && matches!(bytes[at - 1], b'-' | b'=');
             match byte {
                 b'{' => {
                     depth += 1;
                     opened = true;
                 }
                 b'}' => depth -= 1,
-                b';' | b',' if !opened => return index,
+                b'(' | b'[' | b'<' if !opened => nesting += 1,
+                b')' | b']' if !opened => nesting -= 1,
+                b'>' if !opened && !arrow => nesting -= 1,
+                b';' | b',' if !opened && nesting <= 0 => return index,
                 _ => {}
             }
         }

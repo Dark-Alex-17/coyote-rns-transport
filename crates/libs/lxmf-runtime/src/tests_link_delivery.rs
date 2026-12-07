@@ -4,8 +4,7 @@
 #[tokio::test]
 async fn link_delivery_without_path_fails_before_the_first_activation_wait() {
     let identity = rns_transport::identity::PrivateIdentity::new_from_rand(OsRng);
-    let transport =
-        Transport::new(TransportConfig::new("lxmf-runtime-link-no-path-test", &identity, false));
+    let transport = unstamped_transport("lxmf-runtime-link-no-path-test", &identity, false);
     let mut iface = transport.iface_manager().lock().await.new_channel(4);
     let remote = *rns_transport::identity::PrivateIdentity::new_from_rand(OsRng).as_identity();
     let destination = rns_transport::destination::DestinationDesc {
@@ -49,8 +48,7 @@ async fn link_delivery_without_path_fails_before_the_first_activation_wait() {
 #[tokio::test]
 async fn link_delivery_waits_for_a_path_that_vanished_between_attempts() {
     let identity = rns_transport::identity::PrivateIdentity::new_from_rand(OsRng);
-    let transport =
-        Transport::new(TransportConfig::new("lxmf-runtime-link-path-lost-test", &identity, false));
+    let transport = unstamped_transport("lxmf-runtime-link-path-lost-test", &identity, false);
     let mut iface = transport.iface_manager().lock().await.new_channel(4);
     let mut remote = SingleInputDestination::new(
         rns_transport::identity::PrivateIdentity::new_from_rand(OsRng),

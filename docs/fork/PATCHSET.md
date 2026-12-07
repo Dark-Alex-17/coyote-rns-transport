@@ -35,9 +35,9 @@ R3 is stamp grinder, R4 is stamp policy, R5 is announce receive. The `ci macos r
 commits `d4cfa857`, `f3e5e1e1`, `06da6014` and `9287dd1b`. The `stamp
 grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 `29d2edd4` and `25199e62`. The `stamp policy` patch is fork commits
-`fa7ae9a1`, `f077dfac`, `3a19aec7`, `fb6ac7d3`, `e0830697` and `2be1864d`.
-The `announce receive` patch is fork commits `428bac07`, `996becef`,
-`4285db02`, `2be1864d` and `a0a4672b`.
+`fa7ae9a1`, `f077dfac`, `3a19aec7`, `fb6ac7d3`, `e0830697`, `2be1864d` and
+`0556922b`. The `announce receive` patch is fork commits `428bac07`,
+`996becef`, `4285db02`, `2be1864d`, `a0a4672b` and `ee251ad7`.
 
 | File | Patch |
 | --- | --- |
@@ -345,14 +345,14 @@ cleanup pin its reason.
 The sixth commit, `2be1864d`, states the scanner's reach: sites outside the
 scanned roots are not checked and rely on the `test-harness-legacy-stamps`
 default or a pin set by hand.
-The scanner then counts production `TransportConfig::default(` sites with
+The seventh commit, `0556922b`, counts production `TransportConfig::default(` sites with
 the `TransportConfig::new(` ones, requires no identifier byte before a bound
 pin so `other_config.set_stamp_policy(` does not pin `config`, reads test
 attributes from code only, and holds `.github/workflows/ci.yml` to a
 `cargo test -p coyote-rns-transport --tests` step without `--all-features`,
 the only gate of the `python_1_6_2()` default pin.
 
-Fork commits `428bac07`, `996becef`, `4285db02`, `2be1864d` and `a0a4672b`: R5, announce receive.
+Fork commits `428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b` and `ee251ad7`: R5, announce receive.
 Received RNS 1.6.2 announce stamps (`RNS/Identity.py:840-897` at Python
 Reticulum commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`): the 18-byte
 block at the end of the app data is decoded, its stamp checked at the

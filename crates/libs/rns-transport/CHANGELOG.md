@@ -356,7 +356,7 @@ Removed) bullet of its own, marked as such.
   and asserts `python_1_6_2()` without the feature and `disabled()` with
   it; and `rngit_parts/periodic_cleanup_tests.rs` and the in-process SDK
   benchmark example and the transport-building unit tests of
-  `lxmf-runtime` (`src/tests.rs`, `src/tests_link_delivery.rs`) set
+  `lxmf-runtime` (its `tests` and `tests_link_delivery` modules) set
   `StampPolicy::disabled()` explicitly.
 
 ## 0.18.5 - 2026-11-23

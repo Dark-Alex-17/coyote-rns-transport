@@ -375,7 +375,8 @@ impl Transport {
     }
 
     /// Removes the paths to the registered output destinations of `identity`. Their
-    /// link costs stay, since they remain output destinations.
+    /// link costs stay while they remain output destinations; one deregistered while
+    /// this call waits for the handler lock loses its cost with its path.
     pub async fn expire_paths_for_identity(&self, identity: &AddressHash) -> usize {
         let destinations = {
             let handler = self.handler.lock().await;

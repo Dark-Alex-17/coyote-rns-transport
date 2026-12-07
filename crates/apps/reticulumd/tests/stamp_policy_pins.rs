@@ -11,7 +11,10 @@
 //! (`let mut config = TransportConfig::new(`) or on the line before
 //! (`let mut config =` then `TransportConfig::new(`), the pin must be
 //! `config.set_stamp_policy(`, so a neighbouring site's pin does not count.
-//! Transports built outside the scanned roots pin their policy by hand.
+//! Transports built outside the scanned roots are not checked: tests of the crates
+//! whose `[dev-dependencies]` enable `test-harness-legacy-stamps` get `disabled()`
+//! from the default, and the rngit periodic cleanup test, the lxmf-runtime unit tests
+//! and the lxmf-runtime SDK benchmark also pin it by hand.
 //! In the app crates only production code is scanned, and code is test code when:
 //! - a path segment has `test` or `tests` as an underscore-separated word (`tests/`,
 //!   `foo_tests.rs`, `bar_tests_parts/`, `test_links.rs`);

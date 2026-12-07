@@ -1694,10 +1694,11 @@ parity ledger; the `docs/status/*` matrices are not updated per fork task.
   seconds behind a slow radio hop (about 3.3 s at 1200 bps);
   `shared_instance_rpc::first_hop_timeout` reads rnsd's figure for a caller
   that wants to close that gap itself.
-- `Transport::remote_link_cost` is kept in memory only and is forgotten
-  when the destination's path is removed, so it is `None` after a restart or
-  a path expiry until the destination announces again. Python stores the
-  announced link cost with its known destinations and persists it
+- `Transport::remote_link_cost` is kept in memory only: it is dropped once
+  the destination has neither a path nor a registered output destination,
+  or by `deregister_destination`, and is `None` after a restart until the
+  destination announces again. Python stores the announced link cost with
+  its known destinations and persists it
   (`RNS/Identity.py:109-124`, `:202-211`, at RNS 1.6.2, commit `88bbf939`).
 - No policy turns received stamp checking off: every `StampPolicy`,
   `disabled()` included, strips a valid stamp block from the announced app

@@ -268,9 +268,9 @@ Removed) bullet of its own, marked as such.
   `transport/announce_parts/stamp_admission.rs`) is validated at the
   policy's `destination_cost()`; when the policy `enforces()` an unstamped
   or under-stamped announce is dropped with a debug log naming the
-  destination and the reason, before it touches any table, and otherwise
-  it is admitted with its app data unchanged. A cached path announce
-  restored from disk is still checked by `DestinationAnnounce::validate`
+  destination and the reason, before it touches any table; a policy that
+  does not enforce admits it with its app data unchanged. A cached path
+  announce restored from disk is still checked by `DestinationAnnounce::validate`
   but never dropped for its stamp, as Python restores without validating
   (`RNS/Transport.py:579-600`). The new `Transport::remote_link_cost`
   (`transport/announce_parts/remote_link_costs.rs`) returns the link cost
@@ -362,7 +362,9 @@ Removed) bullet of its own, marked as such.
   line before the call) needs `config.set_stamp_policy(`, so a
   neighbouring site's pin does not count. It scans
   `crates/apps/reticulumd/src` and `crates/apps/rns-tools/src` outside test
-  code, and this crate's `tests/`; pins elsewhere are set by hand;
+  code, and this crate's `tests/`; elsewhere, tests of crates whose
+  `[dev-dependencies]` enable `test-harness-legacy-stamps` take
+  `disabled()` from the default and are not checked;
   `crates/apps/reticulumd/tests/stamp_policy_legacy_feature.rs` pins that
   with the `test-harness-legacy-stamps` feature `StampPolicy::default()`,
   `TransportConfig::default()` and `TransportConfig::new` yield

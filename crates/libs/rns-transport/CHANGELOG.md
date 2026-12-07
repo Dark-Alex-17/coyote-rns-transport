@@ -49,12 +49,16 @@ Removed) bullet of its own, marked as such.
   bytes, with `admits` and `to_be_bytes`), compared as 256-bit big-endian
   integers without a bigint dependency; `stamp_workblock(material,
   expand_rounds)`, which returns the material for 0 rounds as network
-  stamps use it and the legacy HKDF expansion otherwise; the fractional
+  stamps use it and the legacy HKDF expansion otherwise, growing per round
+  with its rustdoc stating the `256 * expand_rounds` bytes and HKDF rounds
+  a caller must bound; the fractional
   `stamp_value`, the integer `stamp_value_legacy` and `stamp_valid`, each
   pure function and `Target` method `#[must_use]`. Peer
   input never panics: where Python raises on a NaN or infinite cost,
-  `cost_to_fp` maps NaN and negative infinity to 0 and positive infinity to
-  the cap, and where Python asserts on a fixed-point cost above the cap,
+  `cost_to_fp` maps negative infinity to 0 and NaN and positive infinity to
+  the cap, so a NaN required cost fails closed to the hardest target rather
+  than admitting every stamp, and where Python asserts on a fixed-point
+  cost above the cap,
   `target_from_fp` returns `None`. The fixture
   `crates/libs/test-support/fixtures/rns_1_6_2_stamps.json` is written by
   `tools/scripts/generate_rns_1_6_2_stamp_vectors.py --reference <checkout>`
@@ -73,20 +77,48 @@ Removed) bullet of its own, marked as such.
   announce ext's low-byte-first link cost and the resource request's
   `HASHMAP_IS_EMPTY` byte read from the fixture),
   `stamp_parts/tests.rs` (the `TAB` assertions of `RNS/Stamps.py:909-913`,
-  non-finite and above-cap inputs, and at least 80 chosen products run
+  non-finite inputs with NaN at the cap's target, above-cap inputs, and at
+  least 80 chosen products run
   through Python's own value code), `rns_1_6_2_stamps_parts/python_verify.rs`
   (ignored without the checkout: Rust stamps accepted and an understamped
-  one rejected by the pinned Python validator),
+  one rejected by the pinned Python validator, each searched within
+  `1 << (ceil(cost) + 6)` candidates),
   `tests/rns_1_6_2_stamps_probe.rs` (cost 0, clamping to the cap's
   single-bit target, above-cap peer cost bytes and workblock rounds;
   ignored without the checkout: fresh edge inputs equal in Rust and the
-  pinned Python module imported from the checkout, empty material
+  pinned Python module imported from the checkout, with stamps searched
+  within the same bound, empty material
   expanded included, the `--verify` dispatcher refusing unknown kinds and
   understamped records, and `--check` rejecting a hand-edited fixture) and
   `tests/rns_1_6_2_stamps_sweep.rs` (ignored without the checkout: every
   capped fixed-point target, every two-byte cost encoding, every half step
   of the cost rounding and thousands of drawn stamps equal in Rust and the
   pinned Python module).
+- A blocking stamp grinder in the `stamp` module (`stamp_parts/grind.rs`,
+  `stamp_parts/grind_key.rs`), Python Reticulum 1.6.2's
+  `generate_stamp` and `generate_stamped_key` (`RNS/Stamps.py:282-326`,
+  `:331-360`, `:394-423`): `generate_stamp(material, cost, expand_rounds,
+  length, &options)` returns a random 14-byte network or 32-byte discovery
+  stamp (the `#[non_exhaustive]` `StampLength`) with its `stamp_value`, and
+  `generate_stamped_key(material, cost, &options)` an X25519 `StampedKey`
+  whose public key is the stamp, with the secret, public key and value
+  behind accessors and a `Debug` that omits the secret. `GrindOptions`
+  (private fields, `with_max_workers` clamping 0 to 1 and defaulting to the
+  available parallelism, `with_deadline`, `with_cancel`) and the cloneable
+  `CancelToken` bound the work; both calls block on scoped worker threads,
+  stop every worker once one finds a result, check cancel and deadline
+  every 1024 hashes or 8 keys, and return the `#[non_exhaustive]`
+  `GrindOutcome` (`Found`, `Cancelled`, `DeadlineExpired`) or the
+  `#[non_exhaustive]` `GrindError` (`InvalidCost` for NaN or a cost outside
+  `0..=STAMP_COST_CAP` where Python raises `ValueError`, `Spawn`,
+  `WorkerPanicked`). The rustdoc says to call them from
+  `tokio::task::spawn_blocking` or a dedicated thread. Pinned by
+  `stamp_parts/grind_tests.rs` (a cost-16 network stamp, a 20-round
+  discovery stamp and a cost-12.5 key that validate with `stamp_valid`,
+  cancel and deadline stopping both grinds within 100 ms, an already
+  cancelled token, 0 workers clamped, invalid costs as errors, and a
+  `current_thread` Tokio runtime that keeps ticking while a grind runs on
+  `spawn_blocking`).
 
 ### Changed
 

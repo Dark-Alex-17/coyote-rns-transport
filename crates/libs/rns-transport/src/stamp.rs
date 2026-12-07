@@ -4,9 +4,18 @@
 //! Costs are carried as 8.8 fixed point (`COST_FP` steps per unit). A stamp is valid at a
 //! cost when `sha256(workblock || stamp)`, read as a big-endian integer, is at or below
 //! the cost's [`Target`].
+//!
+//! [`generate_stamp`] and [`generate_stamped_key`] grind stamps on blocking worker threads.
 
 #[path = "stamp_parts/cost.rs"]
 mod cost;
+#[path = "stamp_parts/grind.rs"]
+mod grind;
+#[path = "stamp_parts/grind_key.rs"]
+mod grind_key;
+#[cfg(test)]
+#[path = "stamp_parts/grind_tests.rs"]
+mod grind_tests;
 #[path = "stamp_parts/tab.rs"]
 mod tab;
 #[path = "stamp_parts/target.rs"]
@@ -21,6 +30,8 @@ pub use cost::{
     cost_from_bytes, cost_from_fp, cost_to_bytes, cost_to_fp, fp_from_bytes, fp_to_bytes,
     quantize_cost,
 };
+pub use grind::{generate_stamp, CancelToken, GrindError, GrindOptions, GrindOutcome, StampLength};
+pub use grind_key::{generate_stamped_key, StampedKey};
 pub(crate) use tab::TAB;
 pub use target::{target_from_cost, target_from_fp, Target};
 pub use value::{stamp_valid, stamp_value, stamp_value_legacy, stamp_workblock};

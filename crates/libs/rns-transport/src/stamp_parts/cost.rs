@@ -3,12 +3,15 @@ use super::{COST_FP, MAX_COST_FP};
 /// Fixed-point form of `cost`: `floor(cost * 256 + 0.5)` clamped to `0..=MAX_COST_FP`
 /// (`RNS/Stamps.py:915-917`).
 ///
-/// Python raises on NaN and infinities; here NaN and negative infinity give 0 and
-/// positive infinity gives `MAX_COST_FP`, so a peer-supplied cost never panics.
+/// Python raises on NaN and infinities; here negative infinity gives 0 and NaN and
+/// positive infinity give `MAX_COST_FP`, so a peer-supplied cost never panics and a NaN
+/// required cost fails closed to the hardest target instead of admitting every stamp.
 #[must_use]
 pub fn cost_to_fp(cost: f64) -> u16 {
     let scaled = (cost * f64::from(COST_FP) + 0.5).floor();
-    if scaled.is_nan() || scaled <= 0.0 {
+    if scaled.is_nan() {
+        MAX_COST_FP
+    } else if scaled <= 0.0 {
         0
     } else if scaled >= f64::from(MAX_COST_FP) {
         MAX_COST_FP

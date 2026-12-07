@@ -12,6 +12,10 @@ const WORKBLOCK_EXPAND_CHUNK: usize = 256;
 /// it. Otherwise each round `n` appends
 /// `HKDF-SHA256(len=256, ikm=material, salt=sha256(material || msgpack(n)), info=b"")`.
 ///
+/// The expanded workblock holds `256 * expand_rounds` bytes and costs one HKDF expansion
+/// per round, so callers bound `expand_rounds` themselves; Python's legacy discovery
+/// stamps use 20 (`RNS/Discovery.py:79`).
+///
 /// Migrating from the removed `discovery::announce::stamp_workblock`: the result is the
 /// same for `expand_rounds > 0`, but 0 rounds now returns the material where the old
 /// function returned an empty workblock.
@@ -20,9 +24,7 @@ pub fn stamp_workblock(material: &[u8], expand_rounds: u32) -> Vec<u8> {
     if expand_rounds == 0 {
         return material.to_vec();
     }
-    let capacity = usize::try_from(expand_rounds)
-        .map_or(usize::MAX, |rounds| rounds.saturating_mul(WORKBLOCK_EXPAND_CHUNK));
-    let mut workblock = Vec::with_capacity(capacity);
+    let mut workblock = Vec::new();
     for round in 0..expand_rounds {
         let packed_round = rmp_serde::to_vec(&round).expect("u32 msgpack encoding is infallible");
         let salt = Sha256::digest([material, packed_round.as_slice()].concat());

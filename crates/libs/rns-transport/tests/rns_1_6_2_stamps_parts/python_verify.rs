@@ -33,10 +33,17 @@ impl Drop for RecordsFile {
 /// same records.
 fn search_stamp(material: &[u8], cost: f64, expand_rounds: u32) -> Vec<u8> {
     let workblock = stamp::stamp_workblock(material, expand_rounds);
+    let limit = search_limit(cost);
     (0_u64..)
+        .take(limit)
         .map(|counter| [&Sha256::digest(material)[..6], &counter.to_be_bytes()].concat())
         .find(|candidate| stamp::stamp_valid(candidate, cost, &workblock))
-        .expect("an unbounded search finds a stamp")
+        .unwrap_or_else(|| panic!("no stamp at cost {cost} within {limit} candidates"))
+}
+
+/// `1 << (ceil(cost) + 6)` candidates: at least 64 expected hits, so a miss is a bug.
+fn search_limit(cost: f64) -> usize {
+    1 << (cost.ceil() as u32 + 6)
 }
 
 fn stamp_record(stamp_bytes: &[u8], material: &[u8], cost: f64, expand_rounds: u32) -> Value {
@@ -111,10 +118,14 @@ fn rust_stamps_validate_in_pinned_python() {
 
     let material = Sha256::digest(b"rust-verify-understamped").to_vec();
     let workblock = stamp::stamp_workblock(&material, 0);
+    let limit = search_limit(12.5);
     let understamped = (0_u64..)
+        .take(limit)
         .map(|counter| counter.to_be_bytes().to_vec())
         .find(|candidate| !stamp::stamp_valid(candidate, 12.5, &workblock))
-        .expect("an unbounded search finds an understamped candidate");
+        .unwrap_or_else(|| {
+            panic!("no understamped candidate at cost 12.5 within {limit} candidates")
+        });
     let rejected = run_python_verify(
         &python_repo,
         &[stamp_record(&understamped, &material, 12.5, 0)],

@@ -37,7 +37,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 `29d2edd4` and `25199e62`. The `stamp policy` patch is fork commits
 `fa7ae9a1`, `f077dfac`, `3a19aec7`, `fb6ac7d3`, `e0830697` and `2be1864d`.
 The `announce receive` patch is fork commits `428bac07`, `996becef`,
-`4285db02` and `2be1864d`.
+`4285db02`, `2be1864d` and `a0a4672b`.
 
 | File | Patch |
 | --- | --- |
@@ -343,7 +343,7 @@ The sixth commit, `2be1864d`, states the scanner's reach: sites outside the
 scanned roots are not checked and rely on the `test-harness-legacy-stamps`
 default or a pin set by hand.
 
-Fork commits `428bac07`, `996becef`, `4285db02` and `2be1864d`: R5, announce receive.
+Fork commits `428bac07`, `996becef`, `4285db02`, `2be1864d` and `a0a4672b`: R5, announce receive.
 Received RNS 1.6.2 announce stamps (`RNS/Identity.py:840-897` at Python
 Reticulum commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`): the 18-byte
 block at the end of the app data is decoded, its stamp checked at the

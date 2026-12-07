@@ -35,9 +35,10 @@ R3 is stamp grinder, R4 is stamp policy, R5 is announce receive. The `ci macos r
 commits `d4cfa857`, `f3e5e1e1`, `06da6014` and `9287dd1b`. The `stamp
 grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 `29d2edd4` and `25199e62`. The `stamp policy` patch is fork commits
-`fa7ae9a1`, `f077dfac`, `3a19aec7`, `fb6ac7d3`, `e0830697`, `2be1864d` and
-`0556922b`. The `announce receive` patch is fork commits `428bac07`,
-`996becef`, `4285db02`, `2be1864d`, `a0a4672b` and `ee251ad7`.
+`fa7ae9a1`, `f077dfac`, `3a19aec7`, `fb6ac7d3`, `e0830697`, `2be1864d`,
+`0556922b` and `9eb87c99`. The `announce receive` patch is fork commits
+`428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b`, `ee251ad7` and
+`45951ffd`.
 
 | File | Patch |
 | --- | --- |
@@ -296,7 +297,7 @@ included from `rns_1_6_2_stamps.rs`, which pins that cancelling one token
 leaves an independent grind running and that one `GrindOptions` value serves
 back-to-back grinds.
 
-Fork commits `fa7ae9a1`, `f077dfac`, `3a19aec7`, `fb6ac7d3`, `e0830697`, `2be1864d` and `0556922b`: R4, stamp policy.
+Fork commits `fa7ae9a1`, `f077dfac`, `3a19aec7`, `fb6ac7d3`, `e0830697`, `2be1864d`, `0556922b` and `9eb87c99`: R4, stamp policy.
 The stamp settings of Python `Transport` at RNS 1.6.2
 (`RNS/Transport.py:192-206`) as a `StampPolicy` value in
 `src/stamp_parts/policy.rs`, stored on `TransportConfig` with an optional
@@ -352,7 +353,7 @@ pin so `other_config.set_stamp_policy(` does not pin `config`, reads test
 attributes from code only, and holds `.github/workflows/ci.yml` to a
 `cargo test -p coyote-rns-transport --tests` step without `--all-features`,
 the only gate of the `python_1_6_2()` default pin.
-The scanner then holds every production site to
+The eighth commit, `9eb87c99`, holds every production site to
 `set_stamp_policy(StampPolicy::disabled())`, bare or path-qualified, treats
 the item after a test-only `#[cfg(...)]` (`test`, or an `all(...)` with a
 test-only argument such as `all(test, unix)`) as test code while
@@ -363,7 +364,7 @@ release-docs contracts` step of `.github/workflows/ci.yml` and
 `.github/workflows/ci-full.yml` runs `stamp_policy_pins` and
 `stamp_policy_legacy_feature`.
 
-Fork commits `428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b` and `ee251ad7`: R5, announce receive.
+Fork commits `428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b`, `ee251ad7` and `45951ffd`: R5, announce receive.
 Received RNS 1.6.2 announce stamps (`RNS/Identity.py:840-897` at Python
 Reticulum commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`): the 18-byte
 block at the end of the app data is decoded, its stamp checked at the

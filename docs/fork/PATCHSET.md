@@ -33,7 +33,7 @@ belongs to. Patch ids: R1 is ci macos runner, R2 is stamp math,
 R3 is stamp grinder. The `ci macos runner` patch is fork commits
 `2e1cd507`, `2fd17928` and `6cc8c6e3`. The `stamp math` patch is fork
 commits `d4cfa857`, `f3e5e1e1`, `06da6014` and `9287dd1b`. The `stamp
-grinder` patch is fork commits `1243db8f` and `818b4976`.
+grinder` patch is fork commits `1243db8f`, `818b4976` and `bcbfd906`.
 
 | File | Patch |
 | --- | --- |
@@ -131,7 +131,7 @@ requires the Rust port and the pinned Python module to agree on every
 capped fixed-point target, every two-byte cost encoding, every half step of
 the cost rounding and thousands of drawn stamps.
 
-Fork commits `1243db8f` and `818b4976`: R3, stamp grinder.
+Fork commits `1243db8f`, `818b4976` and `bcbfd906`: R3, stamp grinder.
 A blocking, bounded and cancellable stamp generator in the `stamp` module
 (`src/stamp_parts/grind.rs` and `src/stamp_parts/grind_key.rs`), which the
 1.6.2 announce, path request, link request and discovery stamps will be
@@ -171,6 +171,17 @@ tests on two workers; bounds the understamped search of
 `tests/rns_1_6_2_stamps_parts/grinder.rs`, included from
 `rns_1_6_2_stamps.rs`, whose ignored test sends grinder stamps and a
 stamped key through the pinned Python validator.
+The third commit, `bcbfd906`, runs every test grind on at most four workers
+and gives each grind that waits for a cancel a 10 s deadline, so the 100 ms
+stop checks no longer race a sibling grind on every core; has
+`run_workers` log each worker panic with its index and message, log a
+spawn failure after the first worker and grind on, and return
+`GrindError::Spawn` only when no worker started; returns
+`StampLength::bytes` to the literals 14 and 32 with a unit test pinning
+`Discovery` to the discovery `STAMP_SIZE`; bounds the probe's counter
+search with `checked_shl`; and adopts the consumer usage part
+`tests/rns_1_6_2_stamps_parts/usage_probe.rs`, included from
+`rns_1_6_2_stamps.rs`.
 
 ## 0.18.5 (upstream 0.14.0)
 

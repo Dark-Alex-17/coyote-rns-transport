@@ -78,7 +78,8 @@ Removed) bullet of its own, marked as such.
   announce ext's low-byte-first link cost and the resource request's
   `HASHMAP_IS_EMPTY` byte read from the fixture),
   `stamp_parts/tests.rs` (the `TAB` assertions of `RNS/Stamps.py:909-913`,
-  non-finite inputs with NaN at the cap's target and encodings, above-cap
+  non-finite inputs failing closed, with NaN at the cap's target and
+  encodings, above-cap
   inputs, and at least 80 chosen products run through Python's own value
   code), `rns_1_6_2_stamps_parts/python_verify.rs` (ignored without the
   checkout: Rust stamps searched within `1 << (ceil(cost) + 6)`
@@ -128,6 +129,12 @@ Removed) bullet of its own, marked as such.
   rustdoc says to call them from
   `tokio::task::spawn_blocking` or a dedicated thread. `generate_stamp`
   also checks cancel and deadline before each workblock expansion round.
+  The rustdoc of `GrindOptions::default` and `generate_stamp` says a grind
+  at an unreachable cost with default options never returns unless the
+  caller sets a deadline or keeps a clone of the token it passes to
+  `with_cancel`, and that of `generate_stamped_key` says expanding the
+  material with `stamp_workblock` runs outside the grind's cancel and
+  deadline.
   Pinned by
   `stamp_parts/grind_tests.rs` (a cost-16 network stamp, a cost-12 stamp
   on four workers, a 20-round discovery stamp and a cost-12.5 key that
@@ -153,11 +160,14 @@ Removed) bullet of its own, marked as such.
   code, worker counts clamped to 1 through 256, NaN encoded as the cap's
   cost bytes and quantized cost, and a cancel and a deadline each stopping
   a grind within 100 ms while its 200,000-round workblock is still
-  expanding). Every test grind runs on at most four workers, each grind
+  expanding) and `rns_1_6_2_stamps_parts/usage_probe_isolation.rs`
+  (`cancelling_one_token_leaves_an_independent_grind_running` and
+  `one_options_value_serves_back_to_back_grinds`). Every test grind runs
+  on at most four workers, each grind
   that finds a result or waits for a cancel carries a 30 s deadline, so a
-  regression fails instead of hanging, and the tests
-  of `rns_1_6_2_stamps.rs` that time a stop take one shared lock so they
-  never run at once. `stamp_parts/tests.rs` pins
+  regression fails instead of hanging, and the tests that time a stop
+  take one shared lock per test binary (in `grind_tests.rs` and in
+  `rns_1_6_2_stamps.rs`) so they never run at once. `stamp_parts/tests.rs` pins
   `StampLength::Discovery` to the discovery `STAMP_SIZE` and
   `StampLength::Network` to 14 bytes.
 

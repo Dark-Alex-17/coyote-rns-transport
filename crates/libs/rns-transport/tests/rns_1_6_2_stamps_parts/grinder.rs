@@ -39,7 +39,9 @@ fn cost_bounds_are_inclusive_zero_to_cap() {
     let above = f64::from_bits(f64::from(STAMP_COST_CAP).to_bits() + 1);
     let below = -f64::MIN_POSITIVE;
     for cost in [above, below, f64::NEG_INFINITY, f64::INFINITY, f64::NAN, f64::MAX] {
-        let options = GrindOptions::default().with_max_workers(TIMING_WORKERS);
+        let options = GrindOptions::default()
+            .with_max_workers(TIMING_WORKERS)
+            .with_deadline(Instant::now() + SAFETY_DEADLINE);
         assert!(matches!(
             generate_stamp(b"bounds", cost, 0, StampLength::Discovery, &options),
             Err(GrindError::InvalidCost(_))

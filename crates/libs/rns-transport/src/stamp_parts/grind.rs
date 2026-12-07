@@ -54,6 +54,11 @@ pub struct GrindOptions {
 impl Default for GrindOptions {
     /// One worker per available CPU clamped to 1 through [`MAX_WORKERS`] (one when the
     /// count cannot be read), no deadline and a fresh cancel token.
+    ///
+    /// Nothing outside the grind holds that token, so a grind at an unreachable cost
+    /// with these options never returns. Set a deadline with
+    /// [`with_deadline`](Self::with_deadline), or pass a token with
+    /// [`with_cancel`](Self::with_cancel) and keep a clone of it to cancel.
     fn default() -> Self {
         Self {
             max_workers: clamp_workers(
@@ -167,13 +172,20 @@ pub enum StampLength {
 impl StampLength {
     /// The length in bytes.
     #[must_use]
-    pub fn bytes(self) -> usize {
+    pub const fn bytes(self) -> usize {
         match self {
             Self::Network => 14,
             Self::Discovery => 32,
         }
     }
 }
+
+// A worker writes its counter over the last `COUNTER_BYTES` of a stamp, so no length
+// may be shorter.
+const _: () = assert!(
+    StampLength::Network.bytes() >= COUNTER_BYTES
+        && StampLength::Discovery.bytes() >= COUNTER_BYTES
+);
 
 /// A random stamp of `length` valid for `material` at `cost`, with its
 /// [`stamp_value`] (`RNS/Stamps.py:282-303`, `:331-360`).
@@ -184,6 +196,10 @@ impl StampLength {
 /// workblock is built once as [`stamp_workblock`](super::stamp_workblock) builds it,
 /// growing by 256 bytes per round up to `256 * expand_rounds` bytes; cancel and deadline
 /// are also checked before each of its rounds.
+///
+/// With [`GrindOptions::default`] there is no deadline and no caller-held cancel token,
+/// so a grind at an unreachable cost never returns; set a deadline or keep a clone of
+/// the token passed to [`GrindOptions::with_cancel`].
 ///
 /// Verify a found stamp with
 /// `stamp_valid(&stamp, cost, &stamp_workblock(material, expand_rounds))`.
@@ -214,7 +230,8 @@ pub fn generate_stamp(
         // keeps stamps unpredictable without a syscall per hash.
         let mut stamp = vec![0_u8; length.bytes()];
         OsRng.fill_bytes(&mut stamp);
-        // Every `StampLength` is longer than the counter.
+        // Cannot underflow: the length assertion above keeps every stamp at least
+        // `COUNTER_BYTES` long.
         let counter_at = stamp.len() - COUNTER_BYTES;
         let mut counter = OsRng.next_u64();
         move || {

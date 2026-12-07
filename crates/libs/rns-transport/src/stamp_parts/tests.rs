@@ -17,7 +17,7 @@ fn tab_matches_the_python_load_time_assertions() {
 }
 
 #[test]
-fn non_finite_costs_clamp_instead_of_panicking() {
+fn non_finite_costs_fail_closed_instead_of_panicking() {
     assert_eq!(cost_to_fp(f64::NAN), MAX_COST_FP);
     assert_eq!(cost_to_fp(f64::NEG_INFINITY), 0);
     assert_eq!(cost_to_fp(f64::INFINITY), MAX_COST_FP);

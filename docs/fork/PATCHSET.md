@@ -59,6 +59,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906` and
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/grinder.rs` | stamp grinder |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/python_verify.rs` | stamp math, stamp grinder |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/usage_probe.rs` | stamp grinder |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/usage_probe_isolation.rs` | stamp grinder |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_probe.rs` | stamp math, stamp grinder |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_sweep.rs` | stamp math |
 | `crates/libs/test-support/fixtures/rns_1_6_2_stamps.json` | stamp math |

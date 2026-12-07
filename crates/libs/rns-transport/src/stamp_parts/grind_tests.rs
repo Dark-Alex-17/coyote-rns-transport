@@ -1,3 +1,4 @@
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -18,6 +19,15 @@ const FIND_WORKERS: usize = 4;
 /// Ends a grind that would otherwise never stop, so a regression or a failed
 /// precondition fails the test instead of hanging it.
 const SAFETY_DEADLINE: Duration = Duration::from_secs(30);
+
+/// Serializes the tests that time a grind's stop, so they do not slow each other past
+/// `STOP_WITHIN`.
+static TIMING: Mutex<()> = Mutex::new(());
+
+/// Holds the timing lock; a test that panicked while holding it does not fail the rest.
+fn timing() -> MutexGuard<'static, ()> {
+    TIMING.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 fn material(label: &str) -> Vec<u8> {
     Sha256::digest(label.as_bytes()).to_vec()
@@ -155,6 +165,7 @@ fn panic_messages_read_str_and_string_payloads() {
 
 #[test]
 fn cancel_stops_a_stamp_grind_within_100_ms() {
+    let _timing = timing();
     let cancel = CancelToken::new();
     let options = cancellable_options(&cancel);
     let grind = thread::spawn(move || {
@@ -173,6 +184,7 @@ fn cancel_stops_a_stamp_grind_within_100_ms() {
 
 #[test]
 fn cancel_stops_a_key_grind_within_100_ms() {
+    let _timing = timing();
     let cancel = CancelToken::new();
     let options = cancellable_options(&cancel);
     let grind = thread::spawn(move || {
@@ -190,6 +202,7 @@ fn cancel_stops_a_key_grind_within_100_ms() {
 
 #[test]
 fn cancel_stops_a_200_000_round_workblock_within_100_ms() {
+    let _timing = timing();
     let cancel = CancelToken::new();
     let options = cancellable_options(&cancel);
     let grind = thread::spawn(move || {
@@ -208,6 +221,7 @@ fn cancel_stops_a_200_000_round_workblock_within_100_ms() {
 
 #[test]
 fn already_cancelled_token_returns_promptly() {
+    let _timing = timing();
     let cancel = CancelToken::new();
     cancel.cancel();
     let options = cancellable_options(&cancel);
@@ -220,6 +234,7 @@ fn already_cancelled_token_returns_promptly() {
 
 #[test]
 fn deadline_stops_a_grind_within_100_ms() {
+    let _timing = timing();
     let deadline = Instant::now() + Duration::from_millis(50);
     let options = GrindOptions::default().with_max_workers(TIMING_WORKERS).with_deadline(deadline);
     let stamp = generate_stamp(b"deadline", UNREACHABLE_COST, 0, StampLength::Network, &options);
@@ -235,7 +250,9 @@ fn deadline_stops_a_grind_within_100_ms() {
 
 #[test]
 fn invalid_costs_are_errors() {
-    let options = GrindOptions::default().with_max_workers(TIMING_WORKERS);
+    let options = GrindOptions::default()
+        .with_max_workers(TIMING_WORKERS)
+        .with_deadline(Instant::now() + SAFETY_DEADLINE);
     for cost in [-1.0, f64::from(STAMP_COST_CAP) + 1.0, f64::NAN, f64::INFINITY] {
         assert!(matches!(
             generate_stamp(b"invalid", cost, 0, StampLength::Network, &options),
@@ -248,19 +265,28 @@ fn invalid_costs_are_errors() {
     }
 }
 
-#[tokio::test(flavor = "current_thread")]
-async fn blocking_grind_leaves_a_current_thread_runtime_responsive() {
-    let cancel = CancelToken::new();
-    let options = cancellable_options(&cancel);
-    let grind = tokio::task::spawn_blocking(move || {
-        generate_stamp(b"tokio", UNREACHABLE_COST, 0, StampLength::Network, &options)
+// A plain test building its own runtime, so the timing guard is not held across an
+// await.
+#[test]
+fn blocking_grind_leaves_a_current_thread_runtime_responsive() {
+    let _timing = timing();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_time()
+        .build()
+        .expect("current_thread runtime");
+    runtime.block_on(async {
+        let cancel = CancelToken::new();
+        let options = cancellable_options(&cancel);
+        let grind = tokio::task::spawn_blocking(move || {
+            generate_stamp(b"tokio", UNREACHABLE_COST, 0, StampLength::Network, &options)
+        });
+        let mut interval = tokio::time::interval(Duration::from_millis(10));
+        for _ in 0..5 {
+            interval.tick().await;
+        }
+        assert!(!grind.is_finished());
+        cancel.cancel();
+        let outcome = grind.await.expect("blocking grind task");
+        assert!(matches!(outcome, Ok(GrindOutcome::Cancelled)));
     });
-    let mut interval = tokio::time::interval(Duration::from_millis(10));
-    for _ in 0..5 {
-        interval.tick().await;
-    }
-    assert!(!grind.is_finished());
-    cancel.cancel();
-    let outcome = grind.await.expect("blocking grind task");
-    assert!(matches!(outcome, Ok(GrindOutcome::Cancelled)));
 }

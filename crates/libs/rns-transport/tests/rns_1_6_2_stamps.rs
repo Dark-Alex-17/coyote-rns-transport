@@ -11,6 +11,8 @@ mod grinder;
 mod python_verify;
 #[path = "rns_1_6_2_stamps_parts/usage_probe.rs"]
 mod usage_probe;
+#[path = "rns_1_6_2_stamps_parts/usage_probe_isolation.rs"]
+mod usage_probe_isolation;
 
 const PINNED_RETICULUM: &str = "88bbf939a8e2a3b61f2504d011cfd685c9de290c";
 /// The stamp vector count the crate CHANGELOG states.

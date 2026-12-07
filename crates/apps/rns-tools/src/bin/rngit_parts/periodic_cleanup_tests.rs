@@ -1,17 +1,16 @@
 use super::*;
 use rns_transport::destination::DestinationName;
 use rns_transport::identity::PrivateIdentity;
+use rns_transport::stamp::StampPolicy;
 use rns_transport::transport::TransportConfig;
 use std::time::Duration;
 
 #[tokio::test(start_paused = true)]
 async fn periodic_sweep_removes_media_for_silently_disappeared_link() {
     let identity = PrivateIdentity::new_from_name("rngit-periodic-cleanup-test");
-    let transport = Arc::new(Transport::new(TransportConfig::new(
-        "rngit-cleanup-test",
-        &identity,
-        true,
-    )));
+    let mut config = TransportConfig::new("rngit-cleanup-test", &identity, true);
+    config.set_stamp_policy(StampPolicy::disabled());
+    let transport = Arc::new(Transport::new(config));
     let destination = transport
         .add_destination(identity.clone(), DestinationName::new("nomadnetwork", "node"))
         .await;

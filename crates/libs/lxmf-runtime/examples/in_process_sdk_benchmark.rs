@@ -7,6 +7,7 @@ use lxmf_sdk::{MessageId, NegotiationRequest, SdkBackend};
 use rand_core::OsRng;
 use rns_transport::destination::{DestinationName, SingleInputDestination};
 use rns_transport::identity::PrivateIdentity;
+use rns_transport::stamp::StampPolicy;
 use rns_transport::transport::{Transport, TransportConfig};
 use serde_json::json;
 
@@ -23,11 +24,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (identity, transport) = {
         let _runtime_guard = runtime.enter();
         let identity = PrivateIdentity::new_from_rand(OsRng);
-        let transport = Arc::new(Transport::new(TransportConfig::new(
-            "sdk-in-process-benchmark",
-            &identity,
-            true,
-        )));
+        let mut config = TransportConfig::new("sdk-in-process-benchmark", &identity, true);
+        // Stamps off: the benchmark sends no announces and measures SDK overhead only.
+        config.set_stamp_policy(StampPolicy::disabled());
+        let transport = Arc::new(Transport::new(config));
         (identity, transport)
     };
     let source =

@@ -1,0 +1,146 @@
+//! Received 1.6 announces against the pinned Python 1.6.2 validator: every fixture case
+//! is validated at Python's required cost and must yield the app data, stamp value and
+//! link cost Python's `Identity.validate_announce` returned without stamp enforcement
+//! (`RNS/Identity.py:840-931` @1.6.2).
+
+use rns_transport::destination::{AnnounceStampStatus, DestinationAnnounce};
+use rns_transport::error::RnsError;
+use rns_transport::packet::Packet;
+use rns_transport::stamp::{DESTINATION_COST, STAMP_COST_CAP};
+use serde_json::Value;
+
+use super::{bytes, fixture, number};
+
+fn optional_bytes(value: &Value) -> Vec<u8> {
+    value.as_str().map_or_else(Vec::new, |text| hex::decode(text).expect("app_data hex"))
+}
+
+fn case<'a>(announce: &'a Value, name: &str) -> &'a Value {
+    announce["cases"]
+        .as_array()
+        .expect("announce cases")
+        .iter()
+        .find(|case| case["name"] == name)
+        .unwrap_or_else(|| panic!("no announce case {name}"))
+}
+
+fn announce_packet(case: &Value) -> Packet {
+    Packet::from_bytes(&bytes(case, "raw")).expect("Python announce packet")
+}
+
+#[test]
+fn received_announces_match_python_validate_announce() {
+    let fixture = fixture();
+    let announce = &fixture["announce"];
+    let required_cost = number(announce, "required_cost");
+    assert_eq!(required_cost, DESTINATION_COST, "the fixture validates at Python's default");
+    for case in announce["cases"].as_array().expect("announce cases") {
+        let name = case["name"].as_str().expect("announce case name");
+        let packet = announce_packet(case);
+        let info = DestinationAnnounce::validate_with_cost(&packet, Some(required_cost))
+            .unwrap_or_else(|err| panic!("{name}: {err:?}"));
+        let python = &case["python_unenforced"];
+        assert_eq!(info.app_data, optional_bytes(&python["app_data"]), "{name} app_data");
+        assert_eq!(info.stamp_value, python["stamp_value"].as_f64(), "{name} stamp_value");
+        assert_eq!(info.link_cost, python["lr_cost"].as_f64(), "{name} link_cost");
+
+        let expected_status = match name {
+            "stamped" | "stamped-no-app-data" | "lxmf-msgpack" => AnnounceStampStatus::Valid,
+            "unstamped" | "extended-flag" => AnnounceStampStatus::Unstamped,
+            "understamped" => AnnounceStampStatus::Insufficient(
+                python["stamp_value"].as_f64().expect("understamped value"),
+            ),
+            other => panic!("unexpected announce case {other}"),
+        };
+        assert_eq!(info.stamp_status(), expected_status, "{name} status");
+
+        let default = DestinationAnnounce::validate(&packet).expect("default cost validates");
+        assert_eq!(default.app_data, info.app_data, "{name}: validate uses the 23.5 default");
+        assert_eq!(default.link_cost, info.link_cost, "{name}: validate uses the 23.5 default");
+    }
+}
+
+#[test]
+fn a_valid_stamp_is_stripped_back_to_the_signed_app_data() {
+    let fixture = fixture();
+    let announce = &fixture["announce"];
+    let required_cost = Some(number(announce, "required_cost"));
+    for name in ["stamped", "stamped-no-app-data", "lxmf-msgpack"] {
+        let case = case(announce, name);
+        let packet = announce_packet(case);
+        let info = DestinationAnnounce::validate_with_cost(&packet, required_cost).expect(name);
+        assert_eq!(info.app_data, optional_bytes(&case["app_data"]), "{name}");
+        assert_eq!(info.stamp_value, announce["stamp_value"].as_f64(), "{name}");
+        assert_eq!(info.link_cost, announce["lr_cost"].as_f64(), "{name}");
+    }
+}
+
+#[test]
+fn lxmf_msgpack_app_data_survives_the_strip() {
+    let fixture = fixture();
+    let announce = &fixture["announce"];
+    let case = case(announce, "lxmf-msgpack");
+    let packet = announce_packet(case);
+    let info =
+        DestinationAnnounce::validate_with_cost(&packet, Some(number(announce, "required_cost")))
+            .expect("stamped LXMF announce");
+    let decoded = rmpv::decode::read_value(&mut &info.app_data[..]).expect("msgpack app data");
+    let fields = decoded.as_array().expect("LXMF announce data is an array");
+    assert_eq!(fields.len(), 2);
+    assert!(fields[0].as_slice().is_some(), "display name is binary");
+    assert!(fields[1].as_u64().is_some(), "stamp cost is an integer");
+}
+
+#[test]
+fn the_required_cost_decides_whether_a_stamp_is_stripped() {
+    let fixture = fixture();
+    let announce = &fixture["announce"];
+    let understamped = case(announce, "understamped");
+    let packet = announce_packet(understamped);
+    let value = understamped["python_unenforced"]["stamp_value"].as_f64().expect("value");
+
+    let at_its_value =
+        DestinationAnnounce::validate_with_cost(&packet, Some(value)).expect("validates");
+    assert_eq!(at_its_value.stamp_status(), AnnounceStampStatus::Valid);
+    assert_eq!(at_its_value.app_data, optional_bytes(&understamped["app_data"]));
+
+    let stamped_case = case(announce, "stamped");
+    let stamped = announce_packet(stamped_case);
+    let above = DestinationAnnounce::validate_with_cost(
+        &stamped,
+        Some(number(announce, "stamp_value") + 1.0 / 256.0),
+    )
+    .expect("validates");
+    assert!(matches!(above.stamp_status(), AnnounceStampStatus::Insufficient(_)));
+    let signed = [optional_bytes(&stamped_case["app_data"]), bytes(announce, "ext")].concat();
+    assert_eq!(above.app_data, signed, "an insufficient stamp stays in the app data");
+}
+
+#[test]
+fn a_zero_required_cost_accepts_any_known_format_block() {
+    let fixture = fixture();
+    let announce = &fixture["announce"];
+    for name in ["stamped", "understamped", "lxmf-msgpack"] {
+        let case = case(announce, name);
+        let packet = announce_packet(case);
+        let info = DestinationAnnounce::validate_with_cost(&packet, Some(0.0)).expect(name);
+        assert_eq!(info.stamp_status(), AnnounceStampStatus::Valid, "{name}");
+        assert_eq!(info.app_data, optional_bytes(&case["app_data"]), "{name}");
+    }
+    for name in ["unstamped", "extended-flag"] {
+        let packet = announce_packet(case(announce, name));
+        let info = DestinationAnnounce::validate_with_cost(&packet, Some(0.0)).expect(name);
+        assert_eq!(info.stamp_status(), AnnounceStampStatus::Unstamped, "{name}");
+    }
+}
+
+#[test]
+fn an_invalid_required_cost_is_refused() {
+    let fixture = fixture();
+    let packet = announce_packet(case(&fixture["announce"], "stamped"));
+    let above_cap = f64::from_bits(f64::from(STAMP_COST_CAP).to_bits() + 1);
+    for cost in [f64::NAN, -1.0, above_cap, f64::INFINITY] {
+        let result = DestinationAnnounce::validate_with_cost(&packet, Some(cost));
+        assert!(matches!(result, Err(RnsError::InvalidArgument)), "cost {cost}");
+    }
+}

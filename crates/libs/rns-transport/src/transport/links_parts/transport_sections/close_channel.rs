@@ -169,6 +169,7 @@ impl Transport {
         let removed_input = handler.single_in_destinations.remove(address).is_some();
         handler.single_in_destination_app_data.remove(address);
         let removed_output = handler.single_out_destinations.remove(address).is_some();
+        handler.forget_remote_link_cost(address);
         removed_input || removed_output
     }
 
@@ -321,11 +322,19 @@ impl Transport {
     }
 
     pub async fn expire_path(&self, destination: &AddressHash) -> bool {
-        self.handler.lock().await.path_table.expire_path(destination)
+        let mut handler = self.handler.lock().await;
+        let expired = handler.path_table.expire_path(destination);
+        if expired {
+            handler.forget_remote_link_cost(destination);
+        }
+        expired
     }
 
     pub async fn expire_paths_via(&self, transport: &AddressHash) -> usize {
-        self.handler.lock().await.path_table.expire_paths_via(transport)
+        let mut handler = self.handler.lock().await;
+        let expired = handler.path_table.expire_paths_via(transport);
+        handler.forget_pathless_remote_link_costs();
+        expired
     }
 
     pub async fn drop_announce_queues(&self) -> usize {
@@ -373,10 +382,14 @@ impl Transport {
             }
         }
         let mut handler = self.handler.lock().await;
-        matching_destinations
-            .into_iter()
-            .filter(|destination| handler.path_table.expire_path(destination))
-            .count()
+        let mut expired = 0;
+        for destination in matching_destinations {
+            if handler.path_table.expire_path(&destination) {
+                handler.forget_remote_link_cost(&destination);
+                expired += 1;
+            }
+        }
+        expired
     }
 
     /// Updates the transport-level announce filter for an identity.

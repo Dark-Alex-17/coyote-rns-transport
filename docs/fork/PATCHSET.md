@@ -30,12 +30,13 @@ per fork task.
 
 Every file changed since the `0.18.5` release and the patch each change
 belongs to. Patch ids: R1 is ci macos runner, R2 is stamp math,
-R3 is stamp grinder, R4 is stamp policy. The `ci macos runner` patch is fork commits
+R3 is stamp grinder, R4 is stamp policy, R5 is announce receive. The `ci macos runner` patch is fork commits
 `2e1cd507`, `2fd17928` and `6cc8c6e3`. The `stamp math` patch is fork
 commits `d4cfa857`, `f3e5e1e1`, `06da6014` and `9287dd1b`. The `stamp
 grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 `29d2edd4` and `25199e62`. The `stamp policy` patch is fork commits
-`fa7ae9a1` and `f077dfac`.
+`fa7ae9a1`, `f077dfac` and XXXXXXXX. The `announce receive` patch is fork
+commits XXXXXXXX.
 
 | File | Patch |
 | --- | --- |
@@ -45,6 +46,9 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/apps/reticulumd/src/bin/reticulumd/bootstrap_transport.rs` | stamp policy |
 | `crates/apps/reticulumd/tests/fork_publish_contract_parts/ledger_contract.rs` | ci macos runner |
 | `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/release_0_18_5_probe.rs` | ci macos runner |
+| `crates/apps/reticulumd/tests/fuzz_campaign_contract.rs` | announce receive |
+| `crates/apps/reticulumd/tests/stamp_policy_legacy_feature.rs` | stamp policy |
+| `crates/apps/reticulumd/tests/stamp_policy_pins.rs` | stamp policy |
 | `crates/apps/rns-tools/Cargo.toml` | stamp policy |
 | `crates/apps/rns-tools/src/bin/independent_interop_node/events.rs` | stamp policy |
 | `crates/apps/rns-tools/src/bin/independent_interop_node/model.rs` | stamp policy |
@@ -53,27 +57,50 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/apps/rns-tools/src/bin/rngit_parts/native_client.rs` | stamp policy |
 | `crates/apps/rns-tools/src/bin/rngit_parts/network.rs` | stamp policy |
 | `crates/apps/rns-tools/src/bin/rngit_parts/network_identity.rs` | stamp policy |
+| `crates/apps/rns-tools/src/bin/rngit_parts/periodic_cleanup_tests.rs` | stamp policy |
 | `crates/apps/rns-tools/src/bin/rnsh_parts/network.rs` | stamp policy |
 | `crates/libs/lxmf-runtime/Cargo.toml` | stamp policy |
-| `crates/libs/rns-transport/CHANGELOG.md` | ci macos runner, stamp math, stamp grinder, stamp policy |
+| `crates/libs/lxmf-runtime/examples/in_process_sdk_benchmark.rs` | stamp policy |
+| `crates/libs/rns-transport/CHANGELOG.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive |
 | `crates/libs/rns-transport/Cargo.toml` | stamp policy |
-| `crates/libs/rns-transport/README.md` | stamp policy |
+| `crates/libs/rns-transport/README.md` | stamp policy, announce receive |
+| `crates/libs/rns-transport/fuzz/Cargo.toml` | announce receive |
+| `crates/libs/rns-transport/fuzz/fuzz_targets/announce_stamp_ext_decode.rs` | announce receive |
+| `crates/libs/rns-transport/src/destination.rs` | announce receive |
+| `crates/libs/rns-transport/src/destination/tests.rs` | announce receive |
+| `crates/libs/rns-transport/src/destination_parts/announce_stamp.rs` | announce receive |
+| `crates/libs/rns-transport/src/destination_parts/module_core.rs` | announce receive |
+| `crates/libs/rns-transport/src/destination_parts/module_prelude.rs` | announce receive |
 | `crates/libs/rns-transport/src/discovery/announce.rs` | stamp math |
 | `crates/libs/rns-transport/src/discovery/announce_tests.rs` | stamp math |
 | `crates/libs/rns-transport/src/lib.rs` | stamp math |
-| `crates/libs/rns-transport/src/stamp.rs` | stamp math, stamp grinder, stamp policy |
+| `crates/libs/rns-transport/src/stamp.rs` | stamp math, stamp grinder, stamp policy, announce receive |
+| `crates/libs/rns-transport/src/stamp_parts/announce_ext.rs` | announce receive |
+| `crates/libs/rns-transport/src/stamp_parts/announce_ext_tests.rs` | announce receive |
 | `crates/libs/rns-transport/src/stamp_parts/cost.rs` | stamp math, stamp grinder |
 | `crates/libs/rns-transport/src/stamp_parts/grind.rs` | stamp grinder, stamp policy |
 | `crates/libs/rns-transport/src/stamp_parts/grind_key.rs` | stamp grinder |
 | `crates/libs/rns-transport/src/stamp_parts/grind_tests.rs` | stamp grinder |
-| `crates/libs/rns-transport/src/stamp_parts/policy.rs` | stamp policy |
+| `crates/libs/rns-transport/src/stamp_parts/policy.rs` | stamp policy, announce receive |
 | `crates/libs/rns-transport/src/stamp_parts/policy_tests.rs` | stamp policy |
 | `crates/libs/rns-transport/src/stamp_parts/tab.rs` | stamp math |
 | `crates/libs/rns-transport/src/stamp_parts/target.rs` | stamp math |
 | `crates/libs/rns-transport/src/stamp_parts/tests.rs` | stamp math, stamp grinder |
 | `crates/libs/rns-transport/src/stamp_parts/value.rs` | stamp math, stamp grinder |
+| `crates/libs/rns-transport/src/transport/announce.rs` | announce receive |
+| `crates/libs/rns-transport/src/transport/announce_parts/remote_link_costs.rs` | announce receive |
+| `crates/libs/rns-transport/src/transport/announce_parts/stamp_admission.rs` | announce receive |
 | `crates/libs/rns-transport/src/transport/config.rs` | stamp policy |
-| `crates/libs/rns-transport/src/transport/mod.rs` | stamp policy |
+| `crates/libs/rns-transport/src/transport/core.rs` | announce receive |
+| `crates/libs/rns-transport/src/transport/jobs.rs` | announce receive |
+| `crates/libs/rns-transport/src/transport/jobs_parts/link_maintenance.rs` | announce receive |
+| `crates/libs/rns-transport/src/transport/jobs_parts/link_table_cleanup.rs` | announce receive |
+| `crates/libs/rns-transport/src/transport/links_parts/transport_sections/close_channel.rs` | announce receive |
+| `crates/libs/rns-transport/src/transport/links_parts/transport_sections/shared_instance_reconnect.rs` | announce receive |
+| `crates/libs/rns-transport/src/transport/mod.rs` | stamp policy, announce receive |
+| `crates/libs/rns-transport/src/transport/reticulum_announce_cache.rs` | announce receive |
+| `crates/libs/rns-transport/src/transport/tests.rs` | announce receive |
+| `crates/libs/rns-transport/src/transport/tests_parts/announce_stamp_enforcement.rs` | announce receive |
 | `crates/libs/rns-transport/tests/announce_admission_mixed_iface_probe.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/announce_admission_reconnect_probe.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/announce_admission_unix_probe.rs` | stamp policy |
@@ -90,7 +117,8 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/tests/path_interface_usage_probe2.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/request_receipt_readme.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/resolve_destination_deadline_api.rs` | stamp policy |
-| `crates/libs/rns-transport/tests/rns_1_6_2_stamps.rs` | stamp math, stamp grinder, stamp policy |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps.rs` | stamp math, stamp grinder, stamp policy, announce receive |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_receive.rs` | announce receive |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/grinder.rs` | stamp grinder |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/policy_default.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/python_verify.rs` | stamp math, stamp grinder |
@@ -106,9 +134,11 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/tests/support/broadcasting.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/support/client_transport.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/support/tcp_server_on.rs` | stamp policy |
-| `crates/libs/test-support/fixtures/rns_1_6_2_stamps.json` | stamp math |
-| `docs/fork/PATCHSET.md` | ci macos runner, stamp math, stamp grinder, stamp policy |
-| `tools/scripts/generate_rns_1_6_2_stamp_vectors.py` | stamp math |
+| `crates/libs/test-support/fixtures/rns_1_6_2_stamps.json` | stamp math, announce receive |
+| `docs/fork/PATCHSET.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive |
+| `docs/runbooks/fuzzing-campaign.md` | announce receive |
+| `tools/scripts/fuzz-campaign.sh` | announce receive |
+| `tools/scripts/generate_rns_1_6_2_stamp_vectors.py` | stamp math, announce receive |
 
 Fork commits `2e1cd507`, `2fd17928` and `6cc8c6e3`: R1, ci macos runner. CI only, no
 library change.
@@ -256,7 +286,7 @@ included from `rns_1_6_2_stamps.rs`, which pins that cancelling one token
 leaves an independent grind running and that one `GrindOptions` value serves
 back-to-back grinds.
 
-Fork commits `fa7ae9a1` and `f077dfac`: R4, stamp policy.
+Fork commits `fa7ae9a1`, `f077dfac` and XXXXXXXX: R4, stamp policy.
 The stamp settings of Python `Transport` at RNS 1.6.2
 (`RNS/Transport.py:192-206`) as a `StampPolicy` value in
 `src/stamp_parts/policy.rs`, stored on `TransportConfig` with an optional
@@ -282,6 +312,62 @@ The second commit, `f077dfac`, adds
 CHANGELOG that a `[dev-dependencies]` feature also reaches example and bench
 builds and is unified across a `cargo test --workspace` run; and comments each
 production `disabled()` pin.
+The third commit, XXXXXXXX, checks the pins: the scanner test
+`crates/apps/reticulumd/tests/stamp_policy_pins.rs` fails when a production
+`TransportConfig::new` in `reticulumd` or `rns-tools`, or any
+`TransportConfig::new` or `TransportConfig::default` under the crate's
+`tests/`, has no `set_stamp_policy` within eight lines, and self-tests its
+test-code heuristics; it holds the production sites to their exact list of
+six, finds item ends with literals and comments removed and fails on a
+`#[cfg(test)]` item that never closes; `stamp_policy_legacy_feature.rs` pins the feature's
+`disabled()` default from `reticulumd`, which enables the feature;
+`policy_default.rs` is now always included and asserts the branch the build
+has; and `rngit_parts/periodic_cleanup_tests.rs` and the `lxmf-runtime`
+example `in_process_sdk_benchmark.rs` set `StampPolicy::disabled()`.
+
+Fork commit XXXXXXXX: R5, announce receive.
+Received RNS 1.6.2 announce stamps (`RNS/Identity.py:840-897` at Python
+Reticulum commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`): the 18-byte
+block at the end of the app data is decoded, its stamp checked at the
+transport policy's `destination_cost()`, stripped only when valid, and the
+announce dropped when the policy enforces and the stamp is absent or
+insufficient.
+Upstream site: `DestinationAnnounce::validate` and `AnnounceInfo` in
+`src/destination_parts/module_core.rs`, which upstream passes the whole
+signed app data through, and the announce validate calls in
+`src/transport/announce.rs` and `src/transport/reticulum_announce_cache.rs`.
+The patch adds `DestinationAnnounce::validate_with_cost`, which `validate`
+calls at 23.5 and which refuses a NaN, negative or above-cap required cost
+with `RnsError::InvalidArgument`, the `AnnounceInfo` fields `stamp_value` and `link_cost`
+(breaking) with `stamp_status()` and the `#[non_exhaustive]`
+`AnnounceStampStatus` in `src/destination_parts/announce_stamp.rs`, and the
+pure block decoder `stamp::AnnounceStampExt` in
+`src/stamp_parts/announce_ext.rs`, whose `split_app_data` also hands back
+the app data before the block, with its fuzz target
+`announce_stamp_ext_decode` driving both decoders, listed in
+`tools/scripts/fuzz-campaign.sh`, the fuzzing runbook and
+`fuzz_campaign_contract.rs`. The transport validates
+before the queue, on dequeue and on release from the ingress hold through
+`src/transport/announce_parts/stamp_admission.rs`, which drops with a debug
+log naming the destination and the reason; a restored cached path announce
+is checked by `validate` but not dropped for its stamp, as Python restores without
+validating (`RNS/Transport.py:579-600`). `remote_link_costs` on
+`TransportHandler` (`src/transport/announce_parts/remote_link_costs.rs`)
+keeps each destination's announced link cost in memory, set or cleared on
+every accepted announce as `Identity.remember` does
+(`RNS/Identity.py:109-124`), cleared by `deregister_destination`, and read
+through the new `Transport::remote_link_cost`. The path expiry sites in
+`src/transport/jobs_parts/link_table_cleanup.rs`,
+`src/transport/jobs_parts/link_maintenance.rs` and
+`src/transport/links_parts/transport_sections/close_channel.rs`, the path
+table clear in `shared_instance_reconnect.rs` forget the cost with the path,
+and the periodic cleanup in `src/transport/jobs.rs` forgets any cost whose
+destination has neither a path nor an output destination. The fixture generator adds
+the `understamped`, `extended-flag` and `lxmf-msgpack` announce cases with
+Python's unenforced validation result per case;
+`tests/rns_1_6_2_stamps_parts/announce_receive.rs` and
+`src/transport/tests_parts/announce_stamp_enforcement.rs` hold the decoder,
+the validator and the transport to them.
 
 ## 0.18.5 (upstream 0.14.0)
 

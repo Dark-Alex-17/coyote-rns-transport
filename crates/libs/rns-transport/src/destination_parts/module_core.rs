@@ -129,15 +129,48 @@ pub type DestinationAnnounce = Packet;
 
 pub struct AnnounceInfo<'a> {
     pub destination: SingleOutputDestination,
+    /// The announced app data, without its stamp block when the stamp is valid at the
+    /// required cost (`RNS/Identity.py:875-877`); otherwise exactly as signed. Empty when
+    /// the announce carries no app data, where Python has `None`.
     pub app_data: &'a [u8],
     pub ratchet: Option<[u8; RATCHET_LENGTH]>,
     pub random_blob: [u8; RAND_HASH_LENGTH],
+    /// The value of the announce's known-format stamp block whether or not it meets the
+    /// required cost, Python's `dst_value` (`RNS/Identity.py:873`), which Python returns
+    /// as the announce's `stamp_value` (`RNS/Identity.py:931`). `None` when the announce
+    /// carries no known-format block.
+    pub stamp_value: Option<f64>,
+    /// The link request stamp cost the destination announces, only when its stamp is
+    /// valid at the required cost (`RNS/Identity.py:879`).
+    pub link_cost: Option<f64>,
 }
 
 impl DestinationAnnounce {
+    /// [`validate_with_cost`](Self::validate_with_cost) at [`DESTINATION_COST`], the
+    /// receiver's default required stamp cost.
     pub fn validate(packet: &Packet) -> Result<AnnounceInfo<'_>, RnsError> {
+        Self::validate_with_cost(packet, None)
+    }
+
+    /// Checks the announce's destination hash and signature, the signature over the
+    /// whole app data, then its stamp block at `required_cost` (default
+    /// [`DESTINATION_COST`]) as `RNS/Identity.py:840-879` does. An unstamped or
+    /// under-stamped announce still validates, with its app data unchanged; enforcing a
+    /// stamp is the caller's choice, read from [`AnnounceInfo::stamp_status`].
+    ///
+    /// A `required_cost` of `0.0` accepts any known-format stamp block, as Python does at
+    /// a required value of 0. A NaN, negative or above-`STAMP_COST_CAP` cost is refused
+    /// with [`RnsError::InvalidArgument`], the range `StampPolicy` costs are held to.
+    pub fn validate_with_cost(
+        packet: &Packet,
+        required_cost: Option<f64>,
+    ) -> Result<AnnounceInfo<'_>, RnsError> {
         if packet.header.packet_type != PacketType::Announce {
             return Err(RnsError::PacketError);
+        }
+        let required_cost = required_cost.unwrap_or(DESTINATION_COST);
+        if !(0.0..=f64::from(STAMP_COST_CAP)).contains(&required_cost) {
+            return Err(RnsError::InvalidArgument);
         }
 
         let announce_data = packet.data.as_slice();
@@ -208,51 +241,39 @@ impl DestinationAnnounce {
         }
 
         let has_ratchet_flag = packet.header.context_flag == ContextFlag::Set;
-
-        let parse_with_ratchet = || -> Result<AnnounceInfo<'_>, RnsError> {
+        let (ratchet, sig_start) = if has_ratchet_flag {
             if remaining < SIGNATURE_LENGTH + RATCHET_LENGTH {
                 return Err(RnsError::OutOfMemory);
             }
-            let ratchet = &announce_data[offset..offset + RATCHET_LENGTH];
-            let sig_start = offset + RATCHET_LENGTH;
-            let sig_end = sig_start + SIGNATURE_LENGTH;
-            let signature = &announce_data[sig_start..sig_end];
-            let app_data = &announce_data[sig_end..];
-            verify_announce(Some(ratchet), signature, app_data)?;
             let mut ratchet_bytes = [0u8; RATCHET_LENGTH];
-            ratchet_bytes.copy_from_slice(ratchet);
-            Ok(AnnounceInfo {
-                destination: SingleOutputDestination::new(
-                    identity,
-                    DestinationName::new_from_hash_slice(name_hash),
-                ),
-                app_data,
-                ratchet: Some(ratchet_bytes),
-                random_blob,
-            })
-        };
-
-        let parse_without_ratchet = || -> Result<AnnounceInfo<'_>, RnsError> {
-            let signature = &announce_data[offset..(offset + SIGNATURE_LENGTH)];
-            let app_data = &announce_data[(offset + SIGNATURE_LENGTH)..];
-            verify_announce(None, signature, app_data)?;
-
-            Ok(AnnounceInfo {
-                destination: SingleOutputDestination::new(
-                    identity,
-                    DestinationName::new_from_hash_slice(name_hash),
-                ),
-                app_data,
-                ratchet: None,
-                random_blob,
-            })
-        };
-
-        if has_ratchet_flag {
-            parse_with_ratchet()
+            ratchet_bytes.copy_from_slice(&announce_data[offset..offset + RATCHET_LENGTH]);
+            (Some(ratchet_bytes), offset + RATCHET_LENGTH)
         } else {
-            parse_without_ratchet()
-        }
+            (None, offset)
+        };
+        let sig_end = sig_start + SIGNATURE_LENGTH;
+        let signature = &announce_data[sig_start..sig_end];
+        let signed_app_data = &announce_data[sig_end..];
+        verify_announce(ratchet.as_ref().map(|bytes| &bytes[..]), signature, signed_app_data)?;
+
+        let stamp = AnnounceStampCheck::new(
+            destination,
+            &announce_data[..PUBLIC_KEY_LENGTH * 2],
+            name_hash,
+            signed_app_data,
+            required_cost,
+        );
+        Ok(AnnounceInfo {
+            destination: SingleOutputDestination::new(
+                identity,
+                DestinationName::new_from_hash_slice(name_hash),
+            ),
+            app_data: stamp.app_data,
+            ratchet,
+            random_blob,
+            stamp_value: stamp.stamp_value,
+            link_cost: stamp.link_cost,
+        })
     }
 }
 

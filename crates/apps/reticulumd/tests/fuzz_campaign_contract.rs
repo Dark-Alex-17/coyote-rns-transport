@@ -66,7 +66,7 @@ fn campaign_script_addresses_fuzz_crates_with_fuzz_dir_not_manifest_path() {
 fn every_campaign_target_is_a_bin_of_the_fuzz_crate_it_names() {
     let script = read_repo_file("tools/scripts/fuzz-campaign.sh");
     let targets = campaign_targets(&script);
-    assert!(targets.len() >= 5, "expected rpc, sdk and three transport targets, got {targets:?}");
+    assert!(targets.len() >= 6, "expected rpc, sdk and four transport targets, got {targets:?}");
 
     for (dir, target) in &targets {
         let manifest_path = format!("{dir}/Cargo.toml");
@@ -94,7 +94,12 @@ fn every_campaign_target_is_a_bin_of_the_fuzz_crate_it_names() {
         .collect();
     assert_eq!(
         transport,
-        ["request_frame_decode", "response_frame_decode", "resource_advertisement_decode"],
+        [
+            "request_frame_decode",
+            "response_frame_decode",
+            "resource_advertisement_decode",
+            "announce_stamp_ext_decode",
+        ],
         "the transport crate runs a target for each of its decoders"
     );
 }

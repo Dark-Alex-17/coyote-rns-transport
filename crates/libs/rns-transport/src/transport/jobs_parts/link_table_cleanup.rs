@@ -30,8 +30,8 @@ pub(super) async fn handle_link_table_cleanup<'a>(mut handler: MutexGuard<'a, Tr
                 if ingress_mode != Some(crate::iface::InterfaceMode::Boundary) {
                     handler.path_table.mark_path_unresponsive(&destination);
                 }
-            } else {
-                handler.path_table.expire_path(&destination);
+            } else if handler.path_table.expire_path(&destination) {
+                handler.forget_remote_link_cost(&destination);
             }
         }
 

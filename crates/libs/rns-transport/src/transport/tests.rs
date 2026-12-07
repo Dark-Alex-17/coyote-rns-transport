@@ -36,6 +36,7 @@ include!("tests_parts/send_packet_outcome_and_resource_request_responses.rs");
 include!("tests_parts/roaming_path_response_suppression.rs");
 
 include!("tests_parts/announce_identity_drift.rs");
+include!("tests_parts/announce_stamp_enforcement.rs");
 
 include!("tests_parts/announce_broadcast_policy.rs");
 include!("tests_parts/announce_table_retransmission_gate.rs");

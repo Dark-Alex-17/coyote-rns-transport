@@ -7,6 +7,11 @@
 //!
 //! [`generate_stamp`] and [`generate_stamped_key`] grind stamps on blocking worker threads.
 
+#[path = "stamp_parts/announce_ext.rs"]
+mod announce_ext;
+#[cfg(test)]
+#[path = "stamp_parts/announce_ext_tests.rs"]
+mod announce_ext_tests;
 #[path = "stamp_parts/cost.rs"]
 mod cost;
 #[path = "stamp_parts/grind.rs"]
@@ -31,6 +36,9 @@ mod tests;
 #[path = "stamp_parts/value.rs"]
 mod value;
 
+pub use announce_ext::{
+    AnnounceStampExt, ANNOUNCE_EXT_LENGTH, ANNOUNCE_EXT_MARKER, DESTINATION_COST,
+};
 pub use cost::{
     cost_from_bytes, cost_from_fp, cost_to_bytes, cost_to_fp, fp_from_bytes, fp_to_bytes,
     quantize_cost,

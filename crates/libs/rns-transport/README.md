@@ -1387,9 +1387,9 @@ through rustc.
 `rns_transport::stamp::StampPolicy` holds the stamp settings of Python
 `Transport` at RNS 1.6.2: which stamps a transport emits, which it requires,
 and the costs it uses. Set it with `TransportConfig::set_stamp_policy` and read
-it back with `TransportConfig::stamp_policy`. In this release the policy is
-stored on the config only and has no effect on traffic: announces, path
-requests and link requests are sent and admitted exactly as before.
+it back with `TransportConfig::stamp_policy`. In this release the policy
+governs received announces only: no stamp is emitted, and path requests and
+link requests are sent and admitted exactly as before.
 
 The `RNS/<file>.py:line` cites in this section resolve against the Python
 Reticulum repository at RNS 1.6.2, commit `88bbf939`.
@@ -1423,6 +1423,42 @@ clamping them the way Python's `[stamps]` config does
 does (`RNS/Destination.py:423`), and rejects NaN and infinities with
 `StampPolicyError::InvalidLinkCost`. The stamp timeout setters raise anything
 shorter than 20 ms to 20 ms (`RNS/Reticulum.py:575`, `:579`).
+
+### Received announces
+
+Every announce a transport receives is validated with
+`DestinationAnnounce::validate_with_cost` at the policy's `destination_cost()`
+(`RNS/Identity.py:840-879`). The signature covers the whole app data,
+including any stamp block. When the app data ends in a known-format block
+(`0xC1`, a flags byte, the 14-byte stamp, then the announced link cost as a
+fraction byte and an integer byte) and the stamp is valid at that cost, the
+18 bytes are removed from the app data the announce event carries, and the
+announced link cost is kept for the destination; otherwise the app data is
+left exactly as signed. This holds with every policy, `disabled()` included.
+`AnnounceInfo::stamp_value` carries the stamp's value whether or not it meets
+the cost, `AnnounceInfo::link_cost` the link cost of a valid stamp, and
+`AnnounceInfo::stamp_status()` sums both up.
+`validate_with_cost` at `0.0` accepts any known-format block and refuses a NaN,
+negative or above-`STAMP_COST_CAP` cost with `RnsError::InvalidArgument`.
+
+When the policy `enforces()`, an announce with no known-format block or with a
+stamp below `destination_cost()` is dropped before it reaches the path table
+(`RNS/Identity.py:891-897`), with a debug log naming the destination and the
+reason. A cached path announce restored by
+`restore_reticulum_path_table` is not dropped for its stamp, as Python
+restores its path table without validating announces again
+(`RNS/Transport.py:579-600`).
+
+`Transport::remote_link_cost` returns the link cost a destination's latest
+accepted announce carried with a valid stamp, like `Identity.recall_link_cost`
+(`RNS/Identity.py:202-211`). An accepted announce without a valid stamp clears
+it, as `Identity.remember` does (`RNS/Identity.py:109-124`), and so does
+`Transport::deregister_destination`. Python persists the cost with its known
+destinations; here it is kept in memory only, so after a restart it is `None`
+until the destination announces again. Expiring or clearing the destination's
+path forgets its cost too, and the periodic cleanup forgets any cost whose
+destination has neither a path nor a registered output destination, such as
+one recorded from an announce whose path was refused.
 
 `TransportConfig::set_storage_path` takes the Reticulum storage root, the
 directory Python calls `storage`. Stamps belong at
@@ -1725,6 +1761,18 @@ Not divergences:
   `attach_shared_instance` puts on a `SharedInstanceEndpoint::Tcp` unless
   `SharedInstanceOptions::allow_remote_endpoint(true)` is set has no twin
   on the RPC client. API shape, not behaviour.
+- `Transport::remote_link_cost` is kept in memory only and is forgotten
+  with the destination's path, so it is `None` after a restart or a path
+  expiry until the destination announces again. Python
+  stores the announced link cost with its known destinations and persists
+  it (`RNS/Identity.py:109-124`, `:202-211`, at RNS 1.6.2, commit
+  `88bbf939`).
+- No policy turns received stamp checking off: every `StampPolicy`,
+  `disabled()` included, strips a valid stamp block from the announced app
+  data and records its link cost. Python skips the block entirely when
+  `Transport.STAMPS_ENABLED` is false and hands on the app data as signed
+  (`RNS/Identity.py:848`, `RNS/Transport.py:191`, at RNS 1.6.2, commit
+  `88bbf939`).
 
 ## Versioning and releases
 

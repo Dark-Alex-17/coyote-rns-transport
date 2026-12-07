@@ -138,6 +138,7 @@ pub(super) async fn handle_cleanup<'a>(mut handler: MutexGuard<'a, TransportHand
         handler
             .path_table
             .remove_stale(std::time::Instant::now(), |iface| iface_manager.mode(iface));
+        handler.prune_remote_link_costs();
         handler.tunnel_table.remove_stale(std::time::Instant::now());
         iface_manager.cleanup();
     }

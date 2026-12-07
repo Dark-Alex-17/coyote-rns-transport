@@ -16,6 +16,8 @@ Reticulum transport wire decoders.
   - `ResponseFrame::decode` on arbitrary bytes, with the same re-encode check
 - `crates/libs/rns-transport/fuzz/fuzz_targets/resource_advertisement_decode.rs`
   - `ResourceAdvertisement::unpack` on arbitrary bytes; an accepted advertisement must survive a pack and unpack unchanged
+- `crates/libs/rns-transport/fuzz/fuzz_targets/announce_stamp_ext_decode.rs`
+  - `AnnounceStampExt::split_app_data` and `AnnounceStampExt::from_app_data` on arbitrary bytes; both must agree, and a decoded stamp block must carry the marker and the trailing stamp bytes, follow the app data it splits off, and hold a link cost within the stamp cost cap that re-encodes to the block's cost bytes
 
 ## CI gate (fast)
 

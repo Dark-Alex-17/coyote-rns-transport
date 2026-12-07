@@ -5,9 +5,10 @@ use rns_transport::stamp::{self, GrindError, GrindOptions, GrindOutcome, Target}
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
+#[path = "rns_1_6_2_stamps_parts/announce_receive.rs"]
+mod announce_receive;
 #[path = "rns_1_6_2_stamps_parts/grinder.rs"]
 mod grinder;
-#[cfg(not(feature = "test-harness-legacy-stamps"))]
 #[path = "rns_1_6_2_stamps_parts/policy_default.rs"]
 mod policy_default;
 #[path = "rns_1_6_2_stamps_parts/python_verify.rs"]
@@ -177,11 +178,15 @@ fn vector_groups_for_later_consumers_are_well_formed() {
     lr_cost_bytes.reverse();
     assert_eq!(ext[16..18], lr_cost_bytes, "announce ext carries the link cost low byte first");
     for case in announce["cases"].as_array().expect("announce cases") {
-        let data = bytes(case, "data");
-        let stamped = case["name"] != "unstamped";
-        assert_eq!(data.ends_with(&ext), stamped, "{}", case["name"]);
-        let expected = if stamped { Value::Bool(true) } else { Value::from("no_stamp") };
-        assert_eq!(case["python_validate_announce"], expected, "{}", case["name"]);
+        let name = case["name"].as_str().expect("announce case name");
+        let expected = match name {
+            "stamped" | "stamped-no-app-data" | "lxmf-msgpack" => Value::Bool(true),
+            "unstamped" | "extended-flag" => Value::from("no_stamp"),
+            "understamped" => Value::from("invalid_stamp"),
+            other => panic!("unexpected announce case {other}"),
+        };
+        assert_eq!(bytes(case, "data").ends_with(&ext), expected == Value::Bool(true), "{name}");
+        assert_eq!(case["python_validate_announce"], expected, "{name}");
     }
 
     let path_request = &fixture["path_request"];

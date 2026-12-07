@@ -204,8 +204,43 @@ def prepare_transport() -> None:
     RNS.Transport.identity = seeded_identity("transport")
 
 
+def validate_received(raw: bytes, enforced: bool):
+    """`Identity.validate_announce` on a freshly unpacked packet, with empty validation caches."""
+    import RNS
+
+    RNS.Identity.announce_valid_cache.clear()
+    RNS.Identity.announce_invalid_cache.clear()
+    received = RNS.Packet(None, raw)
+    received.unpack()
+    with patched(RNS.Transport, "STAMPS_ENFORCED", enforced):
+        verdict = RNS.Identity.validate_announce(received, signal_stamp=True)
+    return verdict, RNS.Identity.announce_valid_cache.get(received.packet_hash)
+
+
+def announce_case_modes(destination, material: bytes) -> dict:
+    """How each announce case is built: the patches `Destination._announce` runs under."""
+    import RNS
+
+    S = stamps_module()
+    weak_stamp = grind(material, 12, RNS.Identity.STAMPLENGTH, "announce-understamped")
+    if S.stamp_value(material, weak_stamp) >= RNS.Transport.DESTINATION_COST:
+        raise ValueError("the understamped announce stamp meets the required cost")
+    destination_module = sys.modules["RNS.Destination"]
+    cost_to_bytes = destination_module.cost_to_bytes
+    return {
+        "stamped": [(RNS.Transport, "STAMP_DESTINATIONS", True)],
+        "unstamped": [(RNS.Transport, "STAMP_DESTINATIONS", False)],
+        "understamped": [(RNS.Transport, "STAMP_DESTINATIONS", True), (destination, "stamp", weak_stamp)],
+        # Sets the reserved high bit of the block's last byte (`RNS/Identity.py:857`).
+        "extended": [(RNS.Transport, "STAMP_DESTINATIONS", True),
+                     (destination_module, "cost_to_bytes",
+                      lambda cost: bytes([cost_to_bytes(cost)[0] | 0x80, cost_to_bytes(cost)[1]]))],
+    }
+
+
 def announce_vectors(extra: list) -> tuple:
     import RNS
+    from RNS.vendor import umsgpack
 
     S = stamps_module()
     identity = seeded_identity("announce")
@@ -217,23 +252,35 @@ def announce_vectors(extra: list) -> tuple:
         extra.append(stamp_vector(f"announce-stamp-at-{cost}", material, stamp, cost))
     extra.append(stamp_vector("announce-stamp-above-value", material, stamp, destination.stamp_value + 1 / 256))
     random_blob = hashlib.sha256(b"announce-random").digest()
+    modes = announce_case_modes(destination, material)
+    # LXMF 0.9 announces `[display_name, stamp_cost]` as msgpack.
+    lxmf_app_data = umsgpack.packb([b"rns16 vector peer", 16])
     cases = []
     with contextlib.ExitStack() as stack:
         stack.enter_context(patched(sys.modules["RNS.Destination"], "time",
                                     types.SimpleNamespace(time=lambda: ANNOUNCE_TIME)))
         stack.enter_context(patched(RNS.Identity, "get_random_hash", staticmethod(lambda: random_blob)))
-        for name, app_data, stamped in (("stamped", b"rns16 vector app data", True),
-                                        ("stamped-no-app-data", None, True),
-                                        ("unstamped", b"rns16 vector app data", False)):
-            with patched(RNS.Transport, "STAMP_DESTINATIONS", stamped):
+        for name, app_data, mode in (("stamped", b"rns16 vector app data", "stamped"),
+                                     ("stamped-no-app-data", None, "stamped"),
+                                     ("unstamped", b"rns16 vector app data", "unstamped"),
+                                     ("understamped", b"rns16 vector app data", "understamped"),
+                                     ("extended-flag", b"rns16 vector app data", "extended"),
+                                     ("lxmf-msgpack", lxmf_app_data, "stamped")):
+            with contextlib.ExitStack() as mode_stack:
+                for owner, attribute, value in modes[mode]:
+                    mode_stack.enter_context(patched(owner, attribute, value))
                 packet = destination._announce(app_data=app_data, send=False)
             packet.pack()
-            received = RNS.Packet(None, packet.raw)
-            received.unpack()
-            verdict = RNS.Identity.validate_announce(received, signal_stamp=True)
+            verdict, _ = validate_received(packet.raw, enforced=True)
+            unenforced, result = validate_received(packet.raw, enforced=False)
+            if unenforced is not True:
+                raise ValueError(f"RNS.Identity rejected the {name} announce without stamp enforcement")
             cases.append({"name": name, "raw": packet.raw.hex(), "data": packet.data.hex(),
                           "app_data": app_data.hex() if app_data else None,
-                          "context_flag": packet.context_flag, "python_validate_announce": verdict})
+                          "context_flag": packet.context_flag, "python_validate_announce": verdict,
+                          "python_unenforced": {
+                              "app_data": result["app_data"].hex() if result["app_data"] else None,
+                              "stamp_value": result["stamp_value"], "lr_cost": result["lr_cost"]}})
     # Sliced where Python's validate_announce reads them: the random hash after the public
     # key and name hash (`RNS/Identity.py:819`), the ext payload last (`:849`).
     data = bytes.fromhex(cases[0]["data"])

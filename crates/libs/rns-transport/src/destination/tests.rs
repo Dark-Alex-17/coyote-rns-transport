@@ -256,6 +256,28 @@ fn announce_without_ratchet_flag_ignores_ratchet_bytes() {
 }
 
 #[test]
+fn a_stamp_block_copied_from_another_destination_is_not_stripped() {
+    let fixture: serde_json::Value =
+        serde_json::from_str(include_str!("../../../test-support/fixtures/rns_1_6_2_stamps.json"))
+            .expect("reference fixture");
+    let python_ext = hex::decode(fixture["announce"]["ext"].as_str().expect("ext")).expect("hex");
+    let mut destination = SingleInputDestination::new(
+        PrivateIdentity::new_from_rand(OsRng),
+        DestinationName::new("example_utilities", "announcesample.fruits"),
+    );
+    let app_data = [b"copied".as_slice(), &python_ext].concat();
+
+    let announce = destination.announce(OsRng, Some(&app_data)).expect("valid announce packet");
+    let required_cost = fixture["announce"]["required_cost"].as_f64().expect("required_cost");
+    let info =
+        DestinationAnnounce::validate_with_cost(&announce, Some(required_cost)).expect("valid");
+
+    assert_eq!(info.app_data, app_data.as_slice(), "the stamp is bound to its destination");
+    assert!(info.stamp_value.is_some());
+    assert_eq!(info.link_cost, None);
+}
+
+#[test]
 fn announce_destination_hash_mismatch_is_rejected() {
     let priv_identity = PrivateIdentity::new_from_rand(OsRng);
     let mut destination = SingleInputDestination::new(

@@ -4,6 +4,12 @@ use super::*;
 use crate::identity::Identity;
 use crate::packet::{Header, HeaderType, PropagationType};
 
+#[path = "announce_parts/remote_link_costs.rs"]
+mod remote_link_costs;
+#[path = "announce_parts/stamp_admission.rs"]
+mod stamp_admission;
+use stamp_admission::{admission_context, validate_admitted_announce};
+
 /// Identity-drift invariant (issue #517), matching reference Reticulum's
 /// `Identity.validate_announce`: the ONLY cross-announce binding for a
 /// known destination is the public/verifying key pair.
@@ -43,10 +49,11 @@ pub(super) async fn admit_announce_before_queue(
     iface: AddressHash,
     source: IfaceSource,
 ) -> bool {
-    let announce = match DestinationAnnounce::validate(packet) {
-        Ok(result) => result,
+    let (stamp_policy, iface_manager) = admission_context(handler_arc).await;
+    let announce = match validate_admitted_announce(&stamp_policy, packet) {
+        Ok(Some(result)) => result,
+        Ok(None) => return false,
         Err(err) => {
-            let iface_manager = handler_arc.lock().await.iface_manager.clone();
             iface_manager
                 .lock()
                 .await
@@ -120,6 +127,7 @@ async fn process_announce<'a>(
             return handler;
         }
     }
+    handler.record_remote_link_cost(packet.destination, announce.link_cost);
     let ratchet = announce.ratchet;
     if let Some(ratchet_bytes) = ratchet {
         if let Some(store) = handler.ratchet_store.as_mut() {
@@ -367,8 +375,9 @@ pub(super) async fn handle_announce<'a>(
     iface: AddressHash,
     source: IfaceSource,
 ) {
-    let announce = match DestinationAnnounce::validate(packet) {
-        Ok(result) => result,
+    let announce = match validate_admitted_announce(handler.config.stamp_policy(), packet) {
+        Ok(Some(result)) => result,
+        Ok(None) => return,
         Err(err) => {
             log::trace!(
                 "[transport] announce validate failed dst={} err={:?}",
@@ -401,8 +410,9 @@ pub(super) async fn handle_ingress_limited_announce<'a>(
     iface: AddressHash,
     source: IfaceSource,
 ) {
-    let announce = match DestinationAnnounce::validate(packet) {
-        Ok(result) => result,
+    let announce = match validate_admitted_announce(handler.config.stamp_policy(), packet) {
+        Ok(Some(result)) => result,
+        Ok(None) => return,
         Err(err) => {
             log::warn!(
                 "dropping ingress-limited announce for {} after revalidate failure: {:?}",

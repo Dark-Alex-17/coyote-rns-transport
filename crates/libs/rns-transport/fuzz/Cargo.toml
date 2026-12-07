@@ -32,5 +32,12 @@ test = false
 doc = false
 bench = false
 
+[[bin]]
+name = "announce_stamp_ext_decode"
+path = "fuzz_targets/announce_stamp_ext_decode.rs"
+test = false
+doc = false
+bench = false
+
 [workspace]
 members = ["."]

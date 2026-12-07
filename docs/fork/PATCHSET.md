@@ -33,7 +33,7 @@ belongs to. Patch ids: R1 is ci macos runner, R2 is stamp math,
 R3 is stamp grinder. The `ci macos runner` patch is fork commits
 `2e1cd507`, `2fd17928` and `6cc8c6e3`. The `stamp math` patch is fork
 commits `d4cfa857`, `f3e5e1e1`, `06da6014` and `9287dd1b`. The `stamp
-grinder` patch is fork commit `1243db8f`.
+grinder` patch is fork commits `1243db8f` and `818b4976`.
 
 | File | Patch |
 | --- | --- |
@@ -54,7 +54,8 @@ grinder` patch is fork commit `1243db8f`.
 | `crates/libs/rns-transport/src/stamp_parts/target.rs` | stamp math |
 | `crates/libs/rns-transport/src/stamp_parts/tests.rs` | stamp math, stamp grinder |
 | `crates/libs/rns-transport/src/stamp_parts/value.rs` | stamp math, stamp grinder |
-| `crates/libs/rns-transport/tests/rns_1_6_2_stamps.rs` | stamp math |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps.rs` | stamp math, stamp grinder |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/grinder.rs` | stamp grinder |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/python_verify.rs` | stamp math, stamp grinder |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_probe.rs` | stamp math, stamp grinder |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_sweep.rs` | stamp math |
@@ -129,7 +130,7 @@ requires the Rust port and the pinned Python module to agree on every
 capped fixed-point target, every two-byte cost encoding, every half step of
 the cost rounding and thousands of drawn stamps.
 
-Fork commit `1243db8f`: R3, stamp grinder.
+Fork commits `1243db8f` and `818b4976`: R3, stamp grinder.
 A blocking, bounded and cancellable stamp generator in the `stamp` module
 (`src/stamp_parts/grind.rs` and `src/stamp_parts/grind_key.rs`), which the
 1.6.2 announce, path request, link request and discovery stamps will be
@@ -137,13 +138,16 @@ ground with.
 Upstream site: none; upstream generates no stamps. The patch ports
 `generate_stamp` with its `_loop_hash` and `generate_stamped_key` with its
 `_loop_key` (`RNS/Stamps.py:282-326`, `:331-360`, `:394-423`) at Python
-Reticulum commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`: random 14-byte
+Reticulum commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`: 14-byte
 network and 32-byte discovery stamps checked against the fixed-point target,
 and random X25519 keys whose public key is a stamp over the material.
 Where Python forks processes and polls a shared job flag, the port runs
 `max_workers` scoped threads that stop together once one finds a result,
 check a `CancelToken` and an optional deadline every batch, and return a
 typed outcome or error instead of raising; NaN is an invalid cost as well.
+Where Python draws every candidate stamp from `os.urandom`
+(`RNS/Stamps.py:287`, `:298`), the port draws one random stamp per worker
+and counts a 64-bit counter through its trailing 8 bytes.
 The same commit makes `cost_to_fp` map NaN to `MAX_COST_FP`, so a NaN
 required cost fails closed instead of admitting every stamp, bounds the
 Rust stamp searches of `python_verify.rs` and `rns_1_6_2_stamps_probe.rs`
@@ -152,6 +156,20 @@ fallback of `stamp_workblock`, whose rustdoc now states the memory and
 HKDF work a caller bounds through `expand_rounds`. `grind_tests.rs` pins
 the cost-16 stamp, the cost-12.5 key, cancel and deadline within 100 ms
 and a responsive `current_thread` Tokio runtime.
+`818b4976` has `generate_stamp` return at once when the options already
+say stop and build its workblock through a per-round helper in
+`value.rs` that checks cancel and deadline before every expansion round,
+with `stamp_workblock` keeping its signature and bytes; clamps
+`with_max_workers` and the default to 256 workers; keeps the counter
+offset from underflowing; has `StampLength::Discovery` reuse the
+discovery `STAMP_SIZE`; pins NaN's cost bytes and quantized cost, a
+cancelled 200,000-round workblock within 100 ms, `usize::MAX` workers, a
+panicking worker and the exact `StampedKey` `Debug`; runs the timing
+tests on two workers; bounds the understamped search of
+`python_verify.rs` at 16 candidates; and adds the black-box part
+`tests/rns_1_6_2_stamps_parts/grinder.rs`, included from
+`rns_1_6_2_stamps.rs`, whose ignored test sends grinder stamps and a
+stamped key through the pinned Python validator.
 
 ## 0.18.5 (upstream 0.14.0)
 

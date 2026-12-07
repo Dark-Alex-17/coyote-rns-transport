@@ -430,8 +430,8 @@ impl SharedInstanceReconnectConsumer {
             }
             let events = handler.resource_manager.drain_events();
             super::resource_wire::publish_resource_events(&handler, events);
-            handler.forget_routed_remote_link_costs();
             let paths = handler.path_table.clear();
+            handler.prune_remote_link_costs();
             let announces = handler.announce_table.clear();
             let links = handler.link_table.clear();
             let tunnels = handler.tunnel_table.clear();

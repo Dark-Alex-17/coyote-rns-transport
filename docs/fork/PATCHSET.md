@@ -93,7 +93,7 @@ patch is fork commits `428bac07` and `996becef`.
 | `crates/libs/rns-transport/src/transport/announce.rs` | announce receive |
 | `crates/libs/rns-transport/src/transport/announce_parts/remote_link_costs.rs` | announce receive |
 | `crates/libs/rns-transport/src/transport/announce_parts/stamp_admission.rs` | announce receive |
-| `crates/libs/rns-transport/src/transport/config.rs` | stamp policy |
+| `crates/libs/rns-transport/src/transport/config.rs` | stamp policy, announce receive |
 | `crates/libs/rns-transport/src/transport/core.rs` | announce receive |
 | `crates/libs/rns-transport/src/transport/jobs.rs` | announce receive |
 | `crates/libs/rns-transport/src/transport/jobs_parts/link_maintenance.rs` | announce receive |
@@ -104,6 +104,7 @@ patch is fork commits `428bac07` and `996becef`.
 | `crates/libs/rns-transport/src/transport/reticulum_announce_cache.rs` | announce receive |
 | `crates/libs/rns-transport/src/transport/tests.rs` | announce receive |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_stamp_enforcement.rs` | announce receive |
+| `crates/libs/rns-transport/src/transport/tests_parts/remote_link_cost_retention.rs` | announce receive |
 | `crates/libs/rns-transport/tests/announce_admission_mixed_iface_probe.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/announce_admission_reconnect_probe.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/announce_admission_unix_probe.rs` | stamp policy |
@@ -294,7 +295,8 @@ The stamp settings of Python `Transport` at RNS 1.6.2
 (`RNS/Transport.py:192-206`) as a `StampPolicy` value in
 `src/stamp_parts/policy.rs`, stored on `TransportConfig` with an optional
 Reticulum storage root; no announce, path request, link or persistence path
-reads either yet, so traffic is unchanged.
+reads either yet, so traffic is unchanged until R5 makes received announces
+read the policy.
 Upstream site: `TransportConfig` in `src/transport/mod.rs` and its setters in
 `src/transport/config.rs`, which upstream has no stamp field on. The patch
 adds the `stamp_policy` and `storage_path` fields with their setters and
@@ -370,10 +372,11 @@ through the new `Transport::remote_link_cost`. The path expiry sites in
 `src/transport/jobs_parts/link_table_cleanup.rs`,
 `src/transport/jobs_parts/link_maintenance.rs` and
 `src/transport/links_parts/transport_sections/close_channel.rs`, the path
-table clear in `shared_instance_reconnect.rs` forget the cost of each
-destination whose path they remove and no other,
-and the periodic cleanup in `src/transport/jobs.rs` forgets any cost whose
-destination has neither a path nor an output destination. The fixture generator adds
+table clear in `shared_instance_reconnect.rs` and the periodic cleanup in
+`src/transport/jobs.rs` share one rule: a cost is kept while its destination
+has a path or an output destination, and forgotten once it has neither.
+`src/transport/tests_parts/remote_link_cost_retention.rs` pins the rule at
+each kind of path removal. The fixture generator adds
 the `understamped`, `extended-flag` and `lxmf-msgpack` announce cases with
 Python's unenforced validation result per case;
 `tests/rns_1_6_2_stamps_parts/announce_receive.rs` and

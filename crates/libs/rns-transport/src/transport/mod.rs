@@ -271,6 +271,8 @@ pub(crate) struct TransportHandler {
     single_in_destinations: HashMap<AddressHash, Arc<Mutex<SingleInputDestination>>>,
     single_in_destination_app_data: HashMap<AddressHash, Vec<u8>>,
     single_out_destinations: HashMap<AddressHash, Arc<Mutex<SingleOutputDestination>>>,
+    /// Announced link stamp costs, kept while the destination has a path or an output
+    /// destination.
     remote_link_costs: HashMap<AddressHash, f64>,
     blackholed_identities: HashMap<AddressHash, Option<f64>>,
 

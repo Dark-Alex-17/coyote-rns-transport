@@ -3,7 +3,7 @@
 //! link cost Python's `Identity.validate_announce` returned without stamp enforcement
 //! (`RNS/Identity.py:840-931` @1.6.2).
 
-use rns_transport::destination::{AnnounceStampStatus, DestinationAnnounce};
+use rns_transport::destination::{AnnounceInfo, AnnounceStampStatus, DestinationAnnounce};
 use rns_transport::error::RnsError;
 use rns_transport::packet::Packet;
 use rns_transport::stamp::{DESTINATION_COST, STAMP_COST_CAP};
@@ -55,12 +55,19 @@ fn received_announces_match_python_validate_announce() {
         assert_eq!(info.stamp_status(), expected_status, "{name} status");
 
         let default = DestinationAnnounce::validate(&packet).expect("default cost validates");
-        assert_eq!(default.app_data, info.app_data, "{name}: validate uses the 23.5 default");
-        assert_eq!(default.link_cost, info.link_cost, "{name}: validate uses the 23.5 default");
+        let at_default = DestinationAnnounce::validate_with_cost(&packet, Some(DESTINATION_COST))
+            .expect("DESTINATION_COST validates");
         let unset = DestinationAnnounce::validate_with_cost(&packet, None).expect("None validates");
-        assert_eq!(unset.stamp_value, default.stamp_value, "{name}: None is the default");
-        assert_eq!(unset.stamp_status(), default.stamp_status(), "{name}: None is the default");
+        let outcome = stamp_outcome(&at_default);
+        assert_eq!(stamp_outcome(&default), outcome, "{name}: validate uses DESTINATION_COST");
+        assert_eq!(stamp_outcome(&unset), outcome, "{name}: None is DESTINATION_COST");
     }
+}
+
+fn stamp_outcome(
+    info: &AnnounceInfo<'_>,
+) -> (Vec<u8>, Option<f64>, Option<f64>, AnnounceStampStatus) {
+    (info.app_data.to_vec(), info.stamp_value, info.link_cost, info.stamp_status())
 }
 
 #[test]

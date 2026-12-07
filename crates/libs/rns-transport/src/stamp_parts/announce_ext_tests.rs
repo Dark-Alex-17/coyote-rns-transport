@@ -14,6 +14,12 @@ fn fixture_bytes(group: &Value, key: &str) -> Vec<u8> {
 }
 
 #[test]
+fn block_length_is_python_ext_payload_length() {
+    assert_eq!(ANNOUNCE_EXT_LENGTH, 18);
+    assert_eq!(fixture_bytes(&announce_fixture(), "ext").len(), ANNOUNCE_EXT_LENGTH);
+}
+
+#[test]
 fn python_ext_block_decodes_its_stamp_and_link_cost() {
     let announce = announce_fixture();
     let mut app_data = b"leading app data".to_vec();

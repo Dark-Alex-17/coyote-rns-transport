@@ -31,7 +31,7 @@ pub(super) async fn handle_link_table_cleanup<'a>(mut handler: MutexGuard<'a, Tr
                     handler.path_table.mark_path_unresponsive(&destination);
                 }
             } else if handler.path_table.expire_path(&destination) {
-                handler.forget_remote_link_cost(&destination);
+                handler.forget_remote_link_cost_if_unknown(&destination);
             }
         }
 

@@ -279,13 +279,16 @@ Removed) bullet of its own, marked as such.
   path responses and when the path is not accepted, cleared by an accepted
   announce without a valid stamp (`Identity.remember`,
   `RNS/Identity.py:109-124`) and by `deregister_destination`, kept in
-  memory only where Python persists it. Expiring or clearing a
-  destination's path forgets its cost; `expire_paths_via` and the path
-  table clear on a shared-instance reconnect forget only the costs of the
-  destinations whose paths they removed. The periodic cleanup
-  (`transport/jobs.rs`) forgets any cost whose destination has neither a
-  path nor a registered output destination, such as one recorded from an
-  announce whose path was refused. The fixture generator adds the
+  memory only where Python persists it. Otherwise one rule keeps a cost
+  while its destination has a path or a registered output destination,
+  which an accepted announce registers: expiring, timing out or clearing a
+  path (`expire_path`, `expire_paths_via`, `expire_paths_for_identity`, the
+  path expiries of `transport/jobs_parts/link_maintenance.rs` and
+  `transport/jobs_parts/link_table_cleanup.rs`, the path table clear on a
+  shared-instance disconnect) forgets the cost only when neither is left,
+  and the periodic cleanup (`transport/jobs.rs`) forgets any cost whose
+  destination has neither, such as one recorded from an announce whose
+  path was refused. The fixture generator adds the
   announce cases `understamped`, `extended-flag` and `lxmf-msgpack` and
   records, per case, Python's app data, stamp value and link cost without
   enforcement. Pinned by `rns_1_6_2_stamps_parts/announce_receive.rs`
@@ -293,8 +296,10 @@ Removed) bullet of its own, marked as such.
   stamp value, link cost and status equal Python's; valid stamps stripped
   back to the signed app data, LXMF msgpack app data intact, the required
   cost deciding the strip, `0.0` stripping any known-format block, an
-  invalid required cost refused and the cap accepted, `None` agreeing with
-  `validate`), `stamp_parts/announce_ext_tests.rs` (the
+  invalid required cost refused and the cap accepted, `None`, `validate`
+  and `DESTINATION_COST` giving the same app data, stamp value, link cost
+  and status), `stamp_parts/announce_ext_tests.rs` (the block length
+  pinned to Python's 18 bytes; the
   Python block decoded and split from its app data; the flags byte ignored;
   short, unmarked,
   extended and above-cap blocks unstamped), `destination/tests.rs` (a block copied from another
@@ -308,9 +313,13 @@ Removed) bullet of its own, marked as such.
   unchanged app data; `disabled()` still stripping a valid stamp and
   recording its link cost; the link cost recorded for a path response and
   for a replay whose path is not accepted, cleared by
-  `deregister_destination`, by expiring the path, by `expire_paths_via`
-  only for the paths it removed and by the periodic cleanup once no path
-  or output destination remains).
+  `deregister_destination` and by the periodic cleanup once no path or
+  output destination remains; an unstamped cached announce restored under
+  `python_1_6_2()`) and `transport/tests_parts/remote_link_cost_retention.rs`
+  (`expire_path`, `expire_paths_via`, a shared-instance disconnect and a
+  stale-path timeout keep the cost of an output destination and forget it
+  once none is left; `expire_paths_via` for an unrelated transport keeps
+  it).
 
 ### Changed
 
@@ -340,21 +349,26 @@ Removed) bullet of its own, marked as such.
   `crates/apps/reticulumd/tests/stamp_policy_pins.rs` fails when a
   production `TransportConfig::new` in `reticulumd` or `rns-tools`, or any
   `TransportConfig::new` or `TransportConfig::default` under this crate's
-  `tests/`, has no `set_stamp_policy` within the next eight lines, with a
+  `tests/`, bare or path-qualified, has no `set_stamp_policy` within the
+  next eight lines, reading code only so comment and string mentions are
+  not sites, with a
   self-test on unpinned, `#[cfg(test)]` and test-fragment snippets; it
   holds the production sites to their exact list of six, ignores braces in
   literals and comments when finding where a `#[cfg(test)]` item ends,
   ends a braceless item only at a `;` or `,` outside brackets (so a
   `#[cfg(test)]` function's parameter list does not end it), and fails on
   one that never closes; a site that binds the config
-  (`let mut config = TransportConfig::new(`) needs `config.set_stamp_policy(`,
-  so a neighbouring site's pin does not count;
+  (`let mut config = TransportConfig::new(`, or `let mut config =` on the
+  line before the call) needs `config.set_stamp_policy(`, so a
+  neighbouring site's pin does not count. It scans
+  `crates/apps/reticulumd/src` and `crates/apps/rns-tools/src` outside test
+  code, and this crate's `tests/`; pins elsewhere are set by hand;
   `crates/apps/reticulumd/tests/stamp_policy_legacy_feature.rs` pins that
   with the `test-harness-legacy-stamps` feature `StampPolicy::default()`,
   `TransportConfig::default()` and `TransportConfig::new` yield
   `disabled()`; `rns_1_6_2_stamps_parts/policy_default.rs` always compiles
   and asserts `python_1_6_2()` without the feature and `disabled()` with
-  it; and `rngit_parts/periodic_cleanup_tests.rs` and the in-process SDK
+  it; and, outside the scan, `rngit_parts/periodic_cleanup_tests.rs` and the in-process SDK
   benchmark example and the transport-building unit tests of
   `lxmf-runtime` (its `tests` and `tests_link_delivery` modules) set
   `StampPolicy::disabled()` explicitly.

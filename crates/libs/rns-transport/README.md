@@ -1462,18 +1462,20 @@ accepted announce carried with a valid stamp, like `Identity.recall_link_cost`
 it, as `Identity.remember` does (`RNS/Identity.py:109-124`), and so does
 `Transport::deregister_destination`. Python persists the cost with its known
 destinations; here it is kept in memory only, so after a restart it is `None`
-until the destination announces again. Expiring or clearing the destination's
-path forgets its cost too; removing paths in bulk (`expire_paths_via`, or the
-path table clear on a shared-instance reconnect) forgets only the costs of the
-destinations whose paths it removed. The periodic cleanup forgets any cost
-whose destination has neither a path nor a registered output destination,
-such as one recorded from an announce whose path was refused.
+until the destination announces again. Otherwise one rule decides how long the
+cost is kept: while the destination has a path or a registered output
+destination. An accepted announce registers the output destination, so
+expiring, timing out or clearing the path (`expire_path`, `expire_paths_via`,
+the stale-path cleanup, the path table clear on a shared-instance disconnect)
+keeps the cost of an announced destination and forgets only a cost whose
+destination has neither left; the periodic cleanup forgets those too, such as
+one recorded from an announce whose path was refused.
 
 `TransportConfig::set_storage_path` takes the Reticulum storage root, the
 directory Python calls `storage`. Stamps belong at
 `<root>/stamps/<hex>.dstamp`, where a Python instance sharing the root finds
-them; with no root set they stay in memory. Like the policy, the path is
-stored only in this release.
+them; with no root set they stay in memory. The storage path is stored only
+in this release: nothing reads or writes stamps there yet.
 
 `StampPolicy::default()` is `python_1_6_2()`, except in this crate's unit
 tests and in builds with the `test-harness-legacy-stamps` feature, where it is

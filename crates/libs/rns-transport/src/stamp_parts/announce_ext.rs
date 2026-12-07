@@ -2,7 +2,7 @@ use super::{cost_from_bytes, StampLength, STAMP_COST_CAP};
 
 /// Length of the stamp block at the end of a stamped announce's app data
 /// (`Identity.EXTPAYLOADLENGTH`, `RNS/Identity.py:89`).
-pub const ANNOUNCE_EXT_LENGTH: usize = 18;
+pub const ANNOUNCE_EXT_LENGTH: usize = EXT_HEADER_LENGTH + STAMP_LENGTH + LR_COST_LENGTH;
 /// First byte of an announce stamp block, never found at a msgpack object boundary
 /// (`Identity.EXTPAYLOADMARKER`, `RNS/Identity.py:90`).
 pub const ANNOUNCE_EXT_MARKER: u8 = 0xC1;
@@ -13,6 +13,8 @@ pub const DESTINATION_COST: f64 = 23.5;
 const EXT_HEADER_LENGTH: usize = 2;
 const STAMP_LENGTH: usize = StampLength::Network.bytes();
 const STAMP_END: usize = EXT_HEADER_LENGTH + STAMP_LENGTH;
+/// `Identity.LRCOSTLENGTH` (`RNS/Identity.py:88`).
+const LR_COST_LENGTH: usize = 2;
 /// Bit of the last block byte reserved for future block formats (`RNS/Identity.py:857`).
 const EXTENDED_FLAG: u8 = 0x80;
 
@@ -44,12 +46,10 @@ impl AnnounceStampExt {
     /// (`RNS/Identity.py:875-877`).
     #[must_use]
     pub fn split_app_data(app_data: &[u8]) -> Option<(&[u8], Self)> {
-        let start = app_data.len().checked_sub(ANNOUNCE_EXT_LENGTH)?;
-        let (prefix, block) = app_data.split_at(start);
-        let block: &[u8; ANNOUNCE_EXT_LENGTH] = block.try_into().ok()?;
-        let anchor = block[ANNOUNCE_EXT_LENGTH - 1];
+        let (prefix, block) = app_data.split_last_chunk::<ANNOUNCE_EXT_LENGTH>()?;
+        let anchor = block[STAMP_END + 1];
         let link_cost = cost_from_bytes([anchor & !EXTENDED_FLAG, block[STAMP_END]]);
-        let known_format = anchor & EXTENDED_FLAG == 0 && link_cost <= f64::from(STAMP_COST_CAP);
+        let known_format = (anchor & EXTENDED_FLAG) == 0 && link_cost <= f64::from(STAMP_COST_CAP);
         if block[0] != ANNOUNCE_EXT_MARKER || !known_format {
             return None;
         }

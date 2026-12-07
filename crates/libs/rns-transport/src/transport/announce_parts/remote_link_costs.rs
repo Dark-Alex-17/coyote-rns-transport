@@ -24,30 +24,30 @@ impl TransportHandler {
         self.remote_link_costs.remove(destination);
     }
 
-    /// Forgets the cost of every destination whose path was received from `transport`.
-    /// Runs before `PathTable::expire_paths_via` removes those paths, while the path
-    /// table still says which destinations they are.
-    pub(in crate::transport) fn forget_remote_link_costs_via(&mut self, transport: &AddressHash) {
-        let path_table = &self.path_table;
-        self.remote_link_costs.retain(|destination, _| {
-            path_table.get(destination).is_none_or(|entry| entry.received_from != *transport)
-        });
-    }
-
-    /// Forgets the cost of every destination that has a path. Runs before the path
-    /// table is cleared, so a cost kept for an output destination without a path stays.
-    pub(in crate::transport) fn forget_routed_remote_link_costs(&mut self) {
-        let path_table = &self.path_table;
-        self.remote_link_costs.retain(|destination, _| path_table.get(destination).is_none());
+    /// Forgets the cost of `destination` once it has neither a path nor an output
+    /// destination. Runs after a path to it is removed.
+    pub(in crate::transport) fn forget_remote_link_cost_if_unknown(
+        &mut self,
+        destination: &AddressHash,
+    ) {
+        if !self.is_known_destination(destination) {
+            self.remote_link_costs.remove(destination);
+        }
     }
 
     /// Keeps only costs whose destination has a path or an output destination, which
-    /// drops costs recorded from announces whose path was refused.
+    /// drops costs recorded from announces whose path was refused and costs of
+    /// destinations whose paths a bulk removal took.
     pub(in crate::transport) fn prune_remote_link_costs(&mut self) {
         let (path_table, outputs) = (&self.path_table, &self.single_out_destinations);
         self.remote_link_costs.retain(|destination, _| {
             path_table.get(destination).is_some() || outputs.contains_key(destination)
         });
+    }
+
+    fn is_known_destination(&self, destination: &AddressHash) -> bool {
+        self.path_table.get(destination).is_some()
+            || self.single_out_destinations.contains_key(destination)
     }
 
     pub(in crate::transport) fn remote_link_cost(&self, destination: &AddressHash) -> Option<f64> {
@@ -61,10 +61,11 @@ impl Transport {
     /// validly stamped announce arrives, after one without a valid stamp, and after
     /// [`deregister_destination`](Self::deregister_destination).
     ///
-    /// Expiring or clearing the destination's path also forgets its cost, and the
-    /// periodic cleanup forgets any cost whose destination has neither a path table
-    /// entry nor a registered output destination, such as one recorded from an
-    /// announce whose path was refused. It is not kept across restarts.
+    /// The cost is kept while the destination has a path or a registered output
+    /// destination: removing its path, singly or in bulk, forgets the cost only when
+    /// no output destination remains, and the periodic cleanup forgets any cost whose
+    /// destination has neither, such as one recorded from an announce whose path was
+    /// refused. It is not kept across restarts.
     pub async fn remote_link_cost(&self, destination: &AddressHash) -> Option<f64> {
         self.handler.lock().await.remote_link_cost(destination)
     }

@@ -165,7 +165,7 @@ impl Transport {
     }
 
     /// Removes `address` as an input and output destination and forgets the link
-    /// cost it announced.
+    /// cost it announced, even while a path to it remains.
     pub async fn deregister_destination(&self, address: &AddressHash) -> bool {
         let mut handler = self.handler.lock().await;
         let removed_input = handler.single_in_destinations.remove(address).is_some();
@@ -323,23 +323,26 @@ impl Transport {
         }
     }
 
-    /// Removes the path to `destination` and, when there was one, the link cost it
-    /// announced.
+    /// Removes the path to `destination`. The link cost it announced is forgotten too
+    /// unless it is a registered output destination.
     pub async fn expire_path(&self, destination: &AddressHash) -> bool {
         let mut handler = self.handler.lock().await;
         let expired = handler.path_table.expire_path(destination);
         if expired {
-            handler.forget_remote_link_cost(destination);
+            handler.forget_remote_link_cost_if_unknown(destination);
         }
         expired
     }
 
-    /// Removes every path received from `transport` and forgets the link cost of each
-    /// destination whose path it removed; other destinations keep theirs.
+    /// Removes every path received from `transport`, then forgets the link cost of
+    /// every destination left with neither a path nor a registered output destination.
     pub async fn expire_paths_via(&self, transport: &AddressHash) -> usize {
         let mut handler = self.handler.lock().await;
-        handler.forget_remote_link_costs_via(transport);
-        handler.path_table.expire_paths_via(transport)
+        let expired = handler.path_table.expire_paths_via(transport);
+        if expired > 0 {
+            handler.prune_remote_link_costs();
+        }
+        expired
     }
 
     pub async fn drop_announce_queues(&self) -> usize {
@@ -371,6 +374,8 @@ impl Transport {
             .map(|(_, signal)| *signal)
     }
 
+    /// Removes the paths to the registered output destinations of `identity`. Their
+    /// link costs stay, since they remain output destinations.
     pub async fn expire_paths_for_identity(&self, identity: &AddressHash) -> usize {
         let destinations = {
             let handler = self.handler.lock().await;
@@ -390,7 +395,7 @@ impl Transport {
         let mut expired = 0;
         for destination in matching_destinations {
             if handler.path_table.expire_path(&destination) {
-                handler.forget_remote_link_cost(&destination);
+                handler.forget_remote_link_cost_if_unknown(&destination);
                 expired += 1;
             }
         }

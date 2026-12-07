@@ -1,5 +1,5 @@
 use super::DiscoveredInterface;
-use hkdf::Hkdf;
+use crate::stamp::{stamp_value_legacy, stamp_workblock};
 use rmpv::Value;
 use sha2::{Digest, Sha256};
 use std::io;
@@ -153,7 +153,7 @@ where
     let (packed, stamp) = body.split_at(body.len() - STAMP_SIZE);
     let info_hash = Sha256::digest(packed);
     let workblock = stamp_workblock(info_hash.as_slice(), WORKBLOCK_EXPAND_ROUNDS);
-    let value = stamp_value(&workblock, stamp);
+    let value = stamp_value_legacy(&workblock, stamp);
     if value < required_value {
         return Err(DiscoveryAnnounceError::InvalidStamp);
     }
@@ -179,29 +179,6 @@ pub fn decode_plain_announce(
     )
 }
 
-pub fn stamp_workblock(material: &[u8], expand_rounds: u32) -> Vec<u8> {
-    let mut workblock = Vec::with_capacity(expand_rounds as usize * 256);
-    for round in 0..expand_rounds {
-        let packed_round = rmp_serde::to_vec(&round).expect("u32 msgpack encoding is infallible");
-        let salt = Sha256::digest([material, packed_round.as_slice()].concat());
-        let hkdf = Hkdf::<Sha256>::new(Some(salt.as_slice()), material);
-        let mut expanded = [0_u8; 256];
-        hkdf.expand(&[], &mut expanded).expect("256-byte SHA-256 HKDF expansion is valid");
-        workblock.extend_from_slice(&expanded);
-    }
-    workblock
-}
-
-pub fn stamp_value(workblock: &[u8], stamp: &[u8]) -> u32 {
-    let digest = Sha256::digest([workblock, stamp].concat());
-    digest.iter().map(|byte| byte.leading_zeros()).take_while(|zeros| *zeros == 8).sum::<u32>()
-        + digest.iter().find(|byte| **byte != 0).map_or(0, |byte| byte.leading_zeros())
-}
-
-pub fn stamp_valid(stamp: &[u8], target_cost: u32, workblock: &[u8]) -> bool {
-    stamp_value(workblock, stamp) >= target_cost
-}
-
 fn generate_stamp(
     material: &[u8],
     workblock: &[u8],
@@ -211,7 +188,7 @@ fn generate_stamp(
     for round in 0..max_rounds {
         let stamp: [u8; STAMP_SIZE] =
             Sha256::digest([material, &round.to_be_bytes()].concat()).into();
-        if stamp_valid(&stamp, target, workblock) {
+        if stamp_value_legacy(workblock, &stamp) >= target {
             return Ok(stamp);
         }
     }

@@ -1,0 +1,37 @@
+//! Proof-of-work stamp math shared by announces, path requests, link requests and
+//! interface discovery, ported from Python Reticulum `RNS/Stamps.py` @1.6.2.
+//!
+//! Costs are carried as 8.8 fixed point (`COST_FP` steps per unit). A stamp is valid at a
+//! cost when `sha256(workblock || stamp)`, read as a big-endian integer, is at or below
+//! the cost's [`Target`].
+
+#[path = "stamp_parts/cost.rs"]
+mod cost;
+#[path = "stamp_parts/tab.rs"]
+mod tab;
+#[path = "stamp_parts/target.rs"]
+mod target;
+#[cfg(test)]
+#[path = "stamp_parts/tests.rs"]
+mod tests;
+#[path = "stamp_parts/value.rs"]
+mod value;
+
+pub use cost::{
+    cost_from_bytes, cost_from_fp, cost_to_bytes, cost_to_fp, fp_from_bytes, fp_to_bytes,
+    quantize_cost,
+};
+pub use tab::{PRM_DIGEST, TAB, TAB_DIGEST};
+pub use target::{target_from_cost, target_from_fp, Target};
+pub use value::{stamp_valid, stamp_value, stamp_value_legacy, stamp_workblock};
+
+/// Fractional bits of a fixed-point cost (`RNS/Stamps.py:858`).
+pub const COST_FP_BITS: u32 = 8;
+/// Fixed-point steps per unit of cost (`RNS/Stamps.py:859`).
+pub const COST_FP: u16 = 1 << COST_FP_BITS;
+/// Mantissa bits below the leading one of every `TAB` entry (`RNS/Stamps.py:857`).
+pub const MANTISSA_BITS: u32 = 33;
+/// Highest stamp cost (`Transport.STAMP_COST_CAP`, `RNS/Transport.py:198`).
+pub const STAMP_COST_CAP: u16 = 100;
+/// `STAMP_COST_CAP` in fixed point, the largest `fp` a target exists for.
+pub const MAX_COST_FP: u16 = STAMP_COST_CAP * COST_FP;

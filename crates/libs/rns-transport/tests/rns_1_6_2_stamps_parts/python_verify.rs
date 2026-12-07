@@ -1,0 +1,116 @@
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+use rns_transport::stamp;
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+
+use super::{bytes, cost, fixture, PINNED_RETICULUM};
+
+fn repo_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
+}
+
+fn verify_dir() -> PathBuf {
+    std::env::var("CARGO_TARGET_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| repo_root().join("target"))
+        .join("rns16-verify")
+}
+
+/// A stamp of `material` valid at `cost`, from a counter search so every run writes the
+/// same records.
+fn search_stamp(material: &[u8], cost: f64, expand_rounds: u32) -> Vec<u8> {
+    let workblock = stamp::stamp_workblock(material, expand_rounds);
+    (0_u64..)
+        .map(|counter| [&Sha256::digest(material)[..6], &counter.to_be_bytes()].concat())
+        .find(|candidate| stamp::stamp_valid(candidate, cost, &workblock))
+        .expect("an unbounded search finds a stamp")
+}
+
+fn stamp_record(stamp_bytes: &[u8], material: &[u8], cost: f64, expand_rounds: u32) -> Value {
+    json!({
+        "kind": "stamp",
+        "hex": hex::encode(stamp_bytes),
+        "params": {"material": hex::encode(material), "cost": cost, "expand_rounds": expand_rounds},
+    })
+}
+
+fn run_python_verify(python_repo: &str, records: &[Value], name: &str) -> Output {
+    let dir = verify_dir();
+    std::fs::create_dir_all(&dir).expect("create the verify record directory");
+    let path = dir.join(format!("{name}.json"));
+    std::fs::write(&path, serde_json::to_vec_pretty(records).expect("records serialize"))
+        .expect("write verify records");
+    let python = std::env::var("LXMF_PYTHON_BIN").unwrap_or_else(|_| "python3".to_string());
+    Command::new(python)
+        .current_dir(repo_root())
+        .arg("tools/scripts/generate_rns_1_6_2_stamp_vectors.py")
+        .arg("--reference")
+        .arg(python_repo)
+        .arg("--verify")
+        .arg(&path)
+        .env(
+            "PYTHONPATH",
+            format!("{python_repo}:{}", std::env::var("PYTHONPATH").unwrap_or_default()),
+        )
+        .output()
+        .expect("run the pinned Python stamp verifier")
+}
+
+#[test]
+#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; TASK-086 runs it in the hil-pr step"]
+fn rust_stamps_validate_in_pinned_python() {
+    let python_repo = std::env::var("RETICULUM_PY_REPO")
+        .expect("set RETICULUM_PY_REPO to the pinned Python Reticulum checkout");
+    let revision = Command::new("git")
+        .args(["-C", &python_repo, "rev-parse", "HEAD"])
+        .output()
+        .expect("read pinned Python Reticulum revision");
+    assert!(revision.status.success(), "git rev-parse failed for {python_repo}");
+    assert_eq!(String::from_utf8_lossy(&revision.stdout).trim(), PINNED_RETICULUM);
+
+    let mut records = Vec::new();
+    for (cost, expand_rounds) in [(0.0, 0), (4.0, 0), (8.5, 0), (12.5, 0), (4.0, 20)] {
+        let material = Sha256::digest(format!("rust-verify-{cost}-{expand_rounds}")).to_vec();
+        let found = search_stamp(&material, cost, expand_rounds);
+        records.push(stamp_record(&found, &material, cost, expand_rounds));
+    }
+    let fixture = fixture();
+    let valid_fixture_stamps = fixture["stamps"]
+        .as_array()
+        .expect("stamps")
+        .iter()
+        .filter(|case| case["valid"] == true && cost(case) >= 12.0)
+        .take(6);
+    for case in valid_fixture_stamps {
+        let rounds = u32::try_from(case["expand_rounds"].as_u64().expect("rounds")).expect("u32");
+        records.push(stamp_record(
+            &bytes(case, "stamp"),
+            &bytes(case, "material"),
+            cost(case),
+            rounds,
+        ));
+    }
+    let output = run_python_verify(&python_repo, &records, "rust_stamps_validate_in_pinned_python");
+    assert!(
+        output.status.success(),
+        "pinned Python rejected a Rust stamp: {}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    println!("{}", String::from_utf8_lossy(&output.stdout).trim());
+
+    let material = Sha256::digest(b"rust-verify-understamped").to_vec();
+    let workblock = stamp::stamp_workblock(&material, 0);
+    let understamped = (0_u64..)
+        .map(|counter| counter.to_be_bytes().to_vec())
+        .find(|candidate| !stamp::stamp_valid(candidate, 12.5, &workblock))
+        .expect("an unbounded search finds an understamped candidate");
+    let rejected = run_python_verify(
+        &python_repo,
+        &[stamp_record(&understamped, &material, 12.5, 0)],
+        "rust_stamps_validate_in_pinned_python_rejects",
+    );
+    assert!(!rejected.status.success(), "pinned Python accepted an understamped Rust stamp");
+}

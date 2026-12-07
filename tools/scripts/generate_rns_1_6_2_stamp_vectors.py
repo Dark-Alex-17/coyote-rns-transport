@@ -1,0 +1,495 @@
+#!/usr/bin/env python3
+"""Generate network stamp vectors from an immutable Reticulum 1.6.2 revision.
+
+Every value in the fixture is computed by the pinned Python code. Stamps and keys are
+found by a deterministic counter search over seed-derived candidates and accepted only
+when `RNS.Stamps.stamp_valid` agrees, so `--check` regenerates the fixture byte for byte.
+
+`--verify <json>` runs the 1.6.2 validator named by each record's `kind` on bytes written
+by a Rust test and exits non-zero on the first rejection.
+"""
+import argparse
+import contextlib
+import hashlib
+import json
+import os
+from pathlib import Path
+import random
+import struct
+import subprocess
+import sys
+import tempfile
+import types
+
+REFERENCE = "88bbf939a8e2a3b61f2504d011cfd685c9de290c"
+REFERENCE_VERSION = "1.6.2"
+SOURCES = (
+    "RNS/Cryptography/HKDF.py",
+    "RNS/Destination.py",
+    "RNS/Discovery.py",
+    "RNS/Identity.py",
+    "RNS/Link.py",
+    "RNS/Packet.py",
+    "RNS/Resource.py",
+    "RNS/Stamps.py",
+    "RNS/Transport.py",
+    "RNS/_version.py",
+    "RNS/vendor/umsgpack.py",
+)
+DEFAULT_OUTPUT = Path("crates/libs/test-support/fixtures/rns_1_6_2_stamps.json")
+SEED = 162
+NAMED_COSTS = (0, 12.5, 15.8, 16, 23.5, 25.0, 40, 100)
+GENERATED_AT = 1765000000.0
+ANNOUNCE_TIME = 1765000123.0
+
+
+def load_reference(reference: Path) -> dict:
+    head = subprocess.check_output(["git", "-C", str(reference), "rev-parse", "HEAD"], text=True).strip()
+    if head != REFERENCE:
+        raise ValueError(f"expected Reticulum {REFERENCE}, got {head}")
+    sources = {}
+    for source in SOURCES:
+        committed = subprocess.check_output(["git", "-C", str(reference), "show", f"{REFERENCE}:{source}"])
+        if (reference / source).read_bytes() != committed:
+            raise ValueError(f"reference {source} differs from the pinned commit")
+        sources[source] = hashlib.sha256(committed).hexdigest()
+    sys.path.insert(0, str(reference))
+    import RNS
+
+    if Path(RNS.__file__).resolve().parent != (reference / "RNS").resolve():
+        raise ValueError(f"imported RNS from {RNS.__file__}, not from {reference}")
+    if RNS.__version__ != REFERENCE_VERSION:
+        raise ValueError(f"expected RNS {REFERENCE_VERSION}, got {RNS.__version__}")
+    RNS.loglevel = RNS.LOG_NONE
+    return sources
+
+
+def stamps_module():
+    import RNS.Stamps
+
+    return RNS.Stamps
+
+
+@contextlib.contextmanager
+def patched(owner, name: str, value):
+    # Read the raw attribute so a staticmethod is restored as a staticmethod.
+    original = vars(owner)[name]
+    setattr(owner, name, value)
+    try:
+        yield
+    finally:
+        setattr(owner, name, original)
+
+
+def target_hex(target: int) -> str:
+    return "unbounded" if target >= 1 << 256 else target.to_bytes(32, "big").hex()
+
+
+def cost_bits(cost: float) -> str:
+    return struct.pack(">d", float(cost)).hex()
+
+
+def grind(material: bytes, cost: float, size: int, label: str, expand_rounds: int = 0) -> bytes:
+    S = stamps_module()
+    workblock = S.stamp_workblock(material, expand_rounds=expand_rounds)
+    target = S.target_from_fp(S.cost_to_fp(cost))
+    bound = None if target >= 1 << 256 else target.to_bytes(32, "big")
+    prefix = hashlib.sha256(label.encode()).digest()[: size - 8]
+    base = hashlib.sha256(workblock)
+    counter = 0
+    while True:
+        stamp = prefix + counter.to_bytes(8, "big")
+        candidate = base.copy()
+        candidate.update(stamp)
+        if bound is None or candidate.digest() <= bound:
+            break
+        counter += 1
+    if not S.stamp_valid(stamp, cost, workblock):
+        raise ValueError(f"ground stamp {label} rejected by RNS.Stamps.stamp_valid")
+    return stamp
+
+
+def stamp_vector(name: str, material: bytes, stamp: bytes, cost: float, expand_rounds: int = 0) -> dict:
+    S = stamps_module()
+    workblock = S.stamp_workblock(material, expand_rounds=expand_rounds)
+    fp = S.cost_to_fp(cost)
+    return {
+        "name": name, "material": material.hex(), "expand_rounds": expand_rounds,
+        "workblock_len": len(workblock), "workblock_sha256": hashlib.sha256(workblock).hexdigest(),
+        "stamp": stamp.hex(), "cost": cost, "cost_bits": cost_bits(cost), "cost_fp": fp,
+        "cost_bytes": S.cost_to_bytes(cost).hex(), "quantized_cost": S.quantize_cost(cost),
+        "target": target_hex(S.target_from_fp(fp)), "value": S.stamp_value(workblock, stamp),
+        "value_legacy": S.stamp_value_legacy(workblock, stamp),
+        "valid": S.stamp_valid(stamp, cost, workblock),
+    }
+
+
+def stamp_vectors(rng: random.Random, extra: list) -> list:
+    S = stamps_module()
+    vectors = []
+    for cost in NAMED_COSTS:
+        for index in range(6):
+            vectors.append(stamp_vector(f"named-{cost}-random-{index}", rng.randbytes(32), rng.randbytes(14), cost))
+    for index in range(60):
+        material = rng.randbytes(rng.choice((0, 16, 32, 48, 90)))
+        stamp = rng.randbytes(rng.choice((14, 32)))
+        vectors.append(stamp_vector(f"random-cost-{index}", material, stamp, round(rng.uniform(0, 30), 3)))
+    for cost in (0.5, 1, 2.75, 4, 8.5, 10, 12.5, 14.2, 15.8, 16, 18.3, 20):
+        material = rng.randbytes(90)
+        stamp = grind(material, cost, 14, f"ground-{cost}")
+        value_fp = S.cost_to_fp(S.stamp_value(material, stamp))
+        for label, probe in (
+            ("at-cost", cost), ("at-value", value_fp / 256), ("above-value", (value_fp + 1) / 256),
+            ("below-value", (value_fp - 1) / 256), ("rounds-up-to-next", (value_fp + 0.5) / 256),
+            ("rounds-down-to-value", (value_fp + 0.5) / 256 - 2 ** -40),
+        ):
+            vectors.append(stamp_vector(f"ground-{cost}-{label}", material, stamp, probe))
+    for index, cost in enumerate((0, 1, 4, 16)):
+        vectors.append(stamp_vector(f"legacy-20-random-{index}", rng.randbytes(32), rng.randbytes(32), cost, 20))
+    for cost in (8, 12):
+        material = rng.randbytes(32)
+        stamp = grind(material, cost, 32, f"legacy-ground-{cost}", 20)
+        vectors.append(stamp_vector(f"legacy-20-ground-{cost}", material, stamp, cost, 20))
+        vectors.append(stamp_vector(f"legacy-20-ground-{cost}-as-unexpanded", material, stamp, cost, 0))
+    vectors.append(stamp_vector("legacy-20-discovery-vector-zero-stamp", b"discovery-vector", bytes(32), 1, 20))
+    material, stamp = rng.randbytes(48), rng.randbytes(14)
+    for index, cost in enumerate((-1.0, -0.001, -1e9, 0.001, 0.002, 1 / 512, 1 / 512 - 2 ** -40,
+                                  99.999, 100.0, 100.001, 100.5, 250, 1e300)):
+        vectors.append(stamp_vector(f"clamp-{index}", material, stamp, cost))
+    vectors.extend(extra)
+    return vectors
+
+
+def product_vectors(rng: random.Random) -> list:
+    import RNS
+
+    S = stamps_module()
+    products = [0, 1, 2, (1 << 33) - 1, 1 << 33, (1 << 34) - 1, 1 << 34, (1 << 34) + 1, (1 << 40) + 12345,
+                1 << 255, (1 << 256) - 1]
+    products += [(1 << (256 - zeros)) - 1 for zeros in (1, 7, 8, 9, 63, 64, 65, 127, 200, 221, 222, 223)]
+    products += [rng.getrandbits(256 - rng.randrange(0, 40)) for _ in range(24)]
+    cases = [(product, 1.0) for product in products]
+    for fp in (1, 255, 256, 3200, 4045, 4096, 6016, 6400, 10240, 25599, 25600):
+        target = S.target_from_fp(fp)
+        cases += [(target - 1, S.cost_from_fp(fp)), (target, S.cost_from_fp(fp)), (target + 1, S.cost_from_fp(fp))]
+    vectors = []
+    # With full_hash as the identity, Python's own value and validity code runs on a chosen
+    # product, reaching mantissa paths no real SHA-256 output hits.
+    with patched(RNS.Identity, "full_hash", staticmethod(lambda data: data)):
+        for product, cost in cases:
+            raw = product.to_bytes(32, "big")
+            vectors.append({"product": raw.hex(), "value": S.stamp_value(b"", raw),
+                            "value_legacy": S.stamp_value_legacy(b"", raw), "cost": cost,
+                            "valid": S.stamp_valid(raw, cost, b"")})
+    return vectors
+
+
+def target_vectors(rng: random.Random) -> list:
+    S = stamps_module()
+    fps = [0, 1, 2, 127, 128, 255, 256, 257, 1000, 3200, 4045, 4096, 6016, 6400, 10240, 25599, 25600]
+    fps += sorted(rng.sample(range(25601), 40))
+    return [{"fp": fp, "cost": S.cost_from_fp(fp), "cost_bytes": S.fp_to_bytes(fp).hex(),
+             "target": target_hex(S.target_from_fp(fp))} for fp in fps]
+
+
+def seeded_identity(label: str):
+    import RNS
+
+    return RNS.Identity.from_bytes(hashlib.sha256(f"{label}-x25519".encode()).digest()
+                                   + hashlib.sha256(f"{label}-ed25519".encode()).digest())
+
+
+def prepare_transport() -> None:
+    import RNS
+
+    RNS.Transport.owner = types.SimpleNamespace(is_connected_to_shared_instance=False)
+    RNS.Transport.identity = seeded_identity("transport")
+
+
+def announce_vectors(extra: list) -> tuple:
+    import RNS
+
+    S = stamps_module()
+    identity = seeded_identity("announce")
+    destination = RNS.Destination(identity, RNS.Destination.IN, RNS.Destination.SINGLE, "rns16vectors", "announce")
+    material = destination.stamp_material()
+    stamp = grind(material, RNS.Transport.DESTINATION_VALUE, RNS.Identity.STAMPLENGTH, "announce")
+    destination.stamp, destination.stamp_value = stamp, S.stamp_value(material, stamp)
+    for cost in (RNS.Transport.DESTINATION_COST, RNS.Transport.DESTINATION_VALUE):
+        extra.append(stamp_vector(f"announce-stamp-at-{cost}", material, stamp, cost))
+    extra.append(stamp_vector("announce-stamp-above-value", material, stamp, destination.stamp_value + 1 / 256))
+    random_blob = hashlib.sha256(b"announce-random").digest()
+    cases = []
+    with contextlib.ExitStack() as stack:
+        stack.enter_context(patched(sys.modules["RNS.Destination"], "time",
+                                    types.SimpleNamespace(time=lambda: ANNOUNCE_TIME)))
+        stack.enter_context(patched(RNS.Identity, "get_random_hash", staticmethod(lambda: random_blob)))
+        for name, app_data, stamped in (("stamped", b"rns16 vector app data", True),
+                                        ("stamped-no-app-data", None, True),
+                                        ("unstamped", b"rns16 vector app data", False)):
+            with patched(RNS.Transport, "STAMP_DESTINATIONS", stamped):
+                packet = destination._announce(app_data=app_data, send=False)
+            packet.pack()
+            received = RNS.Packet(None, packet.raw)
+            received.unpack()
+            verdict = RNS.Identity.validate_announce(received, signal_stamp=True)
+            cases.append({"name": name, "raw": packet.raw.hex(), "data": packet.data.hex(),
+                          "app_data": app_data.hex() if app_data else None,
+                          "context_flag": packet.context_flag, "python_validate_announce": verdict})
+    cost_bytes = S.cost_to_bytes(destination.get_link_cost())
+    ext = bytes([RNS.Identity.EXTPAYLOADMARKER, destination.get_ext_flags()]) + stamp + bytes([cost_bytes[1], cost_bytes[0]])
+    random_hash = random_blob[:5] + int(ANNOUNCE_TIME).to_bytes(5, "big")
+    return destination, {
+        "identity_private_key": identity.get_private_key().hex(), "public_key": identity.get_public_key().hex(),
+        "destination_hash": destination.hash.hex(), "name_hash": destination.name_hash.hex(),
+        "app_name": "rns16vectors", "aspects": ["announce"], "random_hash": random_hash.hex(),
+        "stamp_material": material.hex(), "stamp": stamp.hex(), "stamp_value": destination.stamp_value,
+        "emit_value": RNS.Transport.DESTINATION_VALUE, "required_cost": RNS.Transport.DESTINATION_COST,
+        "lr_cost": destination.get_link_cost(), "ext": ext.hex(), "cases": cases,
+    }
+
+
+def path_request_vectors(extra: list) -> dict:
+    import RNS
+
+    T = RNS.Transport
+    destination_hash = hashlib.sha256(b"path-request-destination").digest()[:16]
+    stamped_tag = hashlib.sha256(b"path-request-tag").digest()[:16]
+    unstamped_tag = hashlib.sha256(b"path-request-tag-unstamped").digest()[:16]
+    material = T.pr_stamp_material(destination_hash, stamped_tag)
+    stamp = grind(material, T.PR_VALUE, RNS.Identity.STAMPLENGTH, "path-request")
+    extra.append(stamp_vector("path-request-stamp-at-pr-cost", material, stamp, T.PR_COST))
+    sent = []
+    with patched(RNS.Packet, "send", lambda packet: sent.append(packet) or packet.pack()):
+        T.pr_stamp_cache[material] = stamp
+        T.request_path(destination_hash, tag=stamped_tag)
+        with patched(T, "STAMP_PRS", False):
+            T.request_path(destination_hash, tag=unstamped_tag)
+    forms = [{"length": len(packet.data), "data": packet.data.hex(), "raw": packet.raw.hex()} for packet in sent]
+    legacy = destination_hash + unstamped_tag
+    forms.append({"length": len(legacy), "data": legacy.hex(), "raw": None})
+    for form in forms:
+        parsed = T.parse_path_request(bytes.fromhex(form["data"]))
+        ext = parsed[3]
+        form["parsed_transport_id"] = parsed[1].hex() if parsed[1] else None
+        form["parsed_tag"] = parsed[2].hex()
+        form["stamp_valid"] = bool(ext) and T.validate_pr_stamp(ext[T.PR_EXT_HEADERLENGTH:], destination_hash, parsed[2])
+    return {
+        "destination_hash": destination_hash.hex(), "transport_id": T.identity.hash.hex(),
+        "tag": stamped_tag.hex(), "stamp_material": material.hex(), "stamp": stamp.hex(),
+        "stamp_value": stamps_module().stamp_value(material, stamp), "emit_value": T.PR_VALUE,
+        "required_cost": T.PR_COST, "forms": forms,
+    }
+
+
+def link_request_vectors(extra: list) -> dict:
+    import RNS
+
+    S = stamps_module()
+    owner = RNS.Destination(seeded_identity("link"), RNS.Destination.IN, RNS.Destination.SINGLE, "rns16vectors", "link")
+    signing_private = hashlib.sha256(b"link-request-ed25519").digest()
+    signing_public = RNS.Cryptography.Ed25519PrivateKey.from_private_bytes(signing_private).public_key().public_bytes()
+    material = owner.hash + signing_public
+    cost = owner.get_link_cost()
+    target = S.target_from_fp(S.cost_to_fp(cost)).to_bytes(32, "big")
+    keys = {}
+    counter = 0
+    while "valid" not in keys:
+        private = hashlib.sha256(b"link-request-x25519" + counter.to_bytes(8, "big")).digest()
+        public = RNS.Cryptography.X25519PrivateKey.from_private_bytes(private).public_key().public_bytes()
+        accepted = hashlib.sha256(material + public).digest() <= target
+        keys.setdefault("valid" if accepted else "understamped", (private, public))
+        counter += 1
+    mtu_bytes = RNS.Link.signalling_bytes(RNS.Reticulum.MTU, RNS.Link.MODE_DEFAULT)
+    cases = []
+    for name, (private, public) in sorted(keys.items()):
+        # The check Link.validate_request applies (RNS/Link.py:189-198).
+        value = S.stamp_value(material, public)
+        valid = S.stamp_valid(public, cost, material)
+        extra.append(stamp_vector(f"link-request-key-{name}", material, public, cost))
+        cases.append({"name": name, "x25519_private_key": private.hex(), "x25519_public_key": public.hex(),
+                      "request_data": (public + signing_public).hex(),
+                      "request_data_with_mtu": (public + signing_public + mtu_bytes).hex(),
+                      "value": value, "valid": valid})
+    if [case["valid"] for case in cases] != [False, True]:
+        raise ValueError("link request key search did not yield one understamped and one valid key")
+    return {
+        "destination_hash": owner.hash.hex(), "identity_private_key": owner.identity.get_private_key().hex(),
+        "ed25519_private_key": signing_private.hex(), "ed25519_public_key": signing_public.hex(),
+        "stamp_material": material.hex(), "cost": cost, "mtu": RNS.Reticulum.MTU, "cases": cases,
+    }
+
+
+def dstamp_vector(destination, announce: dict) -> dict:
+    import RNS
+
+    S = stamps_module()
+    stamp = bytes.fromhex(announce["stamp"])
+    with tempfile.TemporaryDirectory() as storage, contextlib.ExitStack() as stack:
+        stack.enter_context(patched(RNS.Reticulum, "storagepath", storage))
+        stack.enter_context(patched(S, "time", types.SimpleNamespace(time=lambda: GENERATED_AT)))
+        if not S.store_destination_stamp(destination.hash, stamp, announce["stamp_value"]):
+            raise ValueError("RNS.Stamps.store_destination_stamp failed")
+        path = Path(S.destination_stamp_file(destination.hash))
+        data = path.read_bytes()
+        loaded = S.load_destination_stamp(destination.hash, destination.stamp_material(),
+                                          RNS.Transport.DESTINATION_COST)
+    if loaded is None or loaded[0] != stamp:
+        raise ValueError("RNS.Stamps.load_destination_stamp rejected its own file")
+    return {"destination_hash": destination.hash.hex(), "file_name": path.name, "file": data.hex(),
+            "stamp": stamp.hex(), "value": announce["stamp_value"], "generated": GENERATED_AT,
+            "loaded_value": loaded[1]}
+
+
+class DeterministicStamper:
+    """`RNS.Stamps` with `generate_stamp` replaced by the seeded counter search."""
+
+    def __init__(self, label: str):
+        self.label = label
+
+    def __getattr__(self, name):
+        return getattr(stamps_module(), name)
+
+    def generate_stamp(self, material, stamp_cost, expand_rounds=0, **_):
+        S = stamps_module()
+        stamp = grind(material, stamp_cost, S.STAMP_SIZE, self.label, expand_rounds)
+        return stamp, S.stamp_value(S.stamp_workblock(material, expand_rounds=expand_rounds), stamp)
+
+
+def discovery_vectors() -> dict:
+    import RNS
+    import RNS.Discovery as D
+
+    S = stamps_module()
+    interface = type("BackboneInterface", (), {})()
+    interface.__dict__.update({
+        "discovery_stamp_value": None, "discovery_location": None, "destination_cost": 23.5, "pr_cost": 15.8,
+        "discovery_name": "rns16 vector backbone", "discovery_latitude": 44.5, "discovery_longitude": -63.5,
+        "discovery_height": 12.0, "discovery_lxmf_address": None, "reachable_on": "relay.example",
+        "bind_port": 4242, "kiss_framing": False, "discovery_publish_ifac": False, "discovery_encrypt": False,
+    })
+    network_identity = seeded_identity("discovery-network")
+    formats = {}
+    with contextlib.ExitStack() as stack:
+        stack.enter_context(patched(RNS.Reticulum, "transport_enabled", staticmethod(lambda: True)))
+        stack.enter_context(patched(RNS.Reticulum, "interface_discovery_sources", staticmethod(lambda: [])))
+        stack.enter_context(patched(RNS.Transport, "hops_to", staticmethod(lambda destination_hash: 1)))
+        for name, rounds in (("unexpanded", D.InterfaceAnnouncer.WORKBLOCK_EXPAND_ROUNDS),
+                             ("legacy", D.InterfaceAnnouncer.WORKBLOCK_EXPAND_ROUNDS_LEGACY)):
+            announcer = object.__new__(D.InterfaceAnnouncer)
+            announcer.stamper = DeterministicStamper(f"discovery-{name}")
+            announcer.stamp_cache = {}
+            announcer.WORKBLOCK_EXPAND_ROUNDS = rounds
+            payload = announcer.get_interface_announce_data(interface)
+            received = []
+            handler = D.InterfaceAnnounceHandler(callback=received.append)
+            handler.received_announce(bytes(16), network_identity, payload)
+            if len(received) != 1:
+                raise ValueError(f"RNS.Discovery rejected the {name} discovery announce")
+            info = received[0]
+            body = payload[1:]
+            stamp, packed = body[-S.STAMP_SIZE:], body[:-S.STAMP_SIZE]
+            infohash = RNS.Identity.full_hash(packed)
+            formats[name] = {"expand_rounds": rounds, "payload": payload.hex(), "packed": packed.hex(),
+                             "stamp": stamp.hex(), "info_hash": infohash.hex(), "value": info["value"],
+                             "valid_unexpanded": S.stamp_valid(stamp, handler.required_value, infohash),
+                             "transport_id": info["transport_id"], "name": info["name"],
+                             "dst_cost": info["dst_cost"], "pr_cost": info["pr_cost"],
+                             "impl_name": info["impl_name"], "version": info["version"]}
+    return {"required_value": D.InterfaceAnnouncer.DEFAULT_STAMP_VALUE,
+            "network_identity_hash": network_identity.hash.hex(), "formats": formats}
+
+
+def resource_request_vector() -> dict:
+    import RNS
+
+    resource = object.__new__(RNS.Resource)
+    resource.status = RNS.Resource.TRANSFERRING
+    resource.receiving_part = False
+    resource.waiting_for_hmu = False
+    resource.hashmap = [None] * 4
+    resource.hash = hashlib.sha256(b"resource-hash").digest()
+    resource.link = None
+    resource.ensure_link = lambda: False
+    captured = []
+
+    class CapturedPacket:
+        RESOURCE_REQ = RNS.Packet.RESOURCE_REQ
+
+        def __init__(self, link, data, context=None, **_):
+            captured.append((data, context))
+
+    with patched(RNS, "Packet", CapturedPacket):
+        resource.request_next()
+    if len(captured) != 1:
+        raise ValueError("RNS.Resource.request_next built no request")
+    data, context = captured[0]
+    return {"resource_hash": resource.hash.hex(), "request_data": data.hex(), "context": context,
+            "hashmap_is_empty": RNS.Resource.HASHMAP_IS_EMPTY}
+
+
+def generate(reference: Path) -> dict:
+    sources = load_reference(reference)
+    prepare_transport()
+    rng = random.Random(SEED)
+    extra = []
+    destination, announce = announce_vectors(extra)
+    path_request = path_request_vectors(extra)
+    link_request = link_request_vectors(extra)
+    return {
+        "reference": REFERENCE, "reference_version": REFERENCE_VERSION, "sources": sources, "seed": SEED,
+        "stamps": stamp_vectors(rng, extra), "products": product_vectors(rng), "targets": target_vectors(rng),
+        "announce": announce, "path_request": path_request, "link_request": link_request,
+        "dstamp": dstamp_vector(destination, announce), "discovery": discovery_vectors(),
+        "resource_request": resource_request_vector(),
+    }
+
+
+def verify_stamp(record: dict) -> bool:
+    S = stamps_module()
+    params = record["params"]
+    workblock = S.stamp_workblock(bytes.fromhex(params["material"]), expand_rounds=int(params.get("expand_rounds", 0)))
+    return S.stamp_valid(bytes.fromhex(record["hex"]), float(params["cost"]), workblock)
+
+
+VALIDATORS = {"stamp": verify_stamp}
+
+
+def verify(reference: Path, path: Path) -> None:
+    load_reference(reference)
+    records = json.loads(path.read_text())
+    for record in records:
+        validator = VALIDATORS.get(record.get("kind"))
+        if validator is None:
+            raise SystemExit(f"unknown record kind: {json.dumps(record)}")
+        if not validator(record):
+            raise SystemExit(f"RNS {REFERENCE_VERSION} rejected: {json.dumps(record)}")
+    print(f"verify: {len(records)} records accepted by RNS {REFERENCE_VERSION}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--reference", type=Path, default=os.environ.get("RETICULUM_PY_REPO"))
+    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument("--check", action="store_true")
+    parser.add_argument("--verify", type=Path)
+    args = parser.parse_args()
+    if args.reference is None:
+        parser.error("pass --reference or set RETICULUM_PY_REPO to the pinned Reticulum checkout")
+    if args.verify is not None:
+        verify(Path(args.reference), args.verify)
+        return
+    fixture = generate(Path(args.reference))
+    rendered = json.dumps(fixture, indent=2) + "\n"
+    if args.check:
+        if args.output.read_text() != rendered:
+            raise SystemExit("RNS 1.6.2 stamp vectors differ; regenerate and review")
+    else:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(rendered)
+    print(f"RNS 1.6.2 stamps: {len(fixture['stamps'])} stamp, {len(fixture['products'])} product and "
+          f"{len(fixture['targets'])} target vectors from the pinned Python reference")
+
+
+if __name__ == "__main__":
+    main()

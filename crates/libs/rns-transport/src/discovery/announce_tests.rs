@@ -30,7 +30,7 @@ fn stamp_workblock_matches_pinned_python_lxstamper_vector() {
         hex::encode(Sha256::digest(&workblock)),
         "3973a6e49267a6acbeacade2e3babd7f9fd88250876ca873d750fc1b71cfc9ef"
     );
-    assert_eq!(stamp_value(&workblock, &[0; STAMP_SIZE]), 1);
+    assert_eq!(stamp_value_legacy(&workblock, &[0; STAMP_SIZE]), 1);
 }
 
 #[test]

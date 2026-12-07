@@ -1,15 +1,19 @@
 /// SHA-256 of the decimal `TAB` entries joined by `,` (`RNS/Stamps.py:855`, checked at `:912`).
-pub const TAB_DIGEST: &str = "55ba3ce1df224895b0dfdc102eb4359fc2f5a7efefee68df0cc90c8a8ac24f48";
+#[cfg(test)]
+pub(crate) const TAB_DIGEST: &str =
+    "55ba3ce1df224895b0dfdc102eb4359fc2f5a7efefee68df0cc90c8a8ac24f48";
 
 /// SHA-256 of the parameter string `master|{TAB_DIGEST}|33|256|8|256|` (`RNS/Stamps.py:856`,
 /// checked at `:913`).
-pub const PRM_DIGEST: &str = "21436fc98e76a12cad7c52ebeb6ab76c2ae93b4cd768949df7fdd4e2f98c378d";
+#[cfg(test)]
+pub(crate) const PRM_DIGEST: &str =
+    "21436fc98e76a12cad7c52ebeb6ab76c2ae93b4cd768949df7fdd4e2f98c378d";
 
 /// Normalized 34-bit mantissas of the fixed-point grid, `TAB[f] = floor(2^33 * 2^(f/256))`.
 ///
 /// Copied from `RNS/Stamps.py:864-907`; Python treats these values as authoritative and
 /// forbids recomputing them, so they are carried verbatim and digest-checked in the tests.
-pub const TAB: [u64; 256] = [
+pub(crate) const TAB: [u64; 256] = [
     0x200000000,
     0x201635f4b,
     0x202c7b53f,

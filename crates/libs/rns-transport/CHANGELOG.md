@@ -19,25 +19,30 @@ Removed) bullet of its own, marked as such.
   (`discovery/announce.rs`): 20 workblock expansion rounds and the integer
   leading-zero value compared `>=` against the `u32` required value.
   Migration: `stamp::stamp_workblock(material, rounds)` is unchanged for
-  `rounds > 0` and returns the material itself for 0; the old
-  `stamp_value` is `stamp::stamp_value_legacy`, and the old
+  `rounds > 0` and returns the material itself for 0, where the old
+  function returned an empty workblock; the old `stamp_value` is
+  `stamp::stamp_value_legacy`, and the old
   `stamp_valid(stamp, cost, workblock)` is
   `stamp::stamp_value_legacy(workblock, stamp) >= cost`.
   `stamp::stamp_valid` takes an `f64` cost and checks Python 1.6.2's
   fixed-point target, which for an integer cost `c` admits the products
   with at least `c` leading zero bits plus the one product equal to
-  `2^(256-c)`. Pinned by `discovery/announce_tests.rs` (the 20-round
-  workblock digest and the legacy value of the all-zero stamp).
+  `2^(256-c)`; the fractional `stamp::stamp_value` exceeds the integer
+  value by up to 255/256. The rustdoc of all three says so. Pinned by
+  `discovery/announce_tests.rs` (the 20-round workblock digest, the legacy
+  value of the all-zero stamp, and the pinned Python 1.6.2 legacy-round
+  discovery payload decoded with its integer value 17, accepted at the
+  default required value 16 and rejected at 18).
 
 ### Added
 
 - The `stamp` module (`src/stamp.rs`, `stamp_parts/tab.rs`,
   `stamp_parts/cost.rs`, `stamp_parts/target.rs`, `stamp_parts/value.rs`),
   the network stamp math of Python Reticulum 1.6.2
-  (`RNS/Stamps.py:91-273`, `:915-952`): `COST_FP`, `COST_FP_BITS`,
-  `MANTISSA_BITS`, `STAMP_COST_CAP`, `MAX_COST_FP` and the `TAB` mantissa
-  table copied from `RNS/Stamps.py:864-907` with its `TAB_DIGEST` and
-  `PRM_DIGEST`; `cost_to_fp`, `cost_from_fp`, `quantize_cost`,
+  (`RNS/Stamps.py:45`, `:91-273`, `:855-952`): `COST_FP`, `COST_FP_BITS`,
+  `MANTISSA_BITS`, `STAMP_COST_CAP` and `MAX_COST_FP`, with the `TAB`
+  mantissa table copied from `RNS/Stamps.py:864-907` and its digests kept
+  crate-private; `cost_to_fp`, `cost_from_fp`, `quantize_cost`,
   `fp_to_bytes`, `fp_from_bytes`, `cost_to_bytes` and `cost_from_bytes`;
   `target_from_fp`, `target_from_cost` and the `#[non_exhaustive]` `Target`
   (`Unbounded`, the `2^256` target of cost 0, or `Bounded` 32 big-endian
@@ -45,7 +50,8 @@ Removed) bullet of its own, marked as such.
   integers without a bigint dependency; `stamp_workblock(material,
   expand_rounds)`, which returns the material for 0 rounds as network
   stamps use it and the legacy HKDF expansion otherwise; the fractional
-  `stamp_value`, the integer `stamp_value_legacy` and `stamp_valid`. Peer
+  `stamp_value`, the integer `stamp_value_legacy` and `stamp_valid`, each
+  pure function and `Target` method `#[must_use]`. Peer
   input never panics: where Python raises on a NaN or infinite cost,
   `cost_to_fp` maps NaN and negative infinity to 0 and positive infinity to
   the cap, and where Python asserts on a fixed-point cost above the cap,
@@ -54,20 +60,29 @@ Removed) bullet of its own, marked as such.
   `tools/scripts/generate_rns_1_6_2_stamp_vectors.py --reference <checkout>`
   from the pinned 1.6.2 checkout and re-checked with `--check`; its
   `--verify <records.json>` mode runs the 1.6.2 validator on Rust-made
-  bytes. Pinned by `tests/rns_1_6_2_stamps.rs` (all 208 Python-computed
+  bytes. The generator needs Python 3.9 or newer, records the interpreter
+  that wrote the fixture (carried, not compared, by `--check`), bounds its
+  stamp search, refuses duplicate vector names and a cost-0 link target,
+  and slices the announce ext payload and random hash from the packet
+  Python built. Pinned by `tests/rns_1_6_2_stamps.rs` (all 208 Python-computed
   stamp vectors on workblock, fixed-point cost, cost bytes, quantized cost,
   target, fractional and integer value and validity, including costs 0,
   12.5, 15.8, 16, 23.5, 25.0, 40 and 100; the sampled targets; and the
   shape of the announce, path request, link request, `.dstamp`, discovery
-  and `0xFE` resource request groups later changes consume),
+  and resource request groups later changes consume, with the costs, the
+  announce ext's low-byte-first link cost and the resource request's
+  `HASHMAP_IS_EMPTY` byte read from the fixture),
   `stamp_parts/tests.rs` (the `TAB` assertions of `RNS/Stamps.py:909-913`,
-  non-finite and above-cap inputs, and chosen products run through
-  Python's own value code), `rns_1_6_2_stamps_parts/python_verify.rs`
+  non-finite and above-cap inputs, and at least 80 chosen products run
+  through Python's own value code), `rns_1_6_2_stamps_parts/python_verify.rs`
   (ignored without the checkout: Rust stamps accepted and an understamped
   one rejected by the pinned Python validator) and
-  `tests/rns_1_6_2_stamps_probe.rs` (cost 0, clamping, above-cap peer cost
-  bytes and workblock rounds; ignored without the checkout: fresh edge
-  inputs equal in Rust and the pinned Python module).
+  `tests/rns_1_6_2_stamps_probe.rs` (cost 0, clamping to the cap's
+  single-bit target, above-cap peer cost bytes and workblock rounds;
+  ignored without the checkout: fresh edge inputs equal in Rust and the
+  pinned Python module imported from the checkout, empty material
+  expanded included, the `--verify` dispatcher refusing unknown kinds and
+  understamped records, and `--check` rejecting a hand-edited fixture).
 
 ### Changed
 

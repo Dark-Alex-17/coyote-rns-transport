@@ -34,6 +34,29 @@ fn stamp_workblock_matches_pinned_python_lxstamper_vector() {
 }
 
 #[test]
+fn pinned_python_legacy_discovery_payload_meets_the_integer_rule() {
+    let fixture: serde_json::Value =
+        serde_json::from_str(include_str!("../../../test-support/fixtures/rns_1_6_2_stamps.json"))
+            .expect("reference fixture");
+    let discovery = &fixture["discovery"];
+    let legacy = &discovery["formats"]["legacy"];
+    let payload = hex::decode(legacy["payload"].as_str().expect("payload")).expect("payload hex");
+    let required = u32::try_from(discovery["required_value"].as_u64().expect("required_value"))
+        .expect("u32 required value");
+    assert_eq!(required, DEFAULT_STAMP_VALUE);
+    assert_eq!(legacy["value"].as_f64().map(f64::floor), Some(17.0), "fractional Python value");
+
+    let decoded = decode_plain_announce(&payload, "network", &[], 1, 1.0, required)
+        .expect("the Python legacy payload is accepted at the default required value");
+    assert_eq!(decoded.value, 17);
+    assert_eq!(decoded.name, legacy["name"].as_str().expect("name"));
+    assert_eq!(
+        decode_plain_announce(&payload, "network", &[], 1, 1.0, 18),
+        Err(DiscoveryAnnounceError::InvalidStamp)
+    );
+}
+
+#[test]
 fn plain_announce_roundtrip_validates_stamp_and_python_fields() {
     let payload = encode_plain_announce(&backbone(), 5).expect("encode");
     let decoded = decode_plain_announce(

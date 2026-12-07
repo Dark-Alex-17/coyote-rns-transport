@@ -12,6 +12,7 @@ pub enum Target {
 
 impl Target {
     /// Whether `product` satisfies `int_be(product) <= target` (`RNS/Stamps.py:271-273`).
+    #[must_use]
     pub fn admits(&self, product: &[u8; 32]) -> bool {
         match self {
             Self::Unbounded => true,
@@ -20,6 +21,7 @@ impl Target {
     }
 
     /// The bound as 32 big-endian bytes, or `None` for `Unbounded`, which needs 257 bits.
+    #[must_use]
     pub fn to_be_bytes(&self) -> Option<[u8; 32]> {
         match self {
             Self::Unbounded => None,
@@ -32,17 +34,21 @@ impl Target {
 ///
 /// Python asserts `0 <= fp <= STAMP_COST_CAP * COST_FP`; an `fp` above `MAX_COST_FP`
 /// returns `None` instead, so a peer-supplied cost cannot panic.
+#[must_use]
 pub fn target_from_fp(fp: u16) -> Option<Target> {
-    (fp <= MAX_COST_FP).then(|| capped_target(fp))
+    (fp <= MAX_COST_FP).then(|| target_from_capped_fp(fp))
 }
 
 /// `target_from_fp(cost_to_fp(cost))` (`RNS/Stamps.py:951-952`); total because
 /// `cost_to_fp` clamps.
+#[must_use]
 pub fn target_from_cost(cost: f64) -> Target {
-    capped_target(cost_to_fp(cost))
+    target_from_capped_fp(cost_to_fp(cost))
 }
 
-fn capped_target(fp: u16) -> Target {
+/// The target of `fp` clamped to `MAX_COST_FP`, so every `u16` has one.
+fn target_from_capped_fp(fp: u16) -> Target {
+    let fp = fp.min(MAX_COST_FP);
     if fp == 0 {
         return Target::Unbounded;
     }

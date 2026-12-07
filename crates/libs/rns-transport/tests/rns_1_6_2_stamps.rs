@@ -6,6 +6,8 @@ use sha2::{Digest, Sha256};
 mod python_verify;
 
 const PINNED_RETICULUM: &str = "88bbf939a8e2a3b61f2504d011cfd685c9de290c";
+/// The stamp vector count the crate CHANGELOG states.
+const STAMP_VECTOR_COUNT: usize = 208;
 const NAMED_COSTS: [f64; 8] = [0.0, 12.5, 15.8, 16.0, 23.5, 25.0, 40.0, 100.0];
 
 fn fixture() -> Value {
@@ -24,6 +26,10 @@ fn cost(case: &Value) -> f64 {
     f64::from_bits(u64::from_str_radix(bits, 16).expect("cost_bits hex"))
 }
 
+fn number(case: &Value, key: &str) -> f64 {
+    case[key].as_f64().unwrap_or_else(|| panic!("{key} is a number"))
+}
+
 fn target_hex(target: Target) -> String {
     target.to_be_bytes().map_or_else(|| "unbounded".to_string(), hex::encode)
 }
@@ -34,11 +40,14 @@ fn stamp_vectors_match_pinned_python() {
     assert_eq!(fixture["reference"], PINNED_RETICULUM);
     assert_eq!(fixture["reference_version"], "1.6.2");
     let vectors = fixture["stamps"].as_array().expect("stamps");
-    assert!(vectors.len() >= 200, "{} stamp vectors", vectors.len());
+    assert_eq!(vectors.len(), STAMP_VECTOR_COUNT, "stamp vector count");
     for named in NAMED_COSTS {
         assert!(vectors.iter().any(|case| cost(case) == named), "no vector at cost {named}");
     }
-    assert!(vectors.iter().any(|case| case["valid"] == true && cost(case) >= 20.0));
+    assert!(
+        vectors.iter().any(|case| case["valid"] == true && cost(case) >= 20.0),
+        "no valid stamp at cost 20 or above"
+    );
     for case in vectors {
         let name = &case["name"];
         let rounds = u32::try_from(case["expand_rounds"].as_u64().expect("rounds")).expect("u32");
@@ -77,7 +86,7 @@ fn stamp_vectors_match_pinned_python() {
 fn target_vectors_match_pinned_python() {
     let fixture = fixture();
     let vectors = fixture["targets"].as_array().expect("targets");
-    assert!(!vectors.is_empty());
+    assert!(!vectors.is_empty(), "no target vectors");
     for case in vectors {
         let fp = u16::try_from(case["fp"].as_u64().expect("fp")).expect("u16 fp");
         let target = stamp::target_from_fp(fp).expect("capped fp has a target");
@@ -85,7 +94,7 @@ fn target_vectors_match_pinned_python() {
         assert_eq!(Some(stamp::cost_from_fp(fp)), case["cost"].as_f64(), "fp {fp}");
         let cost_bytes = stamp::fp_to_bytes(fp);
         assert_eq!(hex::encode(cost_bytes), case["cost_bytes"], "fp {fp}");
-        assert_eq!(stamp::fp_from_bytes(cost_bytes), fp);
+        assert_eq!(stamp::fp_from_bytes(cost_bytes), fp, "fp {fp} bytes round trip");
         assert_eq!(Some(stamp::cost_from_bytes(cost_bytes)), case["cost"].as_f64(), "fp {fp}");
     }
 }
@@ -96,18 +105,31 @@ fn vector_groups_for_later_consumers_are_well_formed() {
 
     let announce = &fixture["announce"];
     let material = bytes(announce, "stamp_material");
-    assert_eq!(material.len(), 16 + 64 + 10);
+    assert_eq!(material.len(), 16 + 64 + 10, "announce stamp material length");
     let announce_stamp = bytes(announce, "stamp");
-    assert_eq!(announce_stamp.len(), 14);
-    assert!(stamp::stamp_valid(&announce_stamp, 25.0, &material));
+    assert_eq!(announce_stamp.len(), 14, "announce stamp length");
+    let (emit_value, required_cost) =
+        (number(announce, "emit_value"), number(announce, "required_cost"));
+    assert!(
+        stamp::stamp_valid(&announce_stamp, emit_value, &material),
+        "announce stamp below its emit value {emit_value}"
+    );
+    assert!(
+        stamp::stamp_valid(&announce_stamp, required_cost, &material),
+        "announce stamp below its required cost {required_cost}"
+    );
     assert_eq!(
         Some(stamp::stamp_value(&material, &announce_stamp)),
-        announce["stamp_value"].as_f64()
+        announce["stamp_value"].as_f64(),
+        "announce stamp value"
     );
     let ext = bytes(announce, "ext");
-    assert_eq!(ext.len(), 18);
-    assert_eq!(ext[..2], [0xc1, 0x00]);
-    assert_eq!(ext[2..16], announce_stamp[..]);
+    assert_eq!(ext.len(), 18, "announce ext length");
+    assert_eq!(ext[..2], [0xc1, 0x00], "announce ext marker and flags");
+    assert_eq!(ext[2..16], announce_stamp[..], "announce ext stamp");
+    let mut lr_cost_bytes = stamp::cost_to_bytes(number(announce, "lr_cost"));
+    lr_cost_bytes.reverse();
+    assert_eq!(ext[16..18], lr_cost_bytes, "announce ext carries the link cost low byte first");
     for case in announce["cases"].as_array().expect("announce cases") {
         let data = bytes(case, "data");
         let stamped = case["name"] != "unstamped";
@@ -119,28 +141,40 @@ fn vector_groups_for_later_consumers_are_well_formed() {
     let path_request = &fixture["path_request"];
     let forms = path_request["forms"].as_array().expect("path request forms");
     let lengths: Vec<_> = forms.iter().map(|form| bytes(form, "data").len()).collect();
-    assert_eq!(lengths, [64, 48, 32]);
+    assert_eq!(lengths, [64, 48, 32], "path request form lengths");
     let pr_stamp = bytes(path_request, "stamp");
-    assert!(stamp::stamp_valid(&pr_stamp, 15.8, &bytes(path_request, "stamp_material")));
-    assert_eq!(bytes(&forms[0], "data")[48..50], [0xc1, 0x00]);
-    assert_eq!(bytes(&forms[0], "data")[50..], pr_stamp[..]);
+    let pr_material = bytes(path_request, "stamp_material");
+    for key in ["emit_value", "required_cost"] {
+        let cost = number(path_request, key);
+        assert!(
+            stamp::stamp_valid(&pr_stamp, cost, &pr_material),
+            "path request stamp below {key} {cost}"
+        );
+    }
+    assert_eq!(bytes(&forms[0], "data")[48..50], [0xc1, 0x00], "path request ext header");
+    assert_eq!(bytes(&forms[0], "data")[50..], pr_stamp[..], "path request ext stamp");
 
     let link_request = &fixture["link_request"];
     let link_material = bytes(link_request, "stamp_material");
+    let link_cost = number(link_request, "cost");
     for case in link_request["cases"].as_array().expect("link request cases") {
-        assert_eq!(bytes(case, "request_data").len(), 64);
-        assert_eq!(bytes(case, "request_data_with_mtu").len(), 67);
+        assert_eq!(bytes(case, "request_data").len(), 64, "{}", case["name"]);
+        assert_eq!(bytes(case, "request_data_with_mtu").len(), 67, "{}", case["name"]);
         let key = bytes(case, "x25519_public_key");
         assert_eq!(
-            Some(stamp::stamp_valid(&key, 12.5, &link_material)),
+            Some(stamp::stamp_valid(&key, link_cost, &link_material)),
             case["valid"].as_bool(),
             "{}",
             case["name"]
         );
     }
 
-    assert!(!bytes(&fixture["dstamp"], "file").is_empty());
-    assert_eq!(bytes(&fixture["dstamp"], "stamp"), announce_stamp);
+    assert!(!bytes(&fixture["dstamp"], "file").is_empty(), "empty .dstamp file");
+    assert_eq!(
+        bytes(&fixture["dstamp"], "stamp"),
+        announce_stamp,
+        ".dstamp holds the announce stamp"
+    );
 
     for (name, format) in fixture["discovery"]["formats"].as_object().expect("discovery formats") {
         let discovery_stamp = bytes(format, "stamp");
@@ -155,7 +189,8 @@ fn vector_groups_for_later_consumers_are_well_formed() {
     }
 
     let resource = &fixture["resource_request"];
-    let mut expected = vec![0xfe];
+    let hashmap_is_empty = resource["hashmap_is_empty"].as_u64().expect("hashmap_is_empty");
+    let mut expected = vec![u8::try_from(hashmap_is_empty).expect("hashmap_is_empty is a byte")];
     expected.extend(bytes(resource, "resource_hash"));
-    assert_eq!(bytes(resource, "request_data"), expected);
+    assert_eq!(bytes(resource, "request_data"), expected, "resource request data");
 }

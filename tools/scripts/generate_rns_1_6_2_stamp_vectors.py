@@ -12,8 +12,10 @@ import argparse
 import contextlib
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
+import platform
 import random
 import struct
 import subprocess
@@ -24,16 +26,8 @@ import types
 REFERENCE = "88bbf939a8e2a3b61f2504d011cfd685c9de290c"
 REFERENCE_VERSION = "1.6.2"
 SOURCES = (
-    "RNS/Cryptography/HKDF.py",
-    "RNS/Destination.py",
-    "RNS/Discovery.py",
-    "RNS/Identity.py",
-    "RNS/Link.py",
-    "RNS/Packet.py",
-    "RNS/Resource.py",
-    "RNS/Stamps.py",
-    "RNS/Transport.py",
-    "RNS/_version.py",
+    "RNS/Cryptography/HKDF.py", "RNS/Destination.py", "RNS/Discovery.py", "RNS/Identity.py", "RNS/Link.py",
+    "RNS/Packet.py", "RNS/Resource.py", "RNS/Stamps.py", "RNS/Transport.py", "RNS/_version.py",
     "RNS/vendor/umsgpack.py",
 )
 DEFAULT_OUTPUT = Path("crates/libs/test-support/fixtures/rns_1_6_2_stamps.json")
@@ -96,14 +90,16 @@ def grind(material: bytes, cost: float, size: int, label: str, expand_rounds: in
     bound = None if target >= 1 << 256 else target.to_bytes(32, "big")
     prefix = hashlib.sha256(label.encode()).digest()[: size - 8]
     base = hashlib.sha256(workblock)
-    counter = 0
-    while True:
+    # 64 times the expected tries for the cost; reaching it means the search is broken.
+    limit = 1 << (math.ceil(max(cost, 0)) + 6)
+    for counter in range(limit):
         stamp = prefix + counter.to_bytes(8, "big")
         candidate = base.copy()
         candidate.update(stamp)
         if bound is None or candidate.digest() <= bound:
             break
-        counter += 1
+    else:
+        raise ValueError(f"no stamp for {label} at cost {cost} within {limit} candidates")
     if not S.stamp_valid(stamp, cost, workblock):
         raise ValueError(f"ground stamp {label} rejected by RNS.Stamps.stamp_valid")
     return stamp
@@ -157,6 +153,8 @@ def stamp_vectors(rng: random.Random, extra: list) -> list:
                                   99.999, 100.0, 100.001, 100.5, 250, 1e300)):
         vectors.append(stamp_vector(f"clamp-{index}", material, stamp, cost))
     vectors.extend(extra)
+    if len({vector["name"] for vector in vectors}) != len(vectors):
+        raise ValueError("stamp vector names are not unique")
     return vectors
 
 
@@ -236,9 +234,12 @@ def announce_vectors(extra: list) -> tuple:
             cases.append({"name": name, "raw": packet.raw.hex(), "data": packet.data.hex(),
                           "app_data": app_data.hex() if app_data else None,
                           "context_flag": packet.context_flag, "python_validate_announce": verdict})
-    cost_bytes = S.cost_to_bytes(destination.get_link_cost())
-    ext = bytes([RNS.Identity.EXTPAYLOADMARKER, destination.get_ext_flags()]) + stamp + bytes([cost_bytes[1], cost_bytes[0]])
-    random_hash = random_blob[:5] + int(ANNOUNCE_TIME).to_bytes(5, "big")
+    # Sliced where Python's validate_announce reads them: the random hash after the public
+    # key and name hash (`RNS/Identity.py:819`), the ext payload last (`:849`).
+    data = bytes.fromhex(cases[0]["data"])
+    ext = data[-RNS.Identity.EXTPAYLOADLENGTH:]
+    offset = RNS.Identity.KEYSIZE // 8 + RNS.Identity.NAME_HASH_LENGTH // 8
+    random_hash = data[offset:offset + 10]
     return destination, {
         "identity_private_key": identity.get_private_key().hex(), "public_key": identity.get_public_key().hex(),
         "destination_hash": destination.hash.hex(), "name_hash": destination.name_hash.hex(),
@@ -291,7 +292,10 @@ def link_request_vectors(extra: list) -> dict:
     signing_public = RNS.Cryptography.Ed25519PrivateKey.from_private_bytes(signing_private).public_key().public_bytes()
     material = owner.hash + signing_public
     cost = owner.get_link_cost()
-    target = S.target_from_fp(S.cost_to_fp(cost)).to_bytes(32, "big")
+    target = S.target_from_fp(S.cost_to_fp(cost))
+    if target >= 1 << 256:
+        raise ValueError(f"link cost {cost} admits every key, so no understamped key exists")
+    target = target.to_bytes(32, "big")
     keys = {}
     counter = 0
     while "valid" not in keys:
@@ -396,7 +400,7 @@ def discovery_vectors() -> dict:
                              "transport_id": info["transport_id"], "name": info["name"],
                              "dst_cost": info["dst_cost"], "pr_cost": info["pr_cost"],
                              "impl_name": info["impl_name"], "version": info["version"]}
-    return {"required_value": D.InterfaceAnnouncer.DEFAULT_STAMP_VALUE,
+    return {"required_value": handler.required_value,
             "network_identity_hash": network_identity.hash.hex(), "formats": formats}
 
 
@@ -404,13 +408,9 @@ def resource_request_vector() -> dict:
     import RNS
 
     resource = object.__new__(RNS.Resource)
-    resource.status = RNS.Resource.TRANSFERRING
-    resource.receiving_part = False
-    resource.waiting_for_hmu = False
-    resource.hashmap = [None] * 4
-    resource.hash = hashlib.sha256(b"resource-hash").digest()
-    resource.link = None
-    resource.ensure_link = lambda: False
+    resource.__dict__.update(status=RNS.Resource.TRANSFERRING, receiving_part=False, waiting_for_hmu=False,
+                             hashmap=[None] * 4, hash=hashlib.sha256(b"resource-hash").digest(), link=None,
+                             ensure_link=lambda: False)
     captured = []
 
     class CapturedPacket:
@@ -437,7 +437,8 @@ def generate(reference: Path) -> dict:
     path_request = path_request_vectors(extra)
     link_request = link_request_vectors(extra)
     return {
-        "reference": REFERENCE, "reference_version": REFERENCE_VERSION, "sources": sources, "seed": SEED,
+        "reference": REFERENCE, "reference_version": REFERENCE_VERSION, "python_version": platform.python_version(),
+        "sources": sources, "seed": SEED,
         "stamps": stamp_vectors(rng, extra), "products": product_vectors(rng), "targets": target_vectors(rng),
         "announce": announce, "path_request": path_request, "link_request": link_request,
         "dstamp": dstamp_vector(destination, announce), "discovery": discovery_vectors(),
@@ -468,6 +469,8 @@ def verify(reference: Path, path: Path) -> None:
 
 
 def main() -> None:
+    if sys.version_info < (3, 9):
+        raise SystemExit(f"Python 3.9 or newer (random.Random.randbytes) is required, got {platform.python_version()}")
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--reference", type=Path, default=os.environ.get("RETICULUM_PY_REPO"))
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
@@ -480,13 +483,15 @@ def main() -> None:
         verify(Path(args.reference), args.verify)
         return
     fixture = generate(Path(args.reference))
-    rendered = json.dumps(fixture, indent=2) + "\n"
     if args.check:
-        if args.output.read_text() != rendered:
+        committed = args.output.read_text()
+        # The vectors do not depend on the interpreter, so its version is carried, not compared.
+        fixture["python_version"] = json.loads(committed).get("python_version")
+        if committed != json.dumps(fixture, indent=2) + "\n":
             raise SystemExit("RNS 1.6.2 stamp vectors differ; regenerate and review")
     else:
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(rendered)
+        args.output.write_text(json.dumps(fixture, indent=2) + "\n")
     print(f"RNS 1.6.2 stamps: {len(fixture['stamps'])} stamp, {len(fixture['products'])} product and "
           f"{len(fixture['targets'])} target vectors from the pinned Python reference")
 

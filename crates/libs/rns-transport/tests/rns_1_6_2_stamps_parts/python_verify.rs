@@ -18,6 +18,17 @@ fn verify_dir() -> PathBuf {
         .join("rns16-verify")
 }
 
+/// A records file removed when dropped, so a failing assertion leaves nothing behind.
+struct RecordsFile(PathBuf);
+
+impl Drop for RecordsFile {
+    fn drop(&mut self) {
+        if let Err(error) = std::fs::remove_file(&self.0) {
+            eprintln!("could not remove {}: {error}", self.0.display());
+        }
+    }
+}
+
 /// A stamp of `material` valid at `cost`, from a counter search so every run writes the
 /// same records.
 fn search_stamp(material: &[u8], cost: f64, expand_rounds: u32) -> Vec<u8> {
@@ -39,8 +50,8 @@ fn stamp_record(stamp_bytes: &[u8], material: &[u8], cost: f64, expand_rounds: u
 fn run_python_verify(python_repo: &str, records: &[Value], name: &str) -> Output {
     let dir = verify_dir();
     std::fs::create_dir_all(&dir).expect("create the verify record directory");
-    let path = dir.join(format!("{name}.json"));
-    std::fs::write(&path, serde_json::to_vec_pretty(records).expect("records serialize"))
+    let records_file = RecordsFile(dir.join(format!("{name}-{}.json", std::process::id())));
+    std::fs::write(&records_file.0, serde_json::to_vec_pretty(records).expect("records serialize"))
         .expect("write verify records");
     let python = std::env::var("LXMF_PYTHON_BIN").unwrap_or_else(|_| "python3".to_string());
     Command::new(python)
@@ -49,11 +60,8 @@ fn run_python_verify(python_repo: &str, records: &[Value], name: &str) -> Output
         .arg("--reference")
         .arg(python_repo)
         .arg("--verify")
-        .arg(&path)
-        .env(
-            "PYTHONPATH",
-            format!("{python_repo}:{}", std::env::var("PYTHONPATH").unwrap_or_default()),
-        )
+        .arg(&records_file.0)
+        .env("PYTHONPATH", python_repo)
         .output()
         .expect("run the pinned Python stamp verifier")
 }

@@ -1,5 +1,6 @@
 use sha2::{Digest, Sha256};
 
+use super::tab::{PRM_DIGEST, TAB_DIGEST};
 use super::value::{leading_zero_bits, value_fp};
 use super::*;
 
@@ -52,7 +53,7 @@ fn chosen_products_match_pinned_python_values() {
         serde_json::from_str(include_str!("../../../test-support/fixtures/rns_1_6_2_stamps.json"))
             .expect("reference fixture");
     let products = fixture["products"].as_array().expect("products");
-    assert!(!products.is_empty());
+    assert!(products.len() >= 80, "{} product vectors", products.len());
     for case in products {
         let product: [u8; 32] = hex::decode(case["product"].as_str().expect("product"))
             .expect("product hex")

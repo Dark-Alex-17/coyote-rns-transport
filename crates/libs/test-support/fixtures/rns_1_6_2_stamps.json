@@ -1,6 +1,7 @@
 {
   "reference": "88bbf939a8e2a3b61f2504d011cfd685c9de290c",
   "reference_version": "1.6.2",
+  "python_version": "3.15.0",
   "sources": {
     "RNS/Cryptography/HKDF.py": "12e9e9d68e948a7b39d71fcdcebd068c9e378fdabba28ed013ebdd55201a4e8e",
     "RNS/Destination.py": "6b4dbcf61a1bd996999ac469f9b1b6a2429d0b06213058c602f36c7655d1cc7d",

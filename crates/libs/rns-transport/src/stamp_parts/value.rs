@@ -11,11 +11,18 @@ const WORKBLOCK_EXPAND_CHUNK: usize = 256;
 /// With `expand_rounds == 0` the workblock is the material itself, as network stamps use
 /// it. Otherwise each round `n` appends
 /// `HKDF-SHA256(len=256, ikm=material, salt=sha256(material || msgpack(n)), info=b"")`.
+///
+/// Migrating from the removed `discovery::announce::stamp_workblock`: the result is the
+/// same for `expand_rounds > 0`, but 0 rounds now returns the material where the old
+/// function returned an empty workblock.
+#[must_use]
 pub fn stamp_workblock(material: &[u8], expand_rounds: u32) -> Vec<u8> {
     if expand_rounds == 0 {
         return material.to_vec();
     }
-    let mut workblock = Vec::with_capacity(expand_rounds as usize * WORKBLOCK_EXPAND_CHUNK);
+    let capacity = usize::try_from(expand_rounds)
+        .map_or(usize::MAX, |rounds| rounds.saturating_mul(WORKBLOCK_EXPAND_CHUNK));
+    let mut workblock = Vec::with_capacity(capacity);
     for round in 0..expand_rounds {
         let packed_round = rmp_serde::to_vec(&round).expect("u32 msgpack encoding is infallible");
         let salt = Sha256::digest([material, packed_round.as_slice()].concat());
@@ -29,18 +36,30 @@ pub fn stamp_workblock(material: &[u8], expand_rounds: u32) -> Vec<u8> {
 
 /// Integer stamp value: the leading zero bits of `sha256(workblock || stamp)`
 /// (`RNS/Stamps.py:176-179`).
+#[must_use]
 pub fn stamp_value_legacy(workblock: &[u8], stamp: &[u8]) -> u32 {
     leading_zero_bits(&stamp_product(workblock, stamp))
 }
 
 /// Fractional stamp value on the 1/256 grid, floored so a stamp is never over-valued
 /// (`RNS/Stamps.py:181-266`).
+///
+/// The arguments are `(workblock, stamp)` as in Python. The removed
+/// `discovery::announce::stamp_value` returned the integer leading-zero count, which is
+/// now [`stamp_value_legacy`]; this value can exceed it by up to 255/256.
+#[must_use]
 pub fn stamp_value(workblock: &[u8], stamp: &[u8]) -> f64 {
     f64::from(value_fp(&stamp_product(workblock, stamp))) / f64::from(COST_FP)
 }
 
 /// Whether `sha256(workblock || stamp)` is at or below the target of `target_cost`
 /// (`RNS/Stamps.py:268-273`).
+///
+/// The arguments are `(stamp, target_cost, workblock)` as in Python. Unlike the removed
+/// `discovery::announce::stamp_valid`, which compared the integer leading-zero count, the
+/// check is the fractional fixed-point target: an integer cost `c` admits the products
+/// with at least `c` leading zero bits plus the one product equal to `2^(256-c)`.
+#[must_use]
 pub fn stamp_valid(stamp: &[u8], target_cost: f64, workblock: &[u8]) -> bool {
     target_from_cost(target_cost).admits(&stamp_product(workblock, stamp))
 }

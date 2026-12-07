@@ -153,10 +153,8 @@ where
     let (packed, stamp) = body.split_at(body.len() - STAMP_SIZE);
     let info_hash = Sha256::digest(packed);
     let workblock = stamp_workblock(info_hash.as_slice(), WORKBLOCK_EXPAND_ROUNDS);
-    let value = stamp_value_legacy(&workblock, stamp);
-    if value < required_value {
-        return Err(DiscoveryAnnounceError::InvalidStamp);
-    }
+    let value = accepted_legacy_value(&workblock, stamp, required_value)
+        .ok_or(DiscoveryAnnounceError::InvalidStamp)?;
     decode_interface(packed, stamp, value, network_id, hops, received)
 }
 
@@ -188,11 +186,20 @@ fn generate_stamp(
     for round in 0..max_rounds {
         let stamp: [u8; STAMP_SIZE] =
             Sha256::digest([material, &round.to_be_bytes()].concat()).into();
-        if stamp_value_legacy(workblock, &stamp) >= target {
+        if accepted_legacy_value(workblock, &stamp, target).is_some() {
             return Ok(stamp);
         }
     }
     Err(DiscoveryAnnounceError::StampGenerationExhausted)
+}
+
+/// The stamp's integer leading-zero value when it is at least `required_value`.
+///
+/// Discovery announces keep this integer rule rather than the fixed-point target of
+/// `stamp::stamp_valid`, so encoder and decoder agree on which stamps pass.
+fn accepted_legacy_value(workblock: &[u8], stamp: &[u8], required_value: u32) -> Option<u32> {
+    let value = stamp_value_legacy(workblock, stamp);
+    (value >= required_value).then_some(value)
 }
 
 fn encode_interface(interface: &DiscoverableInterface) -> Result<Vec<u8>, DiscoveryAnnounceError> {

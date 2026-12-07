@@ -21,7 +21,7 @@ pub use cost::{
     cost_from_bytes, cost_from_fp, cost_to_bytes, cost_to_fp, fp_from_bytes, fp_to_bytes,
     quantize_cost,
 };
-pub use tab::{PRM_DIGEST, TAB, TAB_DIGEST};
+pub(crate) use tab::TAB;
 pub use target::{target_from_cost, target_from_fp, Target};
 pub use value::{stamp_valid, stamp_value, stamp_value_legacy, stamp_workblock};
 

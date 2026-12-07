@@ -24,11 +24,21 @@ impl TransportHandler {
         self.remote_link_costs.remove(destination);
     }
 
-    /// Forgets the cost of every destination whose path is gone, after paths were
-    /// expired or cleared in bulk.
-    pub(in crate::transport) fn forget_pathless_remote_link_costs(&mut self) {
+    /// Forgets the cost of every destination whose path was received from `transport`.
+    /// Runs before `PathTable::expire_paths_via` removes those paths, while the path
+    /// table still says which destinations they are.
+    pub(in crate::transport) fn forget_remote_link_costs_via(&mut self, transport: &AddressHash) {
         let path_table = &self.path_table;
-        self.remote_link_costs.retain(|destination, _| path_table.get(destination).is_some());
+        self.remote_link_costs.retain(|destination, _| {
+            path_table.get(destination).is_none_or(|entry| entry.received_from != *transport)
+        });
+    }
+
+    /// Forgets the cost of every destination that has a path. Runs before the path
+    /// table is cleared, so a cost kept for an output destination without a path stays.
+    pub(in crate::transport) fn forget_routed_remote_link_costs(&mut self) {
+        let path_table = &self.path_table;
+        self.remote_link_costs.retain(|destination, _| path_table.get(destination).is_none());
     }
 
     /// Keeps only costs whose destination has a path or an output destination, which
@@ -40,7 +50,7 @@ impl TransportHandler {
         });
     }
 
-    pub(crate) fn remote_link_cost(&self, destination: &AddressHash) -> Option<f64> {
+    pub(in crate::transport) fn remote_link_cost(&self, destination: &AddressHash) -> Option<f64> {
         self.remote_link_costs.get(destination).copied()
     }
 }

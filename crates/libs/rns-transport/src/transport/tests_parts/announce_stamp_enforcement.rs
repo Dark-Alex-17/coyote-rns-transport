@@ -175,6 +175,25 @@ async fn expiring_the_path_forgets_the_link_cost() {
 }
 
 #[tokio::test]
+async fn expiring_paths_via_a_transport_forgets_only_the_costs_of_the_paths_it_removed() {
+    let (transport, iface) = stamp_policy_transport(StampPolicy::python_1_6_2()).await;
+    let (_, packet) = stamp_fixture_announce("stamped");
+    let destination = packet.destination;
+    feed_stamped_fixture(&transport, iface, &packet).await;
+    let via = transport.get_handler().lock().await.path_table.get(&destination).expect("path").received_from;
+    let pathless = AddressHash::new_from_rand(OsRng);
+    transport.get_handler().lock().await.record_remote_link_cost(pathless, Some(1.0));
+
+    assert_eq!(transport.expire_paths_via(&AddressHash::new_from_rand(OsRng)).await, 0);
+    assert_eq!(transport.remote_link_cost(&destination).await, Some(stamp_fixture_lr_cost()));
+    assert_eq!(transport.remote_link_cost(&pathless).await, Some(1.0));
+
+    assert_eq!(transport.expire_paths_via(&via).await, 1);
+    assert_eq!(transport.remote_link_cost(&destination).await, None, "its path was removed");
+    assert_eq!(transport.remote_link_cost(&pathless).await, Some(1.0), "it had no path");
+}
+
+#[tokio::test]
 async fn cleanup_keeps_only_link_costs_with_a_path_or_an_output_destination() {
     let (transport, iface) = stamp_policy_transport(StampPolicy::python_1_6_2()).await;
     let (_, packet) = stamp_fixture_announce("stamped");

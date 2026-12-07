@@ -57,6 +57,9 @@ fn received_announces_match_python_validate_announce() {
         let default = DestinationAnnounce::validate(&packet).expect("default cost validates");
         assert_eq!(default.app_data, info.app_data, "{name}: validate uses the 23.5 default");
         assert_eq!(default.link_cost, info.link_cost, "{name}: validate uses the 23.5 default");
+        let unset = DestinationAnnounce::validate_with_cost(&packet, None).expect("None validates");
+        assert_eq!(unset.stamp_value, default.stamp_value, "{name}: None is the default");
+        assert_eq!(unset.stamp_status(), default.stamp_status(), "{name}: None is the default");
     }
 }
 
@@ -143,4 +146,6 @@ fn an_invalid_required_cost_is_refused() {
         let result = DestinationAnnounce::validate_with_cost(&packet, Some(cost));
         assert!(matches!(result, Err(RnsError::InvalidArgument)), "cost {cost}");
     }
+    let at_cap = DestinationAnnounce::validate_with_cost(&packet, Some(f64::from(STAMP_COST_CAP)));
+    assert!(at_cap.is_ok(), "the cap is a legal required cost");
 }

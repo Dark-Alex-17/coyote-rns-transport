@@ -258,7 +258,8 @@ impl DestinationAnnounce {
 
         let stamp = AnnounceStampCheck::new(
             destination,
-            &announce_data[..PUBLIC_KEY_LENGTH * 2],
+            &public_key,
+            &verifying_key,
             name_hash,
             signed_app_data,
             required_cost,

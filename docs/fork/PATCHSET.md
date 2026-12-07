@@ -61,12 +61,15 @@ commits `428bac07`.
 | `crates/apps/rns-tools/src/bin/rnsh_parts/network.rs` | stamp policy |
 | `crates/libs/lxmf-runtime/Cargo.toml` | stamp policy |
 | `crates/libs/lxmf-runtime/examples/in_process_sdk_benchmark.rs` | stamp policy |
+| `crates/libs/lxmf-runtime/src/tests.rs` | stamp policy |
+| `crates/libs/lxmf-runtime/src/tests_link_delivery.rs` | stamp policy |
 | `crates/libs/rns-transport/CHANGELOG.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive |
 | `crates/libs/rns-transport/Cargo.toml` | stamp policy |
 | `crates/libs/rns-transport/README.md` | stamp policy, announce receive |
 | `crates/libs/rns-transport/fuzz/Cargo.toml` | announce receive |
 | `crates/libs/rns-transport/fuzz/fuzz_targets/announce_stamp_ext_decode.rs` | announce receive |
 | `crates/libs/rns-transport/src/destination.rs` | announce receive |
+| `crates/libs/rns-transport/src/destination/request/tests.rs` | announce receive |
 | `crates/libs/rns-transport/src/destination/tests.rs` | announce receive |
 | `crates/libs/rns-transport/src/destination_parts/announce_stamp.rs` | announce receive |
 | `crates/libs/rns-transport/src/destination_parts/module_core.rs` | announce receive |
@@ -324,6 +327,10 @@ six, finds item ends with literals and comments removed and fails on a
 `policy_default.rs` is now always included and asserts the branch the build
 has; and `rngit_parts/periodic_cleanup_tests.rs` and the `lxmf-runtime`
 example `in_process_sdk_benchmark.rs` set `StampPolicy::disabled()`.
+The scanner ends a braceless `#[cfg(test)]` item only at a `;` or `,`
+outside brackets and, for a site that binds the config, requires the pin on
+that binding; the `lxmf-runtime` unit tests that build a transport
+(`src/tests.rs`, `src/tests_link_delivery.rs`) set `StampPolicy::disabled()`.
 
 Fork commit `428bac07`: R5, announce receive.
 Received RNS 1.6.2 announce stamps (`RNS/Identity.py:840-897` at Python
@@ -344,7 +351,9 @@ with `RnsError::InvalidArgument`, the `AnnounceInfo` fields `stamp_value` and `l
 pure block decoder `stamp::AnnounceStampExt` in
 `src/stamp_parts/announce_ext.rs`, whose `split_app_data` also hands back
 the app data before the block, with its fuzz target
-`announce_stamp_ext_decode` driving both decoders, listed in
+`announce_stamp_ext_decode` checking `split_app_data` on both outcomes,
+decoded and reported unstamped, with the same oracle in the stable smoke test
+of `src/destination/request/tests.rs`, listed in
 `tools/scripts/fuzz-campaign.sh`, the fuzzing runbook and
 `fuzz_campaign_contract.rs`. The transport validates
 before the queue, on dequeue and on release from the ingress hold through
@@ -360,7 +369,8 @@ through the new `Transport::remote_link_cost`. The path expiry sites in
 `src/transport/jobs_parts/link_table_cleanup.rs`,
 `src/transport/jobs_parts/link_maintenance.rs` and
 `src/transport/links_parts/transport_sections/close_channel.rs`, the path
-table clear in `shared_instance_reconnect.rs` forget the cost with the path,
+table clear in `shared_instance_reconnect.rs` forget the cost of each
+destination whose path they remove and no other,
 and the periodic cleanup in `src/transport/jobs.rs` forgets any cost whose
 destination has neither a path nor an output destination. The fixture generator adds
 the `understamped`, `extended-flag` and `lxmf-msgpack` announce cases with

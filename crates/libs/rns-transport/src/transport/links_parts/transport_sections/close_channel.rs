@@ -164,6 +164,8 @@ impl Transport {
         destination
     }
 
+    /// Removes `address` as an input and output destination and forgets the link
+    /// cost it announced.
     pub async fn deregister_destination(&self, address: &AddressHash) -> bool {
         let mut handler = self.handler.lock().await;
         let removed_input = handler.single_in_destinations.remove(address).is_some();
@@ -321,6 +323,8 @@ impl Transport {
         }
     }
 
+    /// Removes the path to `destination` and, when there was one, the link cost it
+    /// announced.
     pub async fn expire_path(&self, destination: &AddressHash) -> bool {
         let mut handler = self.handler.lock().await;
         let expired = handler.path_table.expire_path(destination);
@@ -330,11 +334,12 @@ impl Transport {
         expired
     }
 
+    /// Removes every path received from `transport` and forgets the link cost of each
+    /// destination whose path it removed; other destinations keep theirs.
     pub async fn expire_paths_via(&self, transport: &AddressHash) -> usize {
         let mut handler = self.handler.lock().await;
-        let expired = handler.path_table.expire_paths_via(transport);
-        handler.forget_pathless_remote_link_costs();
-        expired
+        handler.forget_remote_link_costs_via(transport);
+        handler.path_table.expire_paths_via(transport)
     }
 
     pub async fn drop_announce_queues(&self) -> usize {

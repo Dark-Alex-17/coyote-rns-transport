@@ -8,6 +8,10 @@ use crate::destination::link::{unpack_response_envelope, Link};
 use crate::error::RnsError;
 use crate::hash::{Hash, ADDRESS_HASH_SIZE};
 use crate::resource::ResourceAdvertisement;
+use crate::stamp::{
+    cost_from_bytes, cost_to_bytes, AnnounceStampExt, StampLength, ANNOUNCE_EXT_LENGTH,
+    ANNOUNCE_EXT_MARKER, STAMP_COST_CAP,
+};
 
 /// Packed by RNS 1.5.2 (ea98db4f) with its vendored umsgpack:
 /// `umsgpack.packb([1700000000.5, Identity.truncated_hash(b"/x"),
@@ -331,6 +335,40 @@ fn decode_everything(bytes: &[u8]) {
             advert
         );
     }
+    check_announce_stamp_ext(bytes);
+}
+
+/// The `announce_stamp_ext_decode` fuzz target's oracle.
+fn check_announce_stamp_ext(bytes: &[u8]) {
+    const LINK_COST_FRACTION: usize = ANNOUNCE_EXT_LENGTH - 2;
+    const LINK_COST_INTEGER: usize = ANNOUNCE_EXT_LENGTH - 1;
+    const STAMP_START: usize = LINK_COST_FRACTION - StampLength::Network.bytes();
+    const EXTENDED_FLAG: u8 = 0x80;
+    match AnnounceStampExt::split_app_data(bytes) {
+        Some((prefix, ext)) => {
+            assert_eq!(prefix.len() + ANNOUNCE_EXT_LENGTH, bytes.len());
+            let block = &bytes[prefix.len()..];
+            assert_eq!(block[0], ANNOUNCE_EXT_MARKER);
+            assert_eq!(block[LINK_COST_INTEGER] & EXTENDED_FLAG, 0);
+            assert_eq!(ext.stamp()[..], block[STAMP_START..LINK_COST_FRACTION]);
+            assert_eq!(
+                cost_to_bytes(ext.link_cost()),
+                [block[LINK_COST_INTEGER], block[LINK_COST_FRACTION]]
+            );
+        }
+        None if bytes.len() >= ANNOUNCE_EXT_LENGTH => {
+            let block = &bytes[bytes.len() - ANNOUNCE_EXT_LENGTH..];
+            let anchor = block[LINK_COST_INTEGER];
+            let link_cost = cost_from_bytes([anchor & !EXTENDED_FLAG, block[LINK_COST_FRACTION]]);
+            assert!(
+                block[0] != ANNOUNCE_EXT_MARKER
+                    || anchor & EXTENDED_FLAG != 0
+                    || link_cost > f64::from(STAMP_COST_CAP),
+                "a known-format block was reported unstamped"
+            );
+        }
+        None => {}
+    }
 }
 
 #[test]
@@ -345,6 +383,16 @@ fn fuzz_smoke_request_frames_and_advertisement_decoders_do_not_panic() {
     corpus.extend(oversize_prefix_inputs().into_iter().map(|(_, input, _)| input));
     corpus.push(nested_arrays(MAX_DEPTH + 1, &[0xc0]));
     corpus.push(request_around(MAX_DEPTH, &[0xc0]));
+    for fill in [0x00, ANNOUNCE_EXT_MARKER, 0xFF] {
+        corpus.extend((0..=40).map(|len| vec![fill; len]));
+        corpus.extend((0..=40).map(|len| {
+            let mut bytes = vec![fill; len];
+            if let Some(marker) = len.checked_sub(ANNOUNCE_EXT_LENGTH) {
+                bytes[marker] = ANNOUNCE_EXT_MARKER;
+            }
+            bytes
+        }));
+    }
     for bytes in &corpus {
         decode_everything(bytes);
     }

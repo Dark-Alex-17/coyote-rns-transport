@@ -64,7 +64,9 @@ impl AnnounceStampExt {
         &self.stamp
     }
 
-    /// The link request stamp cost the destination announces, `0.0..=100.0`.
+    /// The link request stamp cost the destination announces, from `0.0` up to
+    /// `STAMP_COST_CAP` (100). The decoder does not hold it to `LINK_COST_CAP` (40),
+    /// the bound a local destination's own link cost is clamped to.
     #[must_use]
     pub fn link_cost(&self) -> f64 {
         self.link_cost

@@ -233,15 +233,17 @@ Removed) bullet of its own, marked as such.
   and is unified into this library across a `cargo test --workspace` run,
   so stamp-exercising tests construct an explicit policy.
 - Received announce stamps (`RNS/Identity.py:840-897`).
-  `DestinationAnnounce::validate_with_cost(packet, required_cost)` checks
+  `DestinationAnnounce::validate_with_cost(packet, Option<f64>)` checks
   the destination hash and the signature over the whole app data, then the
-  stamp block at `required_cost` (default 23.5, the new
+  stamp block at the required cost (`None` means 23.5, the new
   `stamp::DESTINATION_COST`; `0.0` accepts any known-format block, and a
   NaN, negative or above-`STAMP_COST_CAP` cost returns
   `RnsError::InvalidArgument`): the stamp material is the destination hash,
-  the 64-byte announced key and the name hash, used as an unexpanded
+  the 64-byte announced key (built from the parsed X25519 and Ed25519 keys)
+  and the name hash, used as an unexpanded
   workblock; a valid stamp is stripped from `AnnounceInfo::app_data` and
-  its announced link cost kept in `link_cost`, and `stamp_value` carries
+  its announced link cost kept in `link_cost` (a block that is the whole app
+  data leaves an empty slice where Python gives `None`), and `stamp_value` carries
   the value of any known-format block, valid or not, as Python's
   `dst_value` (`:873`, `:931`). `DestinationAnnounce::validate` keeps its
   signature and checks at 23.5. `AnnounceInfo::stamp_status()` returns the
@@ -252,9 +254,15 @@ Removed) bullet of its own, marked as such.
   byte `0xC1`, a clear extended bit and a link cost (fraction byte, then
   integer byte) at or below `STAMP_COST_CAP`, and never panics;
   `AnnounceStampExt::split_app_data` also returns the app data before the
-  block. The new `announce_stamp_ext_decode` target of
-  `crates/libs/rns-transport/fuzz` drives both decoders on arbitrary bytes,
-  and the fuzz campaign script and runbook list it. Every announce the transport
+  block. A set extended bit or an above-cap link cost counts as unstamped,
+  so such an announce is dropped under enforcement. The new
+  `announce_stamp_ext_decode` target of `crates/libs/rns-transport/fuzz`
+  drives `split_app_data` on arbitrary bytes and checks both outcomes: a
+  decoded block matches its bytes, and an input reported unstamped lacks
+  the marker, sets the extended bit or announces an above-cap cost. The
+  fuzz campaign script and runbook list it, and the stable
+  `fuzz_smoke_request_frames_and_advertisement_decoders_do_not_panic` smoke
+  test runs the same oracle over its corpus and fixed-pattern blocks. Every announce the transport
   receives (`transport/announce.rs` before the queue, on dequeue and on
   release from the ingress hold, through
   `transport/announce_parts/stamp_admission.rs`) is validated at the
@@ -272,7 +280,9 @@ Removed) bullet of its own, marked as such.
   announce without a valid stamp (`Identity.remember`,
   `RNS/Identity.py:109-124`) and by `deregister_destination`, kept in
   memory only where Python persists it. Expiring or clearing a
-  destination's path forgets its cost, and the periodic cleanup
+  destination's path forgets its cost; `expire_paths_via` and the path
+  table clear on a shared-instance reconnect forget only the costs of the
+  destinations whose paths they removed. The periodic cleanup
   (`transport/jobs.rs`) forgets any cost whose destination has neither a
   path nor a registered output destination, such as one recorded from an
   announce whose path was refused. The fixture generator adds the
@@ -283,8 +293,10 @@ Removed) bullet of its own, marked as such.
   stamp value, link cost and status equal Python's; valid stamps stripped
   back to the signed app data, LXMF msgpack app data intact, the required
   cost deciding the strip, `0.0` stripping any known-format block, an
-  invalid required cost refused), `stamp_parts/announce_ext_tests.rs` (the
-  Python block decoded and split from its app data; short, unmarked,
+  invalid required cost refused and the cap accepted, `None` agreeing with
+  `validate`), `stamp_parts/announce_ext_tests.rs` (the
+  Python block decoded and split from its app data; the flags byte ignored;
+  short, unmarked,
   extended and above-cap blocks unstamped), `destination/tests.rs` (a block copied from another
   destination is not stripped) and
   `transport/tests_parts/announce_stamp_enforcement.rs` (with
@@ -296,8 +308,9 @@ Removed) bullet of its own, marked as such.
   unchanged app data; `disabled()` still stripping a valid stamp and
   recording its link cost; the link cost recorded for a path response and
   for a replay whose path is not accepted, cleared by
-  `deregister_destination`, by expiring the path and by the periodic
-  cleanup once no path or output destination remains).
+  `deregister_destination`, by expiring the path, by `expire_paths_via`
+  only for the paths it removed and by the periodic cleanup once no path
+  or output destination remains).
 
 ### Changed
 
@@ -330,16 +343,21 @@ Removed) bullet of its own, marked as such.
   `tests/`, has no `set_stamp_policy` within the next eight lines, with a
   self-test on unpinned, `#[cfg(test)]` and test-fragment snippets; it
   holds the production sites to their exact list of six, ignores braces in
-  literals and comments when finding where a `#[cfg(test)]` item ends, and
-  fails on one that never closes;
+  literals and comments when finding where a `#[cfg(test)]` item ends,
+  ends a braceless item only at a `;` or `,` outside brackets (so a
+  `#[cfg(test)]` function's parameter list does not end it), and fails on
+  one that never closes; a site that binds the config
+  (`let mut config = TransportConfig::new(`) needs `config.set_stamp_policy(`,
+  so a neighbouring site's pin does not count;
   `crates/apps/reticulumd/tests/stamp_policy_legacy_feature.rs` pins that
   with the `test-harness-legacy-stamps` feature `StampPolicy::default()`,
   `TransportConfig::default()` and `TransportConfig::new` yield
   `disabled()`; `rns_1_6_2_stamps_parts/policy_default.rs` always compiles
   and asserts `python_1_6_2()` without the feature and `disabled()` with
   it; and `rngit_parts/periodic_cleanup_tests.rs` and the in-process SDK
-  benchmark example of `lxmf-runtime` set `StampPolicy::disabled()`
-  explicitly.
+  benchmark example and the transport-building unit tests of
+  `lxmf-runtime` (`src/tests.rs`, `src/tests_link_delivery.rs`) set
+  `StampPolicy::disabled()` explicitly.
 
 ## 0.18.5 - 2026-11-23
 

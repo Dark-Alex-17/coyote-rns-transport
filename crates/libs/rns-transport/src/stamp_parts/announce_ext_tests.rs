@@ -39,6 +39,15 @@ fn split_hands_back_the_app_data_before_the_block() {
 }
 
 #[test]
+fn the_flags_byte_is_ignored() {
+    let block = fixture_bytes(&announce_fixture(), "ext");
+    let mut flagged = block.clone();
+    flagged[1] = 0xFF;
+    assert_eq!(AnnounceStampExt::from_app_data(&flagged), AnnounceStampExt::from_app_data(&block));
+    assert!(AnnounceStampExt::from_app_data(&flagged).is_some());
+}
+
+#[test]
 fn short_unmarked_extended_and_over_cap_blocks_are_unstamped() {
     let ext = fixture_bytes(&announce_fixture(), "ext");
     assert_eq!(ext.len(), ANNOUNCE_EXT_LENGTH);

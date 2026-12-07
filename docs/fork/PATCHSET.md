@@ -31,7 +31,8 @@ per fork task.
 Every file changed since the `0.18.5` release and the patch each change
 belongs to. Patch ids: R1 is ci macos runner, R2 is stamp math. The `ci
 macos runner` patch is fork commits `2e1cd507`, `2fd17928` and `6cc8c6e3`.
-The `stamp math` patch is fork commits `d4cfa857` and `f3e5e1e1`.
+The `stamp math` patch is fork commits `d4cfa857`, `f3e5e1e1` and
+`06da6014`.
 
 | File | Patch |
 | --- | --- |
@@ -80,22 +81,24 @@ slice the 0.18.5 section by its heading in the pins that are not the
 opening one, and drop the two no-`## Unreleased`-stub assertions the reopen
 retires.
 
-Fork commits `d4cfa857` and `f3e5e1e1`: R2, stamp math. Python Reticulum 1.6.2 network
-stamp math in a new `stamp` module (`src/stamp.rs` and its `stamp_parts/`
-children), the base the 1.6.2 announce, path request, link request and
-discovery stamps build on.
+Fork commits `d4cfa857`, `f3e5e1e1` and `06da6014`: R2, stamp math.
+Python Reticulum 1.6.2 network stamp math in a new `stamp` module
+(`src/stamp.rs` and its `stamp_parts/` children), the base the 1.6.2
+announce, path request, link request and discovery stamps build on.
 Upstream site: none in the library; upstream has only the discovery
 proof-of-work helpers `stamp_workblock`, `stamp_value` and `stamp_valid`
 in `src/discovery/announce.rs` (integer leading-zero cost, 20 expansion
-rounds). The patch ports `RNS/Stamps.py:91-273` and `:855-952` at
-`88bbf939`: the `TAB` mantissa table copied verbatim with its digest
-checks, the 8.8 fixed-point cost codec, the 256-bit big-endian target with
-an `Unbounded` case for cost 0, the 0-round and legacy workblocks, the
-fractional and integer stamp values and `stamp_valid`, with NaN and
-infinite costs clamped and an above-cap fixed-point cost mapped to no
-target where Python raises or asserts. The three discovery helpers are
-removed (a breaking change in the crate CHANGELOG) and discovery calls
-`stamp` with its 20 rounds and integer `>=` rule unchanged.
+rounds). The patch ports `RNS/Stamps.py:45`, `:91-273` and `:855-952` at
+Python Reticulum commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`: the
+`TAB` mantissa table copied verbatim with its digest checks, the 8.8
+fixed-point cost codec capped at `STAMP_COST_CAP` (`RNS/Transport.py:198`),
+the 256-bit big-endian target with an `Unbounded` case for cost 0, the
+0-round and legacy workblocks, the fractional and integer stamp values and
+`stamp_valid`, with NaN and infinite costs clamped and an above-cap
+fixed-point cost mapped to no target where Python raises or asserts. The
+three discovery helpers are removed (a breaking change in the crate
+CHANGELOG) and discovery calls `stamp` with its 20 rounds and integer `>=`
+rule unchanged.
 `tools/scripts/generate_rns_1_6_2_stamp_vectors.py` writes the
 `rns_1_6_2_stamps.json` fixture from the pinned 1.6.2 checkout, re-checks
 it byte for byte with `--check`, and runs the 1.6.2 validator on
@@ -106,6 +109,15 @@ sends Rust stamps through that `--verify` mode.
 clamping, above-cap peer cost bytes and the workblock rounds from the spec,
 and whose ignored test requires the Rust port and the pinned Python module
 to agree on fresh edge inputs.
+`06da6014` makes `TAB` and its digests crate-private, has the target
+builder clamp its own input, marks the pure functions `#[must_use]` with
+migration rustdoc, and gives discovery's integer acceptance rule one named
+function, pinned on the Python legacy discovery payload. The generator
+records its Python version, bounds its stamp search and slices the announce
+ext payload and random hash from the Python packet; the stamp tests read
+their costs from the fixture, and the probe checks where `RNS` was imported
+from, pins the cap's literal target and adopts the `--verify` dispatcher
+and drifted-fixture `--check` tests.
 
 ## 0.18.5 (upstream 0.14.0)
 

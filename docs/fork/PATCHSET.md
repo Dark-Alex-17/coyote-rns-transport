@@ -33,8 +33,8 @@ belongs to. Patch ids: R1 is ci macos runner, R2 is stamp math,
 R3 is stamp grinder. The `ci macos runner` patch is fork commits
 `2e1cd507`, `2fd17928` and `6cc8c6e3`. The `stamp math` patch is fork
 commits `d4cfa857`, `f3e5e1e1`, `06da6014` and `9287dd1b`. The `stamp
-grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906` and
-`29d2edd4`.
+grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
+`29d2edd4` and `25199e62`.
 
 | File | Patch |
 | --- | --- |
@@ -133,8 +133,8 @@ requires the Rust port and the pinned Python module to agree on every
 capped fixed-point target, every two-byte cost encoding, every half step of
 the cost rounding and thousands of drawn stamps.
 
-Fork commits `1243db8f`, `818b4976`, `bcbfd906` and `29d2edd4`: R3, stamp
-grinder.
+Fork commits `1243db8f`, `818b4976`, `bcbfd906`, `29d2edd4` and `25199e62`:
+R3, stamp grinder.
 A blocking, bounded and cancellable stamp generator in the `stamp` module
 (`src/stamp_parts/grind.rs` and `src/stamp_parts/grind_key.rs`), which the
 1.6.2 announce, path request, link request and discovery stamps will be
@@ -198,6 +198,19 @@ makes `MAX_WORKERS` public; adds the `GrindOptions::deadline` and
 `GrindOptions::cancel` getters; removes the dead counter skip of
 `generate_stamp`; and has the workblock reserve at most 1 MiB before it
 expands.
+The fifth commit, `25199e62`, changes no behaviour: it makes
+`StampLength::bytes` a `const fn` and adds a compile-time assertion that
+every `StampLength` is at least the 8 counter bytes long, so the counter
+offset of `generate_stamp` cannot underflow; serializes the six stop-timing
+tests of `grind_tests.rs` behind their own lock; gives the invalid-cost
+tests a 30 s deadline; states in the rustdoc of `GrindOptions::default`,
+`generate_stamp` and `generate_stamped_key` how a grind is stopped and that
+caller-side workblock expansion is outside its budget; renames the NaN test
+to `non_finite_costs_fail_closed_instead_of_panicking`; and adopts the
+consumer usage part `tests/rns_1_6_2_stamps_parts/usage_probe_isolation.rs`,
+included from `rns_1_6_2_stamps.rs`, which pins that cancelling one token
+leaves an independent grind running and that one `GrindOptions` value serves
+back-to-back grinds.
 
 ## 0.18.5 (upstream 0.14.0)
 

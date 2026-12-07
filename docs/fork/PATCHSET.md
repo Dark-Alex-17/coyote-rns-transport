@@ -29,10 +29,11 @@ per fork task.
 ## Unreleased (upstream 0.14.0)
 
 Every file changed since the `0.18.5` release and the patch each change
-belongs to. Patch ids: R1 is ci macos runner, R2 is stamp math. The `ci
-macos runner` patch is fork commits `2e1cd507`, `2fd17928` and `6cc8c6e3`.
-The `stamp math` patch is fork commits `d4cfa857`, `f3e5e1e1`, `06da6014`
-and `9287dd1b`.
+belongs to. Patch ids: R1 is ci macos runner, R2 is stamp math,
+R3 is stamp grinder. The `ci macos runner` patch is fork commits
+`2e1cd507`, `2fd17928` and `6cc8c6e3`. The `stamp math` patch is fork
+commits `d4cfa857`, `f3e5e1e1`, `06da6014` and `9287dd1b`. The `stamp
+grinder` patch is fork commit `1243db8f`.
 
 | File | Patch |
 | --- | --- |
@@ -40,22 +41,25 @@ and `9287dd1b`.
 | `.github/workflows/ci.yml` | ci macos runner |
 | `crates/apps/reticulumd/tests/fork_publish_contract_parts/ledger_contract.rs` | ci macos runner |
 | `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/release_0_18_5_probe.rs` | ci macos runner |
-| `crates/libs/rns-transport/CHANGELOG.md` | ci macos runner, stamp math |
+| `crates/libs/rns-transport/CHANGELOG.md` | ci macos runner, stamp math, stamp grinder |
 | `crates/libs/rns-transport/src/discovery/announce.rs` | stamp math |
 | `crates/libs/rns-transport/src/discovery/announce_tests.rs` | stamp math |
 | `crates/libs/rns-transport/src/lib.rs` | stamp math |
-| `crates/libs/rns-transport/src/stamp.rs` | stamp math |
-| `crates/libs/rns-transport/src/stamp_parts/cost.rs` | stamp math |
+| `crates/libs/rns-transport/src/stamp.rs` | stamp math, stamp grinder |
+| `crates/libs/rns-transport/src/stamp_parts/cost.rs` | stamp math, stamp grinder |
+| `crates/libs/rns-transport/src/stamp_parts/grind.rs` | stamp grinder |
+| `crates/libs/rns-transport/src/stamp_parts/grind_key.rs` | stamp grinder |
+| `crates/libs/rns-transport/src/stamp_parts/grind_tests.rs` | stamp grinder |
 | `crates/libs/rns-transport/src/stamp_parts/tab.rs` | stamp math |
 | `crates/libs/rns-transport/src/stamp_parts/target.rs` | stamp math |
-| `crates/libs/rns-transport/src/stamp_parts/tests.rs` | stamp math |
-| `crates/libs/rns-transport/src/stamp_parts/value.rs` | stamp math |
+| `crates/libs/rns-transport/src/stamp_parts/tests.rs` | stamp math, stamp grinder |
+| `crates/libs/rns-transport/src/stamp_parts/value.rs` | stamp math, stamp grinder |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps.rs` | stamp math |
-| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/python_verify.rs` | stamp math |
-| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_probe.rs` | stamp math |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/python_verify.rs` | stamp math, stamp grinder |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_probe.rs` | stamp math, stamp grinder |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_sweep.rs` | stamp math |
 | `crates/libs/test-support/fixtures/rns_1_6_2_stamps.json` | stamp math |
-| `docs/fork/PATCHSET.md` | ci macos runner, stamp math |
+| `docs/fork/PATCHSET.md` | ci macos runner, stamp math, stamp grinder |
 | `tools/scripts/generate_rns_1_6_2_stamp_vectors.py` | stamp math |
 
 Fork commits `2e1cd507`, `2fd17928` and `6cc8c6e3`: R1, ci macos runner. CI only, no
@@ -124,6 +128,30 @@ and drifted-fixture `--check` tests.
 requires the Rust port and the pinned Python module to agree on every
 capped fixed-point target, every two-byte cost encoding, every half step of
 the cost rounding and thousands of drawn stamps.
+
+Fork commit `1243db8f`: R3, stamp grinder.
+A blocking, bounded and cancellable stamp generator in the `stamp` module
+(`src/stamp_parts/grind.rs` and `src/stamp_parts/grind_key.rs`), which the
+1.6.2 announce, path request, link request and discovery stamps will be
+ground with.
+Upstream site: none; upstream generates no stamps. The patch ports
+`generate_stamp` with its `_loop_hash` and `generate_stamped_key` with its
+`_loop_key` (`RNS/Stamps.py:282-326`, `:331-360`, `:394-423`) at Python
+Reticulum commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`: random 14-byte
+network and 32-byte discovery stamps checked against the fixed-point target,
+and random X25519 keys whose public key is a stamp over the material.
+Where Python forks processes and polls a shared job flag, the port runs
+`max_workers` scoped threads that stop together once one finds a result,
+check a `CancelToken` and an optional deadline every batch, and return a
+typed outcome or error instead of raising; NaN is an invalid cost as well.
+The same commit makes `cost_to_fp` map NaN to `MAX_COST_FP`, so a NaN
+required cost fails closed instead of admitting every stamp, bounds the
+Rust stamp searches of `python_verify.rs` and `rns_1_6_2_stamps_probe.rs`
+at `1 << (ceil(cost) + 6)` candidates, and drops the `usize::MAX` capacity
+fallback of `stamp_workblock`, whose rustdoc now states the memory and
+HKDF work a caller bounds through `expand_rounds`. `grind_tests.rs` pins
+the cost-16 stamp, the cost-12.5 key, cancel and deadline within 100 ms
+and a responsive `current_thread` Tokio runtime.
 
 ## 0.18.5 (upstream 0.14.0)
 

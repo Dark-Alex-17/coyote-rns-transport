@@ -33,7 +33,8 @@ belongs to. Patch ids: R1 is ci macos runner, R2 is stamp math,
 R3 is stamp grinder. The `ci macos runner` patch is fork commits
 `2e1cd507`, `2fd17928` and `6cc8c6e3`. The `stamp math` patch is fork
 commits `d4cfa857`, `f3e5e1e1`, `06da6014` and `9287dd1b`. The `stamp
-grinder` patch is fork commits `1243db8f`, `818b4976` and `bcbfd906`.
+grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906` and
+`29d2edd4`.
 
 | File | Patch |
 | --- | --- |
@@ -131,7 +132,8 @@ requires the Rust port and the pinned Python module to agree on every
 capped fixed-point target, every two-byte cost encoding, every half step of
 the cost rounding and thousands of drawn stamps.
 
-Fork commits `1243db8f`, `818b4976` and `bcbfd906`: R3, stamp grinder.
+Fork commits `1243db8f`, `818b4976`, `bcbfd906` and `29d2edd4`: R3, stamp
+grinder.
 A blocking, bounded and cancellable stamp generator in the `stamp` module
 (`src/stamp_parts/grind.rs` and `src/stamp_parts/grind_key.rs`), which the
 1.6.2 announce, path request, link request and discovery stamps will be
@@ -185,6 +187,16 @@ spawn failure after the first worker and grind on, and return
 search with `checked_shl`; and adopts the consumer usage part
 `tests/rns_1_6_2_stamps_parts/usage_probe.rs`, included from
 `rns_1_6_2_stamps.rs`.
+The fourth commit, `29d2edd4`, bounds the understamped search of
+`python_verify.rs` at `1 << (ceil(cost) + 6)` candidates like the positive
+one; adds the usage probe's worker clamp, NaN encoding and 200,000-round
+expansion stop tests; serializes the stop-timing tests of
+`rns_1_6_2_stamps.rs` behind one lock and gives every finding or
+cancel-waiting test grind a 30 s deadline; drops `Clone` from `StampedKey`;
+makes `MAX_WORKERS` public; adds the `GrindOptions::deadline` and
+`GrindOptions::cancel` getters; removes the dead counter skip of
+`generate_stamp`; and has the workblock reserve at most 1 MiB before it
+expands.
 
 ## 0.18.5 (upstream 0.14.0)
 

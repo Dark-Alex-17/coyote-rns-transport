@@ -6,6 +6,7 @@ use rns_transport::identity::PrivateIdentity;
 use rns_transport::iface::tcp_client::{TcpClient, TcpRuntimeStatusHandle};
 use rns_transport::iface::tcp_server::TcpServer;
 use rns_transport::iface::{IfaceRole, InterfaceMode};
+use rns_transport::stamp::StampPolicy;
 use rns_transport::transport::{Transport, TransportConfig};
 use std::collections::HashSet;
 use std::fs;
@@ -36,6 +37,7 @@ pub(crate) async fn run(cli: &Cli) -> io::Result<()> {
     let identity = identity::load(cli)?;
     let destination_name = DestinationName::new("rncp", "receive");
     let mut config = TransportConfig::new("rncp", &identity, true);
+    config.set_stamp_policy(StampPolicy::disabled());
     config.set_path_request_timeout_secs(cli.timeout);
     config.set_link_proof_timeout_secs(cli.timeout.max(30));
     config.set_resource_retry_interval_secs(1);

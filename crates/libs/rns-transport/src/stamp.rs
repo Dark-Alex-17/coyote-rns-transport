@@ -16,6 +16,11 @@ mod grind_key;
 #[cfg(test)]
 #[path = "stamp_parts/grind_tests.rs"]
 mod grind_tests;
+#[path = "stamp_parts/policy.rs"]
+mod policy;
+#[cfg(test)]
+#[path = "stamp_parts/policy_tests.rs"]
+mod policy_tests;
 #[path = "stamp_parts/tab.rs"]
 mod tab;
 #[path = "stamp_parts/target.rs"]
@@ -34,6 +39,7 @@ pub use grind::{
     generate_stamp, CancelToken, GrindError, GrindOptions, GrindOutcome, StampLength, MAX_WORKERS,
 };
 pub use grind_key::{generate_stamped_key, StampedKey};
+pub use policy::{StampPolicy, StampPolicyError, MIN_STAMP_TIMEOUT};
 pub(crate) use tab::TAB;
 pub use target::{target_from_cost, target_from_fp, Target};
 pub use value::{stamp_valid, stamp_value, stamp_value_legacy, stamp_workblock};
@@ -46,5 +52,7 @@ pub const COST_FP: u16 = 1 << COST_FP_BITS;
 pub const MANTISSA_BITS: u32 = 33;
 /// Highest stamp cost (`Transport.STAMP_COST_CAP`, `RNS/Transport.py:198`).
 pub const STAMP_COST_CAP: u16 = 100;
+/// Highest link request stamp cost (`Transport.LINK_COST_CAP`, `RNS/Transport.py:199`).
+pub const LINK_COST_CAP: u16 = 40;
 /// `STAMP_COST_CAP` in fixed point, the largest `fp` a target exists for.
 pub const MAX_COST_FP: u16 = STAMP_COST_CAP * COST_FP;

@@ -26,6 +26,7 @@ use rns_transport::iface::tcp_client::TcpClient;
 use rns_transport::iface::tcp_server::TcpServer;
 use rns_transport::rand_core::OsRng;
 use rns_transport::rmpv;
+use rns_transport::stamp::StampPolicy;
 use rns_transport::transport::{AnnounceEvent, SendPacketOutcome, Transport, TransportConfig};
 use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::{broadcast, Mutex};
@@ -100,11 +101,10 @@ async fn await_activated(events: &mut broadcast::Receiver<LinkEventData>, link_i
 /// Boots a listener and a connector on 127.0.0.1, announces one destination, opens a link.
 #[deny(clippy::await_holding_invalid_type)]
 async fn pair(aspect: &str) -> Pair {
-    let listener = Transport::new(TransportConfig::new(
-        "readme-listener",
-        &PrivateIdentity::new_from_rand(OsRng),
-        false,
-    ));
+    let mut listener_config =
+        TransportConfig::new("readme-listener", &PrivateIdentity::new_from_rand(OsRng), false);
+    listener_config.set_stamp_policy(StampPolicy::disabled());
+    let listener = Transport::new(listener_config);
     let port = free_loopback_port().await;
     let server = TcpServer::new(format!("127.0.0.1:{port}"), listener.iface_manager());
     let server_status = server.runtime_status_handle();
@@ -114,11 +114,10 @@ async fn pair(aspect: &str) -> Pair {
     })
     .await;
 
-    let connector = Transport::new(TransportConfig::new(
-        "readme-connector",
-        &PrivateIdentity::new_from_rand(OsRng),
-        false,
-    ));
+    let mut connector_config =
+        TransportConfig::new("readme-connector", &PrivateIdentity::new_from_rand(OsRng), false);
+    connector_config.set_stamp_policy(StampPolicy::disabled());
+    let connector = Transport::new(connector_config);
     let mut announces = connector.recv_announces().await;
     let client = TcpClient::new(format!("127.0.0.1:{port}"));
     let client_status = client.runtime_status_handle();

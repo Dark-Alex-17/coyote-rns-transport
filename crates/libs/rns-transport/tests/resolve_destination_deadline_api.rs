@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 use rns_transport::hash::AddressHash;
 use rns_transport::identity::PrivateIdentity;
 use rns_transport::rand_core::OsRng;
+use rns_transport::stamp::StampPolicy;
 use rns_transport::transport::{Transport, TransportConfig};
 use tokio::time::timeout;
 
@@ -32,7 +33,9 @@ const RUNS: usize = 3;
 const WAIT: Duration = Duration::from_secs(15);
 
 fn isolated(name: &str) -> Transport {
-    Transport::new(TransportConfig::new(name, &PrivateIdentity::new_from_rand(OsRng), false))
+    let mut config = TransportConfig::new(name, &PrivateIdentity::new_from_rand(OsRng), false);
+    config.set_stamp_policy(StampPolicy::disabled());
+    Transport::new(config)
 }
 
 /// The fastest of `RUNS` misses of `resolve_destination` on a fresh unknown destination,

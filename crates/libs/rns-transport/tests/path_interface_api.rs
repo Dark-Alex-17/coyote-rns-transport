@@ -15,6 +15,7 @@ use rns_transport::identity::PrivateIdentity;
 use rns_transport::iface::tcp_client::TcpClient;
 use rns_transport::iface::tcp_server::{TcpListenerRuntimeStatusHandle, TcpServer};
 use rns_transport::rand_core::OsRng;
+use rns_transport::stamp::StampPolicy;
 use rns_transport::transport::{AnnounceEvent, PathIface, Transport, TransportConfig};
 use tokio::sync::broadcast;
 use tokio::time::timeout;
@@ -49,11 +50,13 @@ async fn wait_until(what: &str, mut condition: impl FnMut() -> bool) {
 
 #[deny(clippy::await_holding_invalid_type)]
 async fn listener() -> Listener {
-    let transport = Transport::new(TransportConfig::new(
+    let mut config = TransportConfig::new(
         "path-interface-listener",
         &PrivateIdentity::new_from_rand(OsRng),
         false,
-    ));
+    );
+    config.set_stamp_policy(StampPolicy::disabled());
+    let transport = Transport::new(config);
     let port = free_loopback_port().await;
     let server = TcpServer::new(format!("127.0.0.1:{port}"), transport.iface_manager());
     let status = server.runtime_status_handle();
@@ -69,11 +72,13 @@ async fn listener() -> Listener {
 /// announce receiver is subscribed before the stream is up so the announce cannot be missed.
 #[deny(clippy::await_holding_invalid_type)]
 async fn connector(port: u16) -> (Transport, broadcast::Receiver<AnnounceEvent>) {
-    let transport = Transport::new(TransportConfig::new(
+    let mut config = TransportConfig::new(
         "path-interface-connector",
         &PrivateIdentity::new_from_rand(OsRng),
         false,
-    ));
+    );
+    config.set_stamp_policy(StampPolicy::disabled());
+    let transport = Transport::new(config);
     let announces = transport.recv_announces().await;
     let client = TcpClient::new(format!("127.0.0.1:{port}"));
     let status = client.runtime_status_handle();

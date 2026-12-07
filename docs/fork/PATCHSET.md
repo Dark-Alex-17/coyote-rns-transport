@@ -30,31 +30,66 @@ per fork task.
 
 Every file changed since the `0.18.5` release and the patch each change
 belongs to. Patch ids: R1 is ci macos runner, R2 is stamp math,
-R3 is stamp grinder. The `ci macos runner` patch is fork commits
+R3 is stamp grinder, R4 is stamp policy. The `ci macos runner` patch is fork commits
 `2e1cd507`, `2fd17928` and `6cc8c6e3`. The `stamp math` patch is fork
 commits `d4cfa857`, `f3e5e1e1`, `06da6014` and `9287dd1b`. The `stamp
 grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
-`29d2edd4` and `25199e62`.
+`29d2edd4` and `25199e62`. The `stamp policy` patch is fork commits
+XXXXXXXX.
 
 | File | Patch |
 | --- | --- |
 | `.github/workflows/ci-full.yml` | ci macos runner |
 | `.github/workflows/ci.yml` | ci macos runner |
+| `crates/apps/reticulumd/Cargo.toml` | stamp policy |
+| `crates/apps/reticulumd/src/bin/reticulumd/bootstrap_transport.rs` | stamp policy |
 | `crates/apps/reticulumd/tests/fork_publish_contract_parts/ledger_contract.rs` | ci macos runner |
 | `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/release_0_18_5_probe.rs` | ci macos runner |
-| `crates/libs/rns-transport/CHANGELOG.md` | ci macos runner, stamp math, stamp grinder |
+| `crates/apps/rns-tools/Cargo.toml` | stamp policy |
+| `crates/apps/rns-tools/src/bin/independent_interop_node/events.rs` | stamp policy |
+| `crates/apps/rns-tools/src/bin/independent_interop_node/model.rs` | stamp policy |
+| `crates/apps/rns-tools/src/bin/independent_interop_node/node.rs` | stamp policy |
+| `crates/apps/rns-tools/src/bin/rncp_parts/network.rs` | stamp policy |
+| `crates/apps/rns-tools/src/bin/rngit_parts/native_client.rs` | stamp policy |
+| `crates/apps/rns-tools/src/bin/rngit_parts/network.rs` | stamp policy |
+| `crates/apps/rns-tools/src/bin/rngit_parts/network_identity.rs` | stamp policy |
+| `crates/apps/rns-tools/src/bin/rnsh_parts/network.rs` | stamp policy |
+| `crates/libs/lxmf-runtime/Cargo.toml` | stamp policy |
+| `crates/libs/rns-transport/CHANGELOG.md` | ci macos runner, stamp math, stamp grinder, stamp policy |
+| `crates/libs/rns-transport/Cargo.toml` | stamp policy |
+| `crates/libs/rns-transport/README.md` | stamp policy |
 | `crates/libs/rns-transport/src/discovery/announce.rs` | stamp math |
 | `crates/libs/rns-transport/src/discovery/announce_tests.rs` | stamp math |
 | `crates/libs/rns-transport/src/lib.rs` | stamp math |
-| `crates/libs/rns-transport/src/stamp.rs` | stamp math, stamp grinder |
+| `crates/libs/rns-transport/src/stamp.rs` | stamp math, stamp grinder, stamp policy |
 | `crates/libs/rns-transport/src/stamp_parts/cost.rs` | stamp math, stamp grinder |
-| `crates/libs/rns-transport/src/stamp_parts/grind.rs` | stamp grinder |
+| `crates/libs/rns-transport/src/stamp_parts/grind.rs` | stamp grinder, stamp policy |
 | `crates/libs/rns-transport/src/stamp_parts/grind_key.rs` | stamp grinder |
 | `crates/libs/rns-transport/src/stamp_parts/grind_tests.rs` | stamp grinder |
+| `crates/libs/rns-transport/src/stamp_parts/policy.rs` | stamp policy |
+| `crates/libs/rns-transport/src/stamp_parts/policy_tests.rs` | stamp policy |
 | `crates/libs/rns-transport/src/stamp_parts/tab.rs` | stamp math |
 | `crates/libs/rns-transport/src/stamp_parts/target.rs` | stamp math |
 | `crates/libs/rns-transport/src/stamp_parts/tests.rs` | stamp math, stamp grinder |
 | `crates/libs/rns-transport/src/stamp_parts/value.rs` | stamp math, stamp grinder |
+| `crates/libs/rns-transport/src/transport/config.rs` | stamp policy |
+| `crates/libs/rns-transport/src/transport/mod.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/announce_admission_mixed_iface_probe.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/announce_admission_reconnect_probe.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/announce_admission_unix_probe.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/announce_admission_usage_probe.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/announce_emitted_api.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/announce_emitted_probe.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/destination_desc_api.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/dial_failure_reason_contract_probe.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/link_activation_max_timeout_probe.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/link_establishment_timeout_shared_instance_probe.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/link_proof_strategy_api.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/outbound_outcome_api.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/path_interface_api.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/path_interface_usage_probe2.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/request_receipt_readme.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/resolve_destination_deadline_api.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps.rs` | stamp math, stamp grinder |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/grinder.rs` | stamp grinder |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/python_verify.rs` | stamp math, stamp grinder |
@@ -62,8 +97,16 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/usage_probe_isolation.rs` | stamp grinder |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_probe.rs` | stamp math, stamp grinder |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_sweep.rs` | stamp math |
+| `crates/libs/rns-transport/tests/shared_instance_api.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/shared_instance_first_connect_api.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/shared_instance_one_identity_two_clients_probe.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/shared_instance_tunnel_default_relay_probe.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/shared_instance_tunnel_synthesis_probe.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/support/broadcasting.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/support/client_transport.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/support/tcp_server_on.rs` | stamp policy |
 | `crates/libs/test-support/fixtures/rns_1_6_2_stamps.json` | stamp math |
-| `docs/fork/PATCHSET.md` | ci macos runner, stamp math, stamp grinder |
+| `docs/fork/PATCHSET.md` | ci macos runner, stamp math, stamp grinder, stamp policy |
 | `tools/scripts/generate_rns_1_6_2_stamp_vectors.py` | stamp math |
 
 Fork commits `2e1cd507`, `2fd17928` and `6cc8c6e3`: R1, ci macos runner. CI only, no

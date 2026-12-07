@@ -60,6 +60,7 @@ use crate::packet::PacketDataBuffer;
 use crate::packet::PacketType;
 use crate::ratchets::{encrypt_for_public_key, now_secs, RatchetStore};
 use crate::resource::{build_resource_request_packet, ResourceEvent, ResourceManager};
+use crate::stamp::StampPolicy;
 
 mod announce_limits;
 mod announce_table;
@@ -151,6 +152,8 @@ pub struct TransportConfig {
     resource_retry_interval_secs: u64,
     resource_retry_limit: u8,
     ratchet_store_path: Option<PathBuf>,
+    stamp_policy: StampPolicy,
+    storage_path: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

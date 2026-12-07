@@ -9,6 +9,7 @@ use rns_transport::hash::AddressHash;
 use rns_transport::identity::PrivateIdentity;
 use rns_transport::iface::tcp_server::TcpServer;
 use rns_transport::rand_core::OsRng;
+use rns_transport::stamp::StampPolicy;
 use rns_transport::transport::{Transport, TransportConfig};
 
 use super::wait_until_within::wait_until_within;
@@ -25,6 +26,7 @@ pub async fn tcp_server_on(
     shared_instance: bool,
 ) -> (Transport, AddressHash) {
     let mut config = TransportConfig::new(name, &PrivateIdentity::new_from_rand(OsRng), false);
+    config.set_stamp_policy(StampPolicy::disabled());
     config.set_transport_enabled(shared_instance);
     let transport = Transport::new(config);
     let server = TcpServer::new(format!("127.0.0.1:{port}"), transport.iface_manager());

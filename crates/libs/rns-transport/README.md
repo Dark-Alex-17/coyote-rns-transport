@@ -1382,6 +1382,63 @@ the record to the `path_table` row including `learned_at` against
 `timestamp_secs`, and drives the `#[non_exhaustive]` compile failures
 through rustc.
 
+## Stamp policy
+
+`rns_transport::stamp::StampPolicy` holds the stamp settings of Python
+`Transport` at RNS 1.6.2: which stamps a transport emits, which it requires,
+and the costs it uses. Set it with `TransportConfig::set_stamp_policy` and read
+it back with `TransportConfig::stamp_policy`. In this release the policy is
+stored on the config only and has no effect on traffic: announces, path
+requests and link requests are sent and admitted exactly as before.
+
+The `RNS/<file>.py:line` cites in this section resolve against the Python
+Reticulum repository at RNS 1.6.2, commit `88bbf939`.
+`StampPolicy::python_1_6_2()` returns Python's defaults:
+
+- `enforces()` and `enforces_link_requests()` are true
+  (`Transport.STAMPS_ENFORCED` and `LR_STAMPS_ENFORCED`, `RNS/Transport.py:192-193`).
+- `emits()` is true (`STAMP_DESTINATIONS`, `STAMP_PRS` and `STAMP_LRS`,
+  `RNS/Transport.py:194-196`).
+- `destination_cost()` 23.5, `destination_value()` 25.0, `pr_cost()` 15.8,
+  `pr_value()` 15.8 and `default_link_cost()` 12.5 (`RNS/Transport.py:200-204`).
+- `link_stamp_timeout()` and `pr_stamp_timeout()` 15 seconds
+  (`RNS/Transport.py:205-206`).
+- `max_workers()` is one grind worker per available CPU, clamped to 1 through
+  `MAX_WORKERS`, the same as `GrindOptions`.
+
+`StampPolicy::disabled()` emits no stamps and requires none; its costs keep the
+values above. `.enforce(false)` is the compatibility toggle: it stops requiring
+stamps on received announces, path requests and link requests, and leaves
+emission on, so the transport still stamps its own traffic for peers that
+require it. `with_enforce_link_requests` and `with_emit` change one flag each.
+
+The cost setters validate when the policy is built. `with_destination_cost`,
+`with_destination_value`, `with_pr_cost` and `with_pr_value` return
+`Err(StampPolicyError::InvalidCost)` for NaN, infinite, negative and
+above-100 values (`STAMP_COST_CAP`, `RNS/Transport.py:198`) rather than
+clamping them the way Python's `[stamps]` config does
+(`RNS/Reticulum.py:555`), so a mistyped cost is never advertised as the cap.
+`with_default_link_cost` clamps a finite cost to 0 through 40
+(`LINK_COST_CAP`, `RNS/Transport.py:199`) as `Destination.set_link_cost`
+does (`RNS/Destination.py:423`), and rejects NaN and infinities with
+`StampPolicyError::InvalidLinkCost`. The stamp timeout setters raise anything
+shorter than 20 ms to 20 ms (`RNS/Reticulum.py:575`, `:579`).
+
+`TransportConfig::set_storage_path` takes the Reticulum storage root, the
+directory Python calls `storage`. Stamps belong at
+`<root>/stamps/<hex>.dstamp`, where a Python instance sharing the root finds
+them; with no root set they stay in memory. Like the policy, the path is
+stored only in this release.
+
+`StampPolicy::default()` is `python_1_6_2()`.
+
+> **Warning: the `test-harness-legacy-stamps` cargo feature is for test
+> harnesses only.** It makes `StampPolicy::default()` return `disabled()`, so
+> any dependent that enables it turns stamp emission and enforcement off for
+> every transport in that build that does not set a policy explicitly. Enable
+> it only under `[dev-dependencies]`, where resolver 2 keeps it out of
+> non-test builds.
+
 ## Known divergences from Python RNS
 
 Where this crate is known to behave differently from RNS 1.5.2. Each entry

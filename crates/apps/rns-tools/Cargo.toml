@@ -33,6 +33,7 @@ process-wrap = { version = "=8.2.1", default-features = false, features = ["std"
 portable-pty = "=0.8.1"
 
 [dev-dependencies]
+rns_transport = { package = "coyote-rns-transport", path = "../../libs/rns-transport", version = "0.18.5", features = ["test-harness-legacy-stamps"] }
 tokio = { workspace = true, features = ["test-util"] }
 
 [target.'cfg(any(target_os = "android", target_os = "linux", target_os = "macos", target_os = "windows"))'.dependencies]

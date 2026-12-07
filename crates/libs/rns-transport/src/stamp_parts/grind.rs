@@ -125,7 +125,7 @@ impl GrindOptions {
     }
 }
 
-fn clamp_workers(workers: usize) -> NonZeroUsize {
+pub(super) fn clamp_workers(workers: usize) -> NonZeroUsize {
     NonZeroUsize::new(workers.min(MAX_WORKERS)).unwrap_or(NonZeroUsize::MIN)
 }
 

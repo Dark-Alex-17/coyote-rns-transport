@@ -7,6 +7,7 @@ use rns_transport::identity::{Identity, PrivateIdentity};
 use rns_transport::iface::tcp_client::{TcpClient, TcpRuntimeStatusHandle};
 use rns_transport::iface::tcp_server::TcpServer;
 use rns_transport::iface::{IfaceRole, InterfaceMode};
+use rns_transport::stamp::StampPolicy;
 use rns_transport::transport::{Transport, TransportConfig};
 use std::collections::{HashMap, HashSet};
 use std::io;
@@ -49,6 +50,7 @@ pub(crate) async fn run(cli: &Cli) -> io::Result<i64> {
     validate(cli)?;
     let identity = identity::load(cli.identity.as_deref(), cli.identity_seed.as_deref())?;
     let mut config = TransportConfig::new("rnsh", &identity, true);
+    config.set_stamp_policy(StampPolicy::disabled());
     let timeout_secs = cli.timeout.ceil() as u64;
     config.set_path_request_timeout_secs(timeout_secs);
     config.set_link_proof_timeout_secs(timeout_secs.max(30));

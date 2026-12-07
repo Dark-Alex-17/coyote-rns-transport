@@ -23,6 +23,7 @@ use rns_transport::destination::DestinationName;
 use rns_transport::identity::PrivateIdentity;
 use rns_transport::iface::tcp_server::TcpServer;
 use rns_transport::rand_core::OsRng;
+use rns_transport::stamp::StampPolicy;
 use rns_transport::transport::{
     SharedInstanceEndpoint, SharedInstanceEvent, SharedInstanceOptions, Transport, TransportConfig,
 };
@@ -63,8 +64,9 @@ const CLOSE_SLACK: Duration = Duration::from_millis(2_500);
 
 #[deny(clippy::await_holding_invalid_type)]
 async fn attach(name: &str, endpoint: SocketAddr, options: SharedInstanceOptions) -> Transport {
-    let transport =
-        Transport::new(TransportConfig::new(name, &PrivateIdentity::new_from_rand(OsRng), false));
+    let mut config = TransportConfig::new(name, &PrivateIdentity::new_from_rand(OsRng), false);
+    config.set_stamp_policy(StampPolicy::disabled());
+    let transport = Transport::new(config);
     let (events_tx, mut events) = mpsc::channel(64);
     transport
         .attach_shared_instance(
@@ -85,6 +87,7 @@ async fn a_one_hop_link_over_a_262144_byte_shared_instance_client_times_out_at_p
     // local client's announce at one hop and rebroadcasts it to the other clients.
     let mut config =
         TransportConfig::new("q3-shared-instance", &PrivateIdentity::new_from_rand(OsRng), false);
+    config.set_stamp_policy(StampPolicy::disabled());
     config.set_transport_enabled(true);
     let shared = Transport::new(config);
     let port = free_loopback_port().await;

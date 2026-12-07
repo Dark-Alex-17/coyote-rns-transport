@@ -48,6 +48,7 @@ rnode-ble = ["rns_transport/rnode-ble"]
 vrn76-kiss-ble = ["rns_transport/vrn76-kiss-ble"]
 
 [dev-dependencies]
+rns_transport = { package = "coyote-rns-transport", path = "../../libs/rns-transport", version = "0.18.5", features = ["test-harness-legacy-stamps"] }
 tempfile = { workspace = true }
 
 # No [lints] workspace = true on purpose: inheriting would newly enable

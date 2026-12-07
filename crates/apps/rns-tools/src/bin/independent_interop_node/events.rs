@@ -257,6 +257,7 @@ mod tests {
     use rand_core::OsRng;
     use rns_transport::destination::link::LinkPayload;
     use rns_transport::identity::PrivateIdentity;
+    use rns_transport::stamp::StampPolicy;
     use rns_transport::transport::TransportConfig;
 
     fn link_event(id: AddressHash, event: LinkEvent) -> LinkEventData {
@@ -341,7 +342,9 @@ mod tests {
     #[deny(clippy::await_holding_invalid_type)]
     async fn record_link_event_reads_the_latest_announce_flag_of_the_links_destination() {
         let identity = PrivateIdentity::new_from_rand(OsRng);
-        let transport = Transport::new(TransportConfig::new("interop-probe", &identity, false));
+        let mut config = TransportConfig::new("interop-probe", &identity, false);
+        config.set_stamp_policy(StampPolicy::disabled());
+        let transport = Transport::new(config);
         let state = SharedState::new(
             "interop-probe".to_string(),
             AddressHash::new_from_rand(OsRng),

@@ -198,6 +198,7 @@ mod unix_first_connect {
     use rns_transport::identity::PrivateIdentity;
     use rns_transport::iface::local::{LocalUnixEndpoint, LocalUnixServer};
     use rns_transport::rand_core::OsRng;
+    use rns_transport::stamp::StampPolicy;
     use rns_transport::transport::{
         DialFailureKind, SharedInstanceEndpoint, SharedInstanceEvent, SharedInstanceOptions,
         Transport, TransportConfig,
@@ -226,6 +227,7 @@ mod unix_first_connect {
             &PrivateIdentity::new_from_rand(OsRng),
             false,
         );
+        config.set_stamp_policy(StampPolicy::disabled());
         config.set_transport_enabled(true);
         let transport = Transport::new(config);
         let server = LocalUnixServer::new_endpoint(
@@ -246,11 +248,13 @@ mod unix_first_connect {
     async fn first_connect_timeout_over_an_unbound_unix_path_reads_not_found_then_ends() {
         let dir = tempfile::tempdir().expect("socket dir");
         let socket = dir.path().join("never-bound.sock");
-        let transport = Transport::new(TransportConfig::new(
+        let mut config = TransportConfig::new(
             "probe-unix-first-connect-client",
             &PrivateIdentity::new_from_rand(OsRng),
             false,
-        ));
+        );
+        config.set_stamp_policy(StampPolicy::disabled());
+        let transport = Transport::new(config);
         let (events_tx, mut events) = mpsc::channel(64);
 
         let started = Instant::now();

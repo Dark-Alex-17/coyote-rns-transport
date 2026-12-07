@@ -13,6 +13,7 @@ use rns_transport::iface::tcp_server::TcpServer;
 use rns_transport::iface::{IfaceRole, InterfaceMode};
 use rns_transport::packet::PacketContext;
 use rns_transport::resource::ResourceEventKind;
+use rns_transport::stamp::StampPolicy;
 use rns_transport::transport::{Transport, TransportConfig};
 use std::fs;
 use std::io;
@@ -24,6 +25,7 @@ use tokio::time::interval;
 const NULL_IDENTITY: [u8; 16] = [0; 16];
 
 include!("network_fetch.rs");
+include!("network_identity.rs");
 
 struct Runtime {
     transport: Arc<Transport>,
@@ -56,7 +58,9 @@ async fn run_async(cli: &Cli) -> io::Result<()> {
     let root = cli.root.canonicalize()?;
     let identity = load_identity(cli)?;
     let identity_hash = *identity.address_hash();
-    let transport = Arc::new(Transport::new(TransportConfig::new("rngit", &identity, true)));
+    let mut config = TransportConfig::new("rngit", &identity, true);
+    config.set_stamp_policy(StampPolicy::disabled());
+    let transport = Arc::new(Transport::new(config));
     let destination = transport
         .add_destination(identity.clone(), DestinationName::new("nomadnetwork", "node"))
         .await;
@@ -115,37 +119,6 @@ async fn run_async(cli: &Cli) -> io::Result<()> {
         silent: cli.silent,
     };
     serve(runtime).await
-}
-
-fn load_identity(cli: &Cli) -> io::Result<PrivateIdentity> {
-    let identity = if let Some(path) = cli.identity.as_deref() {
-        if path.exists() {
-            let bytes = fs::read(path)?;
-            PrivateIdentity::from_private_key_bytes(&bytes).map_err(|_| {
-                io::Error::new(io::ErrorKind::InvalidData, "invalid Reticulum identity")
-            })?
-        } else {
-            create_identity(cli)
-        }
-    } else {
-        create_identity(cli)
-    };
-    if let Some(path) = cli.identity.as_deref() {
-        if !path.exists() {
-            if let Some(parent) = path.parent() {
-                fs::create_dir_all(parent)?;
-            }
-            fs::write(path, identity.to_private_key_bytes())?;
-        }
-    }
-    Ok(identity)
-}
-
-fn create_identity(cli: &Cli) -> PrivateIdentity {
-    cli.identity_seed
-        .as_deref()
-        .map(PrivateIdentity::new_from_name)
-        .unwrap_or_else(|| PrivateIdentity::new_from_rand(rand_core::OsRng))
 }
 
 async fn spawn_interfaces(transport: &Arc<Transport>, cli: &Cli) {

@@ -25,6 +25,7 @@ use rns_transport::identity::PrivateIdentity;
 use rns_transport::iface::tcp_client::TcpClient;
 use rns_transport::iface::tcp_server::{TcpListenerRuntimeStatusHandle, TcpServer};
 use rns_transport::rand_core::OsRng;
+use rns_transport::stamp::StampPolicy;
 use rns_transport::transport::{AnnounceEvent, Transport, TransportConfig};
 use tokio::sync::broadcast;
 use tokio::time::timeout;
@@ -76,6 +77,7 @@ async fn relay() -> Relay {
         &PrivateIdentity::new_from_rand(OsRng),
         false,
     );
+    config.set_stamp_policy(StampPolicy::disabled());
     config.set_transport_enabled(true);
     config.set_announce_retry_limit(0);
     let transport = Transport::new(config);
@@ -94,8 +96,9 @@ async fn relay() -> Relay {
 /// A `TcpClient` connector whose announce receiver exists before the stream is up.
 #[deny(clippy::await_holding_invalid_type)]
 async fn connector(name: &str, port: u16) -> (Transport, broadcast::Receiver<AnnounceEvent>) {
-    let transport =
-        Transport::new(TransportConfig::new(name, &PrivateIdentity::new_from_rand(OsRng), false));
+    let mut config = TransportConfig::new(name, &PrivateIdentity::new_from_rand(OsRng), false);
+    config.set_stamp_policy(StampPolicy::disabled());
+    let transport = Transport::new(config);
     let announces = transport.recv_announces().await;
     let client = TcpClient::new(format!("127.0.0.1:{port}"));
     let status = client.runtime_status_handle();
@@ -230,11 +233,13 @@ async fn late_joiner_hears_the_original_emission_in_the_relayed_path_response() 
 #[deny(clippy::await_holding_invalid_type)]
 async fn own_path_responses_in_later_seconds_are_distinct_fresh_emissions() {
     // A plain (transport-off) listener owning the destination; B dials it directly.
-    let a = Transport::new(TransportConfig::new(
+    let mut config = TransportConfig::new(
         "announce-emitted-probe-own-a",
         &PrivateIdentity::new_from_rand(OsRng),
         false,
-    ));
+    );
+    config.set_stamp_policy(StampPolicy::disabled());
+    let a = Transport::new(config);
     let port = free_loopback_port().await;
     let server = TcpServer::new(format!("127.0.0.1:{port}"), a.iface_manager());
     let status = server.runtime_status_handle();

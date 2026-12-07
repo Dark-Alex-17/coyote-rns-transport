@@ -29,6 +29,7 @@ use rns_transport::error::RnsError;
 use rns_transport::identity::PrivateIdentity;
 use rns_transport::iface::tcp_server::TcpServer;
 use rns_transport::rand_core::OsRng;
+use rns_transport::stamp::StampPolicy;
 use rns_transport::transport::{
     DialFailureKind, SharedInstanceEndpoint, SharedInstanceEvent, SharedInstanceOptions, Transport,
     TransportConfig,
@@ -70,6 +71,7 @@ async fn shared_instance_on(port: u16) -> Transport {
         &PrivateIdentity::new_from_rand(OsRng),
         false,
     );
+    config.set_stamp_policy(StampPolicy::disabled());
     config.set_transport_enabled(true);
     let transport = Transport::new(config);
     let server = TcpServer::new(format!("127.0.0.1:{port}"), transport.iface_manager());

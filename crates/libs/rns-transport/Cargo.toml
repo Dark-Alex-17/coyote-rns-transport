@@ -65,6 +65,7 @@ storage = ["dep:rusqlite"]
 fernet-aes128 = []
 rnode-ble = ["dep:btleplug", "btleplug/serde", "dep:futures", "dep:uuid"]
 vrn76-kiss-ble = ["rnode-ble"]
+test-harness-legacy-stamps = []
 
 [dev-dependencies]
 criterion.workspace = true

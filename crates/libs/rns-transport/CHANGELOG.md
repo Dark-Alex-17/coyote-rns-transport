@@ -170,6 +170,48 @@ Removed) bullet of its own, marked as such.
   `rns_1_6_2_stamps.rs`) so they never run at once. `stamp_parts/tests.rs` pins
   `StampLength::Discovery` to the discovery `STAMP_SIZE` and
   `StampLength::Network` to 14 bytes.
+- `stamp::StampPolicy` (`src/stamp_parts/policy.rs`), the stamp settings
+  of Python `Transport` at RNS 1.6.2 (`RNS/Transport.py:192-206`): private
+  fields behind getters and consuming builders. `StampPolicy::python_1_6_2()`
+  enforces and emits every stamp with Python's default costs (destination
+  cost 23.5 and value 25.0, path request cost and value 15.8, default link
+  cost 12.5), 15 s link and path request stamp timeouts and one grind
+  worker per available CPU clamped to 1 through `MAX_WORKERS`;
+  `StampPolicy::disabled()` emits and enforces nothing and keeps the
+  costs; `enforce(bool)` sets both enforcement flags and leaves emission
+  alone, and `with_enforce_link_requests` and `with_emit` set one flag
+  each. The cost and value builders return the new `#[non_exhaustive]`
+  `StampPolicyError::InvalidCost` for NaN, infinite, negative and
+  above-`STAMP_COST_CAP` values instead of clamping them;
+  `with_default_link_cost` clamps finite costs to the new `LINK_COST_CAP`
+  of 40 like `Destination.set_link_cost` (`RNS/Destination.py:423`) and
+  returns `StampPolicyError::InvalidLinkCost` for NaN and infinities;
+  `with_max_workers` clamps like `GrindOptions`, and the timeout builders
+  raise anything below the new `MIN_STAMP_TIMEOUT` of 20 ms to it
+  (`RNS/Reticulum.py:575`). `StampPolicy::default()` is `python_1_6_2()`.
+  Pinned by `stamp_parts/policy_tests.rs` (the 1.6.2 defaults, the
+  `disabled` flags, `enforce(false)` keeping emission, every rejected and
+  clamped value, and `StampPolicy::default()` equal to `disabled()` in the
+  crate's unit tests).
+- `TransportConfig::set_stamp_policy`, `stamp_policy`, `set_storage_path`
+  and `storage_path` (`transport/config.rs`): the config stores a
+  `StampPolicy`, `StampPolicy::default()` unless set, and an optional
+  Reticulum storage root under which stamps belong at
+  `<root>/stamps/<hex>.dstamp`. Both are stored only: no announce, path
+  request, link or persistence path reads them yet, so traffic is
+  unchanged. Pinned by the `transport/config.rs` unit tests
+  (`stamp_policy_defaults_and_setter_round_trip`,
+  `storage_path_is_unset_until_configured`).
+- The `test-harness-legacy-stamps` cargo feature, for test harnesses
+  only: it makes `StampPolicy::default()` return `disabled()`
+  (`src/stamp_parts/policy.rs`), turning stamp emission and enforcement
+  off for every transport in the build that does not set a policy.
+  `reticulumd`, `rns-tools` and `lxmf-runtime` enable it from their
+  `[dev-dependencies]` only, and their production transports pin
+  `StampPolicy::disabled()` explicitly (the reticulumd daemon transport,
+  `rncp_parts/network.rs`,
+  `rngit_parts/network.rs`, `rngit_parts/native_client.rs`,
+  `rnsh_parts/network.rs`, `independent_interop_node/node.rs`).
 
 ### Changed
 
@@ -189,6 +231,12 @@ Removed) bullet of its own, marked as such.
   reachable from `HEAD`, slices the 0.18.5 ledger section by its heading
   in the pins that are not the opening one, and drops the two
   no-`## Unreleased`-stub assertions the reopen retires.
+- Test-only, no library change: every `TransportConfig::new` in the
+  crate's integration tests sets `StampPolicy::disabled()` explicitly, so
+  those tests keep their stamp-free traffic whatever
+  `StampPolicy::default()` returns. Pinned by `tests/support/client_transport.rs`,
+  `tests/support/broadcasting.rs`, `tests/support/tcp_server_on.rs` and the
+  21 other files under `tests/` that build a transport.
 
 ## 0.18.5 - 2026-11-23
 

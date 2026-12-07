@@ -23,5 +23,8 @@ serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 tokio.workspace = true
 
+[dev-dependencies]
+rns-transport = { workspace = true, features = ["test-harness-legacy-stamps"] }
+
 [lints]
 workspace = true

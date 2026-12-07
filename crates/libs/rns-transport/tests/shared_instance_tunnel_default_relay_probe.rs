@@ -28,6 +28,7 @@ use rns_transport::hash::AddressHash;
 use rns_transport::identity::PrivateIdentity;
 use rns_transport::iface::tcp_server::TcpServer;
 use rns_transport::rand_core::OsRng;
+use rns_transport::stamp::StampPolicy;
 use rns_transport::transport::{
     AnnounceEvent, SharedInstanceEndpoint, SharedInstanceEvent, SharedInstanceOptions, Transport,
     TransportConfig,
@@ -82,6 +83,7 @@ async fn shared_instance_on(port: u16, flagged: bool) -> SharedInstance {
         &PrivateIdentity::new_from_rand(OsRng),
         false,
     );
+    config.set_stamp_policy(StampPolicy::disabled());
     config.set_transport_enabled(true);
     let transport = Transport::new(config);
     let server = TcpServer::new(format!("127.0.0.1:{port}"), transport.iface_manager());
@@ -107,8 +109,9 @@ async fn shared_instance_on(port: u16, flagged: bool) -> SharedInstance {
 /// either registers.
 #[deny(clippy::await_holding_invalid_type)]
 async fn default_client(name: &str, endpoint: SocketAddr) -> Client {
-    let transport =
-        Transport::new(TransportConfig::new(name, &PrivateIdentity::new_from_rand(OsRng), false));
+    let mut config = TransportConfig::new(name, &PrivateIdentity::new_from_rand(OsRng), false);
+    config.set_stamp_policy(StampPolicy::disabled());
+    let transport = Transport::new(config);
     let announces = transport.recv_announces().await;
     let (events_tx, mut events) = mpsc::channel(256);
     transport

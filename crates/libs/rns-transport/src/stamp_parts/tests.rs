@@ -50,6 +50,12 @@ fn unexpanded_workblock_is_the_material() {
 }
 
 #[test]
+fn stamp_lengths_match_the_wire_sizes() {
+    assert_eq!(StampLength::Network.bytes(), 14);
+    assert_eq!(StampLength::Discovery.bytes(), crate::discovery::announce::STAMP_SIZE);
+}
+
+#[test]
 fn chosen_products_match_pinned_python_values() {
     let fixture: serde_json::Value =
         serde_json::from_str(include_str!("../../../test-support/fixtures/rns_1_6_2_stamps.json"))

@@ -56,7 +56,7 @@ Removed) bullet of its own, marked as such.
   method `#[must_use]`. Peer input never panics: where Python raises on a
   NaN or infinite cost, `cost_to_fp` maps negative infinity to 0 and NaN
   and positive infinity to the cap, so a NaN required cost fails closed
-  to the hardest target rather than admitting every stamp and
+  to the hardest target rather than admitting every stamp.
   `cost_to_bytes` and `quantize_cost` encode NaN as the cap, and where
   Python asserts on a fixed-point cost above the cap, `target_from_fp`
   returns `None`. The fixture
@@ -104,8 +104,10 @@ Removed) bullet of its own, marked as such.
   through its trailing 8 bytes, and `generate_stamped_key(material, cost,
   &options)` a random X25519 `StampedKey` whose public key is the stamp,
   with the secret, public key and value behind accessors and a `Debug`
-  that omits the secret. `GrindOptions` (private fields, a
-  `GrindOptions::default` of one worker per available CPU,
+  that omits the secret; a `StampedKey` is an X25519 key only, never an
+  Ed25519 signing key (`RNS/Stamps.py:391-393`). `GrindOptions` (private
+  fields, a `GrindOptions::default` of one worker per available CPU
+  clamped to 1 through 256, one worker when the count cannot be read,
   `with_max_workers` clamping to 1 through 256 and the `max_workers`
   getter, `with_deadline`, `with_cancel`) and the cloneable `CancelToken`
   (`CancelToken::new`, `cancel`, `is_cancelled`) bound the work; both
@@ -116,22 +118,36 @@ Removed) bullet of its own, marked as such.
   (`Found`, `Cancelled`, `DeadlineExpired`) or the `#[non_exhaustive]`
   `GrindError` (`InvalidCost`, `Spawn`, `WorkerPanicked`); `InvalidCost`
   covers NaN and a cost outside `0..=STAMP_COST_CAP`, where Python raises
-  `ValueError`. The rustdoc says to call them from
+  `ValueError`, `Spawn` means no worker thread started (a later spawn
+  failure is logged at warn and the grind goes on with the started
+  workers), and every worker panic is logged at error with the worker
+  index and message, even when another worker found a result. The
+  rustdoc says to call them from
   `tokio::task::spawn_blocking` or a dedicated thread. Pinned by
   `stamp_parts/grind_tests.rs` (a cost-16 network stamp, a cost-12 stamp
   on four workers, a 20-round discovery stamp and a cost-12.5 key that
   validate with `stamp_valid`, cancel and deadline stopping both grinds
   within 100 ms, a cancel stopping a 200,000-round workblock within
-  100 ms, an already cancelled token, 0 and `usize::MAX` workers clamped,
-  a panicking worker as `WorkerPanicked`, the exact `Debug` shape in
-  `stamped_key_debug_omits_the_secret`, invalid costs as errors, and a
-  `current_thread` Tokio runtime that keeps ticking while a grind runs on
-  `spawn_blocking`) and `rns_1_6_2_stamps_parts/grinder.rs` (from outside
+  100 ms, an already cancelled token, 0 and `usize::MAX` workers clamped
+  without spawning them, a panicking worker as `WorkerPanicked`, the
+  logged panic message of `&str` and `String` payloads, the exact `Debug`
+  shape in `stamped_key_debug_omits_the_secret`, invalid costs as errors,
+  and a `current_thread` Tokio runtime that keeps ticking while a grind
+  runs on `spawn_blocking`), `rns_1_6_2_stamps_parts/grinder.rs` (from outside
   the crate: inclusive cost bounds, cost 0 found at once, stamps and keys
   that differ run to run, one token stopping a stamp and a key grind
   within 100 ms, a past deadline, a NaN required cost admitting no stamp;
   ignored without the checkout: grinder stamps and a stamped key accepted
-  by the pinned Python validator).
+  by the pinned Python validator) and `rns_1_6_2_stamps_parts/usage_probe.rs`
+  (consumer patterns: a reported value equal to `stamp_value` at a
+  fractional cost, a ground key usable for X25519 Diffie-Hellman, a
+  cancelled token that stays cancelled across grinds and clones, a
+  deadline stopping a one-worker key grind, and a grind on
+  `spawn_blocking` under a `current_thread` runtime cancelled from async
+  code). Every test grind runs on at most four workers, and each grind that
+  waits for a cancel carries a 10 s deadline. `stamp_parts/tests.rs` pins
+  `StampLength::Discovery` to the discovery `STAMP_SIZE` and
+  `StampLength::Network` to 14 bytes.
 
 ### Changed
 

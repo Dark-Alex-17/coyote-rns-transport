@@ -57,6 +57,7 @@ grinder` patch is fork commits `1243db8f` and `818b4976`.
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps.rs` | stamp math, stamp grinder |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/grinder.rs` | stamp grinder |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/python_verify.rs` | stamp math, stamp grinder |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/usage_probe.rs` | stamp grinder |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_probe.rs` | stamp math, stamp grinder |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_sweep.rs` | stamp math |
 | `crates/libs/test-support/fixtures/rns_1_6_2_stamps.json` | stamp math |
@@ -148,7 +149,7 @@ typed outcome or error instead of raising; NaN is an invalid cost as well.
 Where Python draws every candidate stamp from `os.urandom`
 (`RNS/Stamps.py:287`, `:298`), the port draws one random stamp per worker
 and counts a 64-bit counter through its trailing 8 bytes.
-The same commit makes `cost_to_fp` map NaN to `MAX_COST_FP`, so a NaN
+`1243db8f` also makes `cost_to_fp` map NaN to `MAX_COST_FP`, so a NaN
 required cost fails closed instead of admitting every stamp, bounds the
 Rust stamp searches of `python_verify.rs` and `rns_1_6_2_stamps_probe.rs`
 at `1 << (ceil(cost) + 6)` candidates, and drops the `usize::MAX` capacity

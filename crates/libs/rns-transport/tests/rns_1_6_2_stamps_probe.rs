@@ -107,7 +107,9 @@ fn stamp_inputs() -> Vec<(Vec<u8>, Vec<u8>, u32, f64)> {
     // Search low-cost stamps, then probe each at its exact value and one grid step above.
     let search_cost = 9.0_f64;
     // `1 << (ceil(cost) + 6)` candidates: at least 64 expected hits, so a miss is a bug.
-    let limit = 1_usize << (search_cost.ceil() as u32 + 6);
+    let limit = 1_usize
+        .checked_shl(search_cost.ceil() as u32 + 6)
+        .unwrap_or_else(|| panic!("cost {search_cost} is too high for a counter search"));
     for (index, rounds) in [0_u32, 0, 0, 1, 5, 20].into_iter().enumerate() {
         let material = Sha256::digest(format!("probe-material-{index}")).to_vec();
         let workblock = stamp::stamp_workblock(&material, rounds);

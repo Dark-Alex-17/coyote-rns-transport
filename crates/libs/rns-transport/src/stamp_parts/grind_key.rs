@@ -58,6 +58,8 @@ impl fmt::Debug for StampedKey {
 /// Blocks the calling thread like [`generate_stamp`](super::generate_stamp); run it from
 /// `tokio::task::spawn_blocking` or a dedicated thread, never on an async worker.
 /// Workers check cancel and deadline every 8 keys.
+/// `material` is used directly as the workblock with no expansion, so pass
+/// `stamp_workblock(material, rounds)` for expanded material.
 ///
 /// # Errors
 ///

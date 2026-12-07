@@ -1,3 +1,4 @@
+use std::any::Any;
 use std::num::NonZeroUsize;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -9,7 +10,6 @@ use sha2::{Digest, Sha256};
 
 use super::value::stamp_workblock_or_stop;
 use super::{stamp_value, target_from_cost, STAMP_COST_CAP};
-use crate::discovery::announce::STAMP_SIZE;
 
 /// Candidate hashes a stamp worker tries between cancel and deadline checks.
 const HASH_BATCH: usize = 1024;
@@ -17,7 +17,7 @@ const HASH_BATCH: usize = 1024;
 const COUNTER_BYTES: usize = 8;
 /// Most worker threads a grind starts; larger requests and larger machines are clamped
 /// to it.
-const MAX_WORKERS: usize = 256;
+pub(super) const MAX_WORKERS: usize = 256;
 
 /// Shared flag that stops a running grind; clones observe the same flag.
 #[derive(Debug, Clone, Default)]
@@ -52,7 +52,8 @@ pub struct GrindOptions {
 }
 
 impl Default for GrindOptions {
-    /// One worker per available CPU up to 256, no deadline and a fresh cancel token.
+    /// One worker per available CPU clamped to `1..=MAX_WORKERS` (one when the count
+    /// cannot be read), no deadline and a fresh cancel token.
     fn default() -> Self {
         Self {
             max_workers: clamp_workers(
@@ -65,7 +66,8 @@ impl Default for GrindOptions {
 }
 
 impl GrindOptions {
-    /// Grinds on `workers` threads, clamped to `1..=256`.
+    /// Grinds on `workers` threads, clamped to `1..=MAX_WORKERS` where `MAX_WORKERS` is
+    /// 256.
     #[must_use]
     pub fn with_max_workers(mut self, workers: usize) -> Self {
         self.max_workers = clamp_workers(workers);
@@ -157,7 +159,7 @@ impl StampLength {
     pub fn bytes(self) -> usize {
         match self {
             Self::Network => 14,
-            Self::Discovery => STAMP_SIZE,
+            Self::Discovery => 32,
         }
     }
 }
@@ -178,8 +180,8 @@ impl StampLength {
 /// # Errors
 ///
 /// [`GrindError::InvalidCost`] for a NaN cost or one outside `0..=STAMP_COST_CAP`,
-/// [`GrindError::Spawn`] when a worker thread cannot start and
-/// [`GrindError::WorkerPanicked`] when one panics.
+/// [`GrindError::Spawn`] when no worker thread can start and
+/// [`GrindError::WorkerPanicked`] when one panics before any finds a stamp.
 pub fn generate_stamp(
     material: &[u8],
     cost: f64,
@@ -236,6 +238,10 @@ pub(super) fn check_cost(cost: f64) -> Result<(), GrindError> {
 
 /// Runs `options.max_workers()` threads, each looping a batch built by `make_batch` until
 /// a batch returns a result, another worker stops, or the token or deadline fires.
+///
+/// A spawn failure after the first worker started is logged and the grind goes on with
+/// the workers already running. Worker panics are logged even when another worker found
+/// a result.
 pub(super) fn run_workers<T, B>(
     options: &GrindOptions,
     make_batch: impl Fn() -> B + Sync,
@@ -250,38 +256,49 @@ where
     let stop = AtomicBool::new(false);
     thread::scope(|scope| {
         let mut workers = Vec::with_capacity(options.max_workers.get());
-        let mut spawn_error = None;
         for index in 0..options.max_workers.get() {
             let worker = thread::Builder::new()
                 .name(format!("stamp-grind-{index}"))
                 .spawn_scoped(scope, || run_worker(options, &stop, &make_batch));
             match worker {
-                Ok(worker) => workers.push(worker),
+                Ok(worker) => workers.push((index, worker)),
+                Err(error) if workers.is_empty() => return Err(GrindError::Spawn(error)),
                 Err(error) => {
-                    stop.store(true, Ordering::Relaxed);
-                    spawn_error = Some(error);
+                    log::warn!(
+                        "[stamp] could not spawn worker {index}, grinding on {}: {error}",
+                        workers.len()
+                    );
                     break;
                 }
             }
         }
         let mut found = None;
         let mut panicked = false;
-        for worker in workers {
+        for (index, worker) in workers {
             match worker.join() {
                 Ok(result) => found = found.or(result),
-                Err(_) => panicked = true,
+                Err(payload) => {
+                    log::error!("[stamp] worker {index} panicked: {}", panic_message(&*payload));
+                    panicked = true;
+                }
             }
         }
         if let Some(found) = found {
             Ok(GrindOutcome::Found(found))
-        } else if let Some(error) = spawn_error {
-            Err(GrindError::Spawn(error))
         } else if panicked {
             Err(GrindError::WorkerPanicked)
         } else {
             Ok(options.stopped())
         }
     })
+}
+
+pub(super) fn panic_message(payload: &(dyn Any + Send)) -> &str {
+    payload
+        .downcast_ref::<&str>()
+        .copied()
+        .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
+        .unwrap_or("non-string panic payload")
 }
 
 fn run_worker<T, B: FnMut() -> Option<T>>(

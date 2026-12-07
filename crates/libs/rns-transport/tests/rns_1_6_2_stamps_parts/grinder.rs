@@ -15,6 +15,13 @@ use super::python_verify::{run_python_verify, stamp_record};
 
 const STOP_WITHIN: Duration = Duration::from_millis(100);
 const UNREACHABLE_COST: f64 = 60.0;
+/// Two workers per grind keep the 100 ms stop checks in this binary from competing with
+/// a sibling test that grinds on every core.
+const TIMING_WORKERS: usize = 2;
+/// Enough workers for the finding tests to stay quick without taking every core.
+const FIND_WORKERS: usize = 4;
+/// Ends a grind that relies on cancel if the cancel never comes.
+const SAFETY_DEADLINE: Duration = Duration::from_secs(10);
 
 fn found<T: std::fmt::Debug>(outcome: Result<GrindOutcome<T>, GrindError>) -> T {
     match outcome {
@@ -26,7 +33,11 @@ fn found<T: std::fmt::Debug>(outcome: Result<GrindOutcome<T>, GrindError>) -> T 
 fn cancelled_options() -> GrindOptions {
     let cancel = CancelToken::new();
     cancel.cancel();
-    GrindOptions::default().with_cancel(cancel)
+    GrindOptions::default().with_max_workers(TIMING_WORKERS).with_cancel(cancel)
+}
+
+fn find_options() -> GrindOptions {
+    GrindOptions::default().with_max_workers(FIND_WORKERS)
 }
 
 fn stamp_valid_at(stamp_bytes: &[u8], cost: f64, material: &[u8], rounds: u32) -> bool {
@@ -46,7 +57,7 @@ fn cost_bounds_are_inclusive_zero_to_cap() {
     let above = f64::from_bits(f64::from(STAMP_COST_CAP).to_bits() + 1);
     let below = -f64::MIN_POSITIVE;
     for cost in [above, below, f64::NEG_INFINITY, f64::INFINITY, f64::NAN, f64::MAX] {
-        let options = GrindOptions::default();
+        let options = GrindOptions::default().with_max_workers(TIMING_WORKERS);
         assert!(matches!(
             generate_stamp(b"bounds", cost, 0, StampLength::Discovery, &options),
             Err(GrindError::InvalidCost(_))
@@ -75,7 +86,7 @@ fn cost_zero_is_found_immediately_on_both_lengths_and_keys() {
 
 #[test]
 fn stamps_and_keys_are_random_not_deterministic() {
-    let options = GrindOptions::default();
+    let options = find_options();
     let material = Sha256::digest(b"random").to_vec();
     let (a, _) = found(generate_stamp(&material, 8.0, 0, StampLength::Network, &options));
     let (b, _) = found(generate_stamp(&material, 8.0, 0, StampLength::Network, &options));
@@ -91,8 +102,11 @@ fn stamps_and_keys_are_random_not_deterministic() {
 #[test]
 fn one_token_stops_concurrent_stamp_and_key_grinds_within_100_ms() {
     let cancel = CancelToken::new();
-    let options = GrindOptions::default().with_max_workers(4).with_cancel(cancel.clone());
-    assert_eq!(options.max_workers().get(), 4);
+    let options = GrindOptions::default()
+        .with_max_workers(TIMING_WORKERS)
+        .with_deadline(Instant::now() + SAFETY_DEADLINE)
+        .with_cancel(cancel.clone());
+    assert_eq!(options.max_workers().get(), TIMING_WORKERS);
     let stamp_options = options.clone();
     let stamp_grind = thread::spawn(move || {
         let outcome =
@@ -118,7 +132,8 @@ fn one_token_stops_concurrent_stamp_and_key_grinds_within_100_ms() {
 
 #[test]
 fn past_deadline_expires_promptly_and_future_deadline_still_finds() {
-    let past = GrindOptions::default().with_deadline(Instant::now());
+    let past =
+        GrindOptions::default().with_max_workers(TIMING_WORKERS).with_deadline(Instant::now());
     let started = Instant::now();
     let stamp = generate_stamp(b"past", UNREACHABLE_COST, 0, StampLength::Network, &past);
     assert!(matches!(stamp, Ok(GrindOutcome::DeadlineExpired)), "{stamp:?}");
@@ -126,7 +141,9 @@ fn past_deadline_expires_promptly_and_future_deadline_still_finds() {
     assert!(matches!(key, Ok(GrindOutcome::DeadlineExpired)), "{key:?}");
     assert!(started.elapsed() < STOP_WITHIN, "{:?}", started.elapsed());
 
-    let future = GrindOptions::default().with_deadline(Instant::now() + Duration::from_secs(60));
+    let future = GrindOptions::default()
+        .with_max_workers(FIND_WORKERS)
+        .with_deadline(Instant::now() + Duration::from_secs(60));
     let (stamp, _) = found(generate_stamp(b"future", 8.0, 0, StampLength::Network, &future));
     assert!(stamp_valid_at(&stamp, 8.0, b"future", 0));
 }
@@ -135,7 +152,7 @@ fn past_deadline_expires_promptly_and_future_deadline_still_finds() {
 fn nan_required_cost_fails_closed_for_verification() {
     assert_eq!(stamp::cost_to_fp(f64::NAN), MAX_COST_FP);
     let (stamp_bytes, value) =
-        found(generate_stamp(b"nan", 16.0, 0, StampLength::Network, &GrindOptions::default()));
+        found(generate_stamp(b"nan", 16.0, 0, StampLength::Network, &find_options()));
     assert!(value >= 16.0);
     assert!(stamp::stamp_valid(&stamp_bytes, 16.0, b"nan"));
     assert!(!stamp::stamp_valid(&stamp_bytes, f64::NAN, b"nan"), "NaN cost admitted a stamp");
@@ -146,7 +163,7 @@ fn nan_required_cost_fails_closed_for_verification() {
 fn grinder_output_validates_in_pinned_python() {
     let python_repo = std::env::var("RETICULUM_PY_REPO")
         .expect("set RETICULUM_PY_REPO to the pinned Python Reticulum checkout");
-    let options = GrindOptions::default();
+    let options = find_options();
     let net = Sha256::digest(b"grinder-python-net").to_vec();
     let (net_stamp, _) = found(generate_stamp(&net, 16.0, 0, StampLength::Network, &options));
     let disc = Sha256::digest(b"grinder-python-disc").to_vec();

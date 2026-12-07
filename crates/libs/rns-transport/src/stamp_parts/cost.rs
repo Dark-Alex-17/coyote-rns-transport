@@ -6,6 +6,8 @@ use super::{COST_FP, MAX_COST_FP};
 /// Python raises on NaN and infinities; here negative infinity gives 0 and NaN and
 /// positive infinity give `MAX_COST_FP`, so a peer-supplied cost never panics and a NaN
 /// required cost fails closed to the hardest target instead of admitting every stamp.
+/// The encoders follow: `cost_to_bytes(NaN)` is the cap's `[0x64, 0x00]` and
+/// `quantize_cost(NaN)` is `100.0`.
 #[must_use]
 pub fn cost_to_fp(cost: f64) -> u16 {
     let scaled = (cost * f64::from(COST_FP) + 0.5).floor();

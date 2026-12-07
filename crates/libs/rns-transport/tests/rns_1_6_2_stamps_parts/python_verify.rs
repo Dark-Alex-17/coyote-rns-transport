@@ -7,6 +7,9 @@ use sha2::{Digest, Sha256};
 
 use super::{bytes, cost, fixture, PINNED_RETICULUM};
 
+/// Candidates the understamped search tries: all but one in about 5800 miss cost 12.5.
+const UNDERSTAMPED_SEARCH: usize = 16;
+
 fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
 }
@@ -33,20 +36,28 @@ impl Drop for RecordsFile {
 /// same records.
 fn search_stamp(material: &[u8], cost: f64, expand_rounds: u32) -> Vec<u8> {
     let workblock = stamp::stamp_workblock(material, expand_rounds);
+    let material_digest = Sha256::digest(material);
     let limit = search_limit(cost);
     (0_u64..)
         .take(limit)
-        .map(|counter| [&Sha256::digest(material)[..6], &counter.to_be_bytes()].concat())
+        .map(|counter| [&material_digest[..6], &counter.to_be_bytes()].concat())
         .find(|candidate| stamp::stamp_valid(candidate, cost, &workblock))
         .unwrap_or_else(|| panic!("no stamp at cost {cost} within {limit} candidates"))
 }
 
 /// `1 << (ceil(cost) + 6)` candidates: at least 64 expected hits, so a miss is a bug.
 fn search_limit(cost: f64) -> usize {
-    1 << (cost.ceil() as u32 + 6)
+    1_usize
+        .checked_shl(cost.ceil() as u32 + 6)
+        .unwrap_or_else(|| panic!("cost {cost} is too high for a counter search"))
 }
 
-fn stamp_record(stamp_bytes: &[u8], material: &[u8], cost: f64, expand_rounds: u32) -> Value {
+pub(super) fn stamp_record(
+    stamp_bytes: &[u8],
+    material: &[u8],
+    cost: f64,
+    expand_rounds: u32,
+) -> Value {
     json!({
         "kind": "stamp",
         "hex": hex::encode(stamp_bytes),
@@ -54,7 +65,7 @@ fn stamp_record(stamp_bytes: &[u8], material: &[u8], cost: f64, expand_rounds: u
     })
 }
 
-fn run_python_verify(python_repo: &str, records: &[Value], name: &str) -> Output {
+pub(super) fn run_python_verify(python_repo: &str, records: &[Value], name: &str) -> Output {
     let dir = verify_dir();
     std::fs::create_dir_all(&dir).expect("create the verify record directory");
     let records_file = RecordsFile(dir.join(format!("{name}-{}.json", std::process::id())));
@@ -118,13 +129,12 @@ fn rust_stamps_validate_in_pinned_python() {
 
     let material = Sha256::digest(b"rust-verify-understamped").to_vec();
     let workblock = stamp::stamp_workblock(&material, 0);
-    let limit = search_limit(12.5);
     let understamped = (0_u64..)
-        .take(limit)
+        .take(UNDERSTAMPED_SEARCH)
         .map(|counter| counter.to_be_bytes().to_vec())
         .find(|candidate| !stamp::stamp_valid(candidate, 12.5, &workblock))
         .unwrap_or_else(|| {
-            panic!("no understamped candidate at cost 12.5 within {limit} candidates")
+            panic!("no understamped candidate at cost 12.5 within {UNDERSTAMPED_SEARCH} candidates")
         });
     let rejected = run_python_verify(
         &python_repo,

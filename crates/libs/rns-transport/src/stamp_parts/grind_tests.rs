@@ -4,10 +4,14 @@ use std::time::{Duration, Instant};
 use sha2::{Digest, Sha256};
 use x25519_dalek::PublicKey;
 
+use super::grind::run_workers;
 use super::*;
 
 const UNREACHABLE_COST: f64 = 60.0;
 const STOP_WITHIN: Duration = Duration::from_millis(100);
+/// Two workers keep the timing tests from oversubscribing a machine that runs many
+/// tests at once.
+const TIMING_WORKERS: usize = 2;
 
 fn material(label: &str) -> Vec<u8> {
     Sha256::digest(label.as_bytes()).to_vec()
@@ -29,6 +33,15 @@ fn finds_a_cost_16_network_stamp() {
     assert!(stamp_valid(&stamp, 16.0, &material));
     assert_eq!(value, stamp_value(&material, &stamp));
     assert!(value >= 16.0, "value {value}");
+}
+
+#[test]
+fn finds_a_cost_12_network_stamp_on_four_workers() {
+    let material = material("grind-four-workers");
+    let options = GrindOptions::default().with_max_workers(4);
+    let (stamp, value) = found(generate_stamp(&material, 12.0, 0, StampLength::Network, &options));
+    assert!(stamp_valid(&stamp, 12.0, &material));
+    assert_eq!(value, stamp_value(&material, &stamp));
 }
 
 #[test]
@@ -56,7 +69,12 @@ fn finds_a_cost_12_5_stamped_key() {
 fn stamped_key_debug_omits_the_secret() {
     let key = found(generate_stamped_key(b"", 0.0, &GrindOptions::default()));
     let debug = format!("{key:?}");
-    assert!(debug.contains(&hex::encode(key.public_key().as_bytes())));
+    let public_key = hex::encode(key.public_key().as_bytes());
+    assert_eq!(
+        debug,
+        format!("StampedKey {{ public_key: {public_key:?}, value: {:?}, .. }}", key.value())
+    );
+    assert!(!debug.contains("secret"));
     assert!(!debug.contains(&hex::encode(key.secret().to_bytes())));
 }
 
@@ -69,15 +87,32 @@ fn zero_workers_clamp_to_one() {
 }
 
 #[test]
+fn worker_counts_above_the_ceiling_clamp_to_256() {
+    let options = GrindOptions::default().with_max_workers(usize::MAX);
+    assert_eq!(options.max_workers().get(), 256);
+    let (stamp, _) = found(generate_stamp(b"many", 0.0, 0, StampLength::Network, &options));
+    assert!(stamp_valid(&stamp, 0.0, b"many"));
+}
+
+#[test]
+fn a_panicking_worker_is_an_error() {
+    let options = GrindOptions::default().with_max_workers(2);
+    let outcome = run_workers::<(), _>(&options, || || panic!("worker panic under test"));
+    assert!(matches!(outcome, Err(GrindError::WorkerPanicked)), "{outcome:?}");
+}
+
+#[test]
 fn cancel_stops_a_stamp_grind_within_100_ms() {
     let cancel = CancelToken::new();
-    let options = GrindOptions::default().with_cancel(cancel.clone());
+    let options =
+        GrindOptions::default().with_max_workers(TIMING_WORKERS).with_cancel(cancel.clone());
     let grind = thread::spawn(move || {
         let outcome =
             generate_stamp(b"cancel", UNREACHABLE_COST, 0, StampLength::Network, &options);
         (outcome, Instant::now())
     });
     thread::sleep(Duration::from_millis(50));
+    assert!(!grind.is_finished());
     let cancelled_at = Instant::now();
     cancel.cancel();
     let (outcome, returned_at) = grind.join().expect("grind thread");
@@ -88,12 +123,14 @@ fn cancel_stops_a_stamp_grind_within_100_ms() {
 #[test]
 fn cancel_stops_a_key_grind_within_100_ms() {
     let cancel = CancelToken::new();
-    let options = GrindOptions::default().with_cancel(cancel.clone());
+    let options =
+        GrindOptions::default().with_max_workers(TIMING_WORKERS).with_cancel(cancel.clone());
     let grind = thread::spawn(move || {
         let outcome = generate_stamped_key(b"cancel", UNREACHABLE_COST, &options);
         (outcome, Instant::now())
     });
     thread::sleep(Duration::from_millis(50));
+    assert!(!grind.is_finished());
     let cancelled_at = Instant::now();
     cancel.cancel();
     let (outcome, returned_at) = grind.join().expect("grind thread");
@@ -102,12 +139,32 @@ fn cancel_stops_a_key_grind_within_100_ms() {
 }
 
 #[test]
+fn cancel_stops_a_200_000_round_workblock_within_100_ms() {
+    let cancel = CancelToken::new();
+    let options =
+        GrindOptions::default().with_max_workers(TIMING_WORKERS).with_cancel(cancel.clone());
+    let grind = thread::spawn(move || {
+        let outcome =
+            generate_stamp(b"rounds", UNREACHABLE_COST, 200_000, StampLength::Discovery, &options);
+        (outcome, Instant::now())
+    });
+    thread::sleep(Duration::from_millis(50));
+    assert!(!grind.is_finished());
+    let cancelled_at = Instant::now();
+    cancel.cancel();
+    let (outcome, returned_at) = grind.join().expect("grind thread");
+    assert!(matches!(outcome, Ok(GrindOutcome::Cancelled)), "{outcome:?}");
+    assert!(returned_at - cancelled_at < STOP_WITHIN, "{:?}", returned_at - cancelled_at);
+}
+
+#[test]
 fn already_cancelled_token_returns_promptly() {
     let cancel = CancelToken::new();
     cancel.cancel();
-    let options = GrindOptions::default().with_cancel(cancel);
+    let options = GrindOptions::default().with_max_workers(TIMING_WORKERS).with_cancel(cancel);
     let started = Instant::now();
-    let outcome = generate_stamp(b"early", UNREACHABLE_COST, 0, StampLength::Network, &options);
+    let outcome =
+        generate_stamp(b"early", UNREACHABLE_COST, 200_000, StampLength::Discovery, &options);
     assert!(matches!(outcome, Ok(GrindOutcome::Cancelled)));
     assert!(started.elapsed() < STOP_WITHIN, "{:?}", started.elapsed());
 }
@@ -115,13 +172,13 @@ fn already_cancelled_token_returns_promptly() {
 #[test]
 fn deadline_stops_a_grind_within_100_ms() {
     let deadline = Instant::now() + Duration::from_millis(50);
-    let options = GrindOptions::default().with_deadline(deadline);
+    let options = GrindOptions::default().with_max_workers(TIMING_WORKERS).with_deadline(deadline);
     let stamp = generate_stamp(b"deadline", UNREACHABLE_COST, 0, StampLength::Network, &options);
     assert!(matches!(stamp, Ok(GrindOutcome::DeadlineExpired)));
     assert!(Instant::now() - deadline < STOP_WITHIN, "{:?}", Instant::now() - deadline);
 
     let deadline = Instant::now() + Duration::from_millis(50);
-    let options = GrindOptions::default().with_deadline(deadline);
+    let options = GrindOptions::default().with_max_workers(TIMING_WORKERS).with_deadline(deadline);
     let key = generate_stamped_key(b"deadline", UNREACHABLE_COST, &options);
     assert!(matches!(key, Ok(GrindOutcome::DeadlineExpired)));
     assert!(Instant::now() - deadline < STOP_WITHIN, "{:?}", Instant::now() - deadline);

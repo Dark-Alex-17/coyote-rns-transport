@@ -7,12 +7,17 @@ use std::time::Instant;
 use rand_core::{OsRng, RngCore};
 use sha2::{Digest, Sha256};
 
-use super::{stamp_value, stamp_workblock, target_from_cost, STAMP_COST_CAP};
+use super::value::stamp_workblock_or_stop;
+use super::{stamp_value, target_from_cost, STAMP_COST_CAP};
+use crate::discovery::announce::STAMP_SIZE;
 
 /// Candidate hashes a stamp worker tries between cancel and deadline checks.
 const HASH_BATCH: usize = 1024;
 /// Trailing stamp bytes a worker counts through after drawing a random stamp.
 const COUNTER_BYTES: usize = 8;
+/// Most worker threads a grind starts; larger requests and larger machines are clamped
+/// to it.
+const MAX_WORKERS: usize = 256;
 
 /// Shared flag that stops a running grind; clones observe the same flag.
 #[derive(Debug, Clone, Default)]
@@ -47,10 +52,12 @@ pub struct GrindOptions {
 }
 
 impl Default for GrindOptions {
-    /// One worker per available CPU, no deadline and a fresh cancel token.
+    /// One worker per available CPU up to 256, no deadline and a fresh cancel token.
     fn default() -> Self {
         Self {
-            max_workers: thread::available_parallelism().unwrap_or(NonZeroUsize::MIN),
+            max_workers: clamp_workers(
+                thread::available_parallelism().map_or(1, NonZeroUsize::get),
+            ),
             deadline: None,
             cancel: CancelToken::new(),
         }
@@ -58,10 +65,10 @@ impl Default for GrindOptions {
 }
 
 impl GrindOptions {
-    /// Grinds on `workers` threads; 0 is clamped to 1.
+    /// Grinds on `workers` threads, clamped to `1..=256`.
     #[must_use]
     pub fn with_max_workers(mut self, workers: usize) -> Self {
-        self.max_workers = NonZeroUsize::new(workers).unwrap_or(NonZeroUsize::MIN);
+        self.max_workers = clamp_workers(workers);
         self
     }
 
@@ -89,6 +96,19 @@ impl GrindOptions {
         self.cancel.is_cancelled()
             || self.deadline.is_some_and(|deadline| Instant::now() >= deadline)
     }
+
+    /// The outcome of a grind that stopped without a result.
+    fn stopped<T>(&self) -> GrindOutcome<T> {
+        if self.cancel.is_cancelled() {
+            GrindOutcome::Cancelled
+        } else {
+            GrindOutcome::DeadlineExpired
+        }
+    }
+}
+
+fn clamp_workers(workers: usize) -> NonZeroUsize {
+    NonZeroUsize::new(workers.min(MAX_WORKERS)).unwrap_or(NonZeroUsize::MIN)
 }
 
 /// How a grind ended without an error.
@@ -107,8 +127,9 @@ pub enum GrindOutcome<T> {
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum GrindError {
-    /// The cost is NaN or outside `0..=STAMP_COST_CAP`, where Python raises `ValueError`
-    /// (`RNS/Stamps.py:332`, `:397`).
+    /// The cost is NaN or outside `0..=STAMP_COST_CAP`. Python raises `ValueError` from
+    /// its range guard (`RNS/Stamps.py:332`, `:397`) and, for NaN, from `math.floor` in
+    /// `cost_to_fp` (`:338`, `:401`).
     #[error("stamp cost {0} is outside 0..={STAMP_COST_CAP}")]
     InvalidCost(f64),
     /// The operating system refused a worker thread.
@@ -136,7 +157,7 @@ impl StampLength {
     pub fn bytes(self) -> usize {
         match self {
             Self::Network => 14,
-            Self::Discovery => 32,
+            Self::Discovery => STAMP_SIZE,
         }
     }
 }
@@ -147,8 +168,12 @@ impl StampLength {
 /// Blocks the calling thread until a worker finds a stamp, the deadline passes or the
 /// token is cancelled; run it from `tokio::task::spawn_blocking` or a dedicated thread,
 /// never on an async worker. Workers check cancel and deadline every 1024 hashes. The
-/// workblock is built once with [`stamp_workblock`], so `expand_rounds` costs
-/// `256 * expand_rounds` bytes up front.
+/// workblock is built once as [`stamp_workblock`](super::stamp_workblock) builds it, so
+/// `expand_rounds` costs `256 * expand_rounds` bytes up front; cancel and deadline are
+/// also checked before each of its rounds.
+///
+/// Verify a found stamp with
+/// `stamp_valid(&stamp, cost, &stamp_workblock(material, expand_rounds))`.
 ///
 /// # Errors
 ///
@@ -164,7 +189,11 @@ pub fn generate_stamp(
 ) -> Result<GrindOutcome<(Vec<u8>, f64)>, GrindError> {
     check_cost(cost)?;
     let target = target_from_cost(cost);
-    let workblock = stamp_workblock(material, expand_rounds);
+    let Some(workblock) =
+        stamp_workblock_or_stop(material, expand_rounds, || options.should_stop())
+    else {
+        return Ok(options.stopped());
+    };
     let prefix = Sha256::new().chain_update(&workblock);
     let outcome = run_workers(options, || {
         let prefix = &prefix;
@@ -172,12 +201,13 @@ pub fn generate_stamp(
         // keeps stamps unpredictable without a syscall per hash.
         let mut stamp = vec![0_u8; length.bytes()];
         OsRng.fill_bytes(&mut stamp);
-        let counter_at = stamp.len() - COUNTER_BYTES;
+        let counter_at = stamp.len().saturating_sub(COUNTER_BYTES);
+        let counter_skip = COUNTER_BYTES - (stamp.len() - counter_at);
         let mut counter = OsRng.next_u64();
         move || {
             for _ in 0..HASH_BATCH {
                 counter = counter.wrapping_add(1);
-                stamp[counter_at..].copy_from_slice(&counter.to_be_bytes());
+                stamp[counter_at..].copy_from_slice(&counter.to_be_bytes()[counter_skip..]);
                 let product: [u8; 32] = prefix.clone().chain_update(&stamp).finalize().into();
                 if target.admits(&product) {
                     return Some(stamp.clone());
@@ -214,6 +244,9 @@ where
     T: Send,
     B: FnMut() -> Option<T>,
 {
+    if options.should_stop() {
+        return Ok(options.stopped());
+    }
     let stop = AtomicBool::new(false);
     thread::scope(|scope| {
         let mut workers = Vec::with_capacity(options.max_workers.get());
@@ -245,10 +278,8 @@ where
             Err(GrindError::Spawn(error))
         } else if panicked {
             Err(GrindError::WorkerPanicked)
-        } else if options.cancel.is_cancelled() {
-            Ok(GrindOutcome::Cancelled)
         } else {
-            Ok(GrindOutcome::DeadlineExpired)
+            Ok(options.stopped())
         }
     })
 }

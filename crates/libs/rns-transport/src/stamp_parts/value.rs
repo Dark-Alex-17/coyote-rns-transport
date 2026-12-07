@@ -21,11 +21,24 @@ const WORKBLOCK_EXPAND_CHUNK: usize = 256;
 /// function returned an empty workblock.
 #[must_use]
 pub fn stamp_workblock(material: &[u8], expand_rounds: u32) -> Vec<u8> {
+    stamp_workblock_or_stop(material, expand_rounds, || false)
+        .expect("a workblock that is never stopped is always built")
+}
+
+/// [`stamp_workblock`], or `None` once `stop` returns true before a round.
+pub(super) fn stamp_workblock_or_stop(
+    material: &[u8],
+    expand_rounds: u32,
+    mut stop: impl FnMut() -> bool,
+) -> Option<Vec<u8>> {
     if expand_rounds == 0 {
-        return material.to_vec();
+        return Some(material.to_vec());
     }
     let mut workblock = Vec::new();
     for round in 0..expand_rounds {
+        if stop() {
+            return None;
+        }
         let packed_round = rmp_serde::to_vec(&round).expect("u32 msgpack encoding is infallible");
         let salt = Sha256::digest([material, packed_round.as_slice()].concat());
         let hkdf = Hkdf::<Sha256>::new(Some(salt.as_slice()), material);
@@ -33,7 +46,7 @@ pub fn stamp_workblock(material: &[u8], expand_rounds: u32) -> Vec<u8> {
         hkdf.expand(&[], &mut expanded).expect("256-byte SHA-256 HKDF expansion is valid");
         workblock.extend_from_slice(&expanded);
     }
-    workblock
+    Some(workblock)
 }
 
 /// Integer stamp value: the leading zero bits of `sha256(workblock || stamp)`

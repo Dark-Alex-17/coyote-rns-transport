@@ -35,7 +35,7 @@ R3 is stamp grinder, R4 is stamp policy. The `ci macos runner` patch is fork com
 commits `d4cfa857`, `f3e5e1e1`, `06da6014` and `9287dd1b`. The `stamp
 grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 `29d2edd4` and `25199e62`. The `stamp policy` patch is fork commits
-XXXXXXXX.
+`fa7ae9a1`.
 
 | File | Patch |
 | --- | --- |
@@ -254,6 +254,25 @@ consumer usage part `tests/rns_1_6_2_stamps_parts/usage_probe_isolation.rs`,
 included from `rns_1_6_2_stamps.rs`, which pins that cancelling one token
 leaves an independent grind running and that one `GrindOptions` value serves
 back-to-back grinds.
+
+Fork commit `fa7ae9a1`: R4, stamp policy.
+The stamp settings of Python `Transport` at RNS 1.6.2
+(`RNS/Transport.py:192-206`) as a `StampPolicy` value in
+`src/stamp_parts/policy.rs`, stored on `TransportConfig` with an optional
+Reticulum storage root; no announce, path request, link or persistence path
+reads either yet, so traffic is unchanged.
+Upstream site: `TransportConfig` in `src/transport/mod.rs` and its setters in
+`src/transport/config.rs`, which upstream has no stamp field on. The patch
+adds the `stamp_policy` and `storage_path` fields with their setters and
+getters, the `LINK_COST_CAP` constant beside `STAMP_COST_CAP` in
+`src/stamp.rs`, and the `test-harness-legacy-stamps` cargo feature that makes
+`StampPolicy::default()` return `disabled()`; `reticulumd`, `rns-tools` and
+`lxmf-runtime` enable that feature from `[dev-dependencies]` only. Every
+`TransportConfig::new` in the crate's integration tests and every production
+transport in `reticulumd` and `rns-tools` sets `StampPolicy::disabled()`
+explicitly; `rngit_parts/network_identity.rs` and the `link_status` move into
+`independent_interop_node/model.rs` keep the touched `rns-tools` files under
+the module size cap.
 
 ## 0.18.5 (upstream 0.14.0)
 

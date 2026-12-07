@@ -106,6 +106,7 @@ The `announce receive` patch is fork commits `428bac07`, `996becef`,
 | `crates/libs/rns-transport/src/transport/tests.rs` | announce receive |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_stamp_enforcement.rs` | announce receive |
 | `crates/libs/rns-transport/src/transport/tests_parts/remote_link_cost_retention.rs` | announce receive |
+| `crates/libs/rns-transport/src/transport/tests_parts/two_transport_loopback_requests_isolation.rs` | announce receive |
 | `crates/libs/rns-transport/tests/announce_admission_mixed_iface_probe.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/announce_admission_reconnect_probe.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/announce_admission_unix_probe.rs` | stamp policy |

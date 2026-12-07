@@ -73,6 +73,44 @@ async fn enforcing_policy_drops_unstamped_and_understamped_announces() {
 }
 
 #[tokio::test]
+async fn enforcing_policy_logs_one_debug_record_per_stamp_drop() {
+    install_test_logger();
+    let policy = StampPolicy::python_1_6_2();
+    let below = format!("below {}", policy.destination_cost());
+    let (transport, iface) = stamp_policy_transport(policy).await;
+
+    for (name, reason) in [("unstamped", "no stamp"), ("understamped", "invalid stamp value")] {
+        let (_, packet) = stamp_fixture_announce(name);
+        let before = stamp_drop_records_for(packet.destination).len();
+        feed_stamped_fixture(&transport, iface, &packet).await;
+
+        let records = stamp_drop_records_for(packet.destination);
+        assert_eq!(records.len(), before + 1, "{name} logs exactly one drop: {records:?}");
+        let (level, message) = &records[before];
+        assert_eq!(*level, log::Level::Debug, "{name}: {message}");
+        assert!(message.contains(&packet.destination.to_string()), "{name}: {message}");
+        assert!(message.contains(reason), "{name}: {message}");
+        if name == "understamped" {
+            assert!(message.contains(&below), "{name}: {message}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn an_unstamped_announce_clears_the_link_cost_of_a_stamped_one() {
+    let policy = StampPolicy::python_1_6_2().enforce(false);
+    let (transport, iface) = stamp_policy_transport(policy).await;
+    let (_, stamped) = stamp_fixture_announce("stamped");
+    let (_, unstamped) = stamp_fixture_announce("unstamped");
+    assert_eq!(stamped.destination, unstamped.destination);
+
+    feed_stamped_fixture(&transport, iface, &stamped).await;
+    assert_eq!(transport.remote_link_cost(&stamped.destination).await, Some(stamp_fixture_lr_cost()));
+    feed_stamped_fixture(&transport, iface, &unstamped).await;
+    assert_eq!(transport.remote_link_cost(&unstamped.destination).await, None);
+}
+
+#[tokio::test]
 async fn enforcing_policy_accepts_a_valid_stamp_and_strips_it() {
     let (transport, iface) = stamp_policy_transport(StampPolicy::python_1_6_2()).await;
     let mut announce_rx = transport.recv_announces().await;

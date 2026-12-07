@@ -16,12 +16,15 @@ const SLOW_HANDLER_SLEEP: Duration = Duration::from_secs(30);
 /// from the request-dispatch target the responses dropped for a closed link, the response
 /// verdicts whose receiver was gone and the responses refused over the destination's
 /// response limit, from the jobs target the resource-retry diagnostics, and from the
-/// packet disk cache the warnings about hashlist orphans the sweep could not remove.
+/// packet disk cache the warnings about hashlist orphans the sweep could not remove,
+/// and from the stamp admission target the announces dropped for their stamp.
 /// Tests share one process and
 /// `log::set_logger` installs once, so there must be exactly one logger in the binary and
 /// this is it; a record is attributed to a test by the link id, resource hash or
 /// `tp(<name>)` it names, and the quieter levels are kept only for the shared-instance,
-/// dropped-receiver, closed-link-response and resource-diag lines so the stores stay small.
+/// dropped-receiver, closed-link-response, resource-diag and stamp-drop lines so the
+/// stores stay small. Every stamp fixture announces the same destination, so a stamp drop
+/// is also attributed by the thread that logged it.
 struct TestLogger {
     dropped_requests: StdMutex<Vec<String>>,
     shared_instance: StdMutex<Vec<(log::Level, String)>>,
@@ -34,6 +37,7 @@ struct TestLogger {
     refused_responses: StdMutex<Vec<(log::Level, String)>>,
     resource_diag: StdMutex<Vec<String>>,
     hashlist_orphan_warnings: StdMutex<Vec<String>>,
+    stamp_drops: StdMutex<Vec<(std::thread::ThreadId, log::Level, String)>>,
 }
 
 static TEST_LOG: TestLogger = TestLogger {
@@ -48,6 +52,7 @@ static TEST_LOG: TestLogger = TestLogger {
     refused_responses: StdMutex::new(Vec::new()),
     resource_diag: StdMutex::new(Vec::new()),
     hashlist_orphan_warnings: StdMutex::new(Vec::new()),
+    stamp_drops: StdMutex::new(Vec::new()),
 };
 
 /// The target `attach_shared_instance` and `detach_shared_instance` log under: their
@@ -69,6 +74,9 @@ const JOBS_LOG_TARGET: &str = "rns_transport::transport::jobs";
 /// The target the packet hashlist orphan sweep warns under.
 const PACKET_DISK_CACHE_LOG_TARGET: &str = "rns_transport::transport::packet_disk_cache";
 
+/// The target `validate_admitted_announce` logs its stamp drops under.
+const STAMP_ADMISSION_LOG_TARGET: &str = "rns_transport::transport::announce::stamp_admission";
+
 impl log::Log for TestLogger {
     fn enabled(&self, metadata: &log::Metadata) -> bool {
         metadata.target().starts_with("rns_transport::destination::link")
@@ -77,6 +85,7 @@ impl log::Log for TestLogger {
             || metadata.target() == REQUEST_DISPATCH_LOG_TARGET
             || metadata.target() == JOBS_LOG_TARGET
             || metadata.target() == PACKET_DISK_CACHE_LOG_TARGET
+            || metadata.target() == STAMP_ADMISSION_LOG_TARGET
     }
 
     fn log(&self, record: &log::Record) {
@@ -135,6 +144,14 @@ impl log::Log for TestLogger {
                     .lock()
                     .expect("hashlist orphan warning store")
                     .push(message);
+            }
+        } else if record.target() == STAMP_ADMISSION_LOG_TARGET {
+            if message.contains("dropping announce for") {
+                self.stamp_drops.lock().expect("stamp drop record store").push((
+                    std::thread::current().id(),
+                    record.level(),
+                    message,
+                ));
             }
         } else if message.contains("dropped, dispatch") {
             self.dropped_requests.lock().expect("dropped-request record store").push(message);
@@ -292,6 +309,22 @@ fn hashlist_orphan_warnings_for(orphan: &std::path::Path) -> Vec<String> {
         .iter()
         .filter(|record| record.contains(&needle))
         .cloned()
+        .collect()
+}
+
+/// The stamp drops logged for `destination` so far on the calling thread, oldest first,
+/// with the level each was logged at. A `#[tokio::test]` runs its body on its own
+/// thread, so this holds only the drops of the calling test.
+fn stamp_drop_records_for(destination: AddressHash) -> Vec<(log::Level, String)> {
+    let needle = destination.to_string();
+    let thread = std::thread::current().id();
+    TEST_LOG
+        .stamp_drops
+        .lock()
+        .expect("stamp drop record store")
+        .iter()
+        .filter(|(id, _, record)| *id == thread && record.contains(&needle))
+        .map(|(_, level, record)| (*level, record.clone()))
         .collect()
 }
 

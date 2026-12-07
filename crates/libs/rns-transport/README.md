@@ -1452,9 +1452,11 @@ When the policy `enforces()`, an announce with no known-format block or with a
 stamp below `destination_cost()` is dropped before it reaches the path table
 (`RNS/Identity.py:891-897`), with a debug log naming the destination and the
 reason. A cached path announce restored by
-`restore_reticulum_path_table` is not dropped for its stamp, as Python
-restores its path table without validating announces again
-(`RNS/Transport.py:579-600`).
+`restore_reticulum_path_table` is never dropped for its stamp, even when it
+was cached under a policy that did not enforce stamps, as Python restores its
+path table without validating announces again (`RNS/Transport.py:579-600`).
+Restore validates the announce at the default stamp cost only to read its
+destination.
 
 `Transport::remote_link_cost` returns the link cost a destination's latest
 accepted announce carried with a valid stamp, like `Identity.recall_link_cost`

@@ -42,10 +42,11 @@ impl ReticulumAnnounceCache {
         tokio::fs::write(path, payload).await
     }
 
-    /// Restores the cached announce for `packet_hash` without dropping it for its stamp:
-    /// Python restores a cached path announce without validating it again
-    /// (`RNS/Transport.py:579-600`), since stamp enforcement already applied when it was
-    /// received.
+    /// Restores the cached announce for `packet_hash` without dropping it for its stamp,
+    /// whatever the transport's stamp policy, as Python restores a cached path announce
+    /// without validating it again (`RNS/Transport.py:579-600`). The announce may have
+    /// been cached under a policy that did not enforce stamps. It is validated at the
+    /// default stamp cost only to read its destination.
     pub(super) async fn restore_classified(
         &self,
         packet_hash: Hash,

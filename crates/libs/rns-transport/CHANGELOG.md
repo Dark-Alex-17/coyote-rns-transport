@@ -50,8 +50,9 @@ Removed) bullet of its own, marked as such.
   integers without a bigint dependency; `stamp_workblock(material,
   expand_rounds)`, which returns the material for 0 rounds as network
   stamps use it and the legacy HKDF expansion otherwise, growing per
-  round with its rustdoc stating the `256 * expand_rounds` bytes and HKDF
-  rounds a caller must bound; the fractional `stamp_value`, the integer
+  round from a reservation of at most 1 MiB, with its rustdoc stating the
+  `256 * expand_rounds` bytes and HKDF rounds a caller must bound; the
+  fractional `stamp_value`, the integer
   `stamp_value_legacy` and `stamp_valid`, each pure function and `Target`
   method `#[must_use]`. Peer input never panics: where Python raises on a
   NaN or infinite cost, `cost_to_fp` maps negative infinity to 0 and NaN
@@ -81,8 +82,8 @@ Removed) bullet of its own, marked as such.
   inputs, and at least 80 chosen products run through Python's own value
   code), `rns_1_6_2_stamps_parts/python_verify.rs` (ignored without the
   checkout: Rust stamps searched within `1 << (ceil(cost) + 6)`
-  candidates accepted and an understamped one, found within 16, rejected
-  by the pinned Python validator),
+  candidates accepted and an understamped one, found within the same
+  bound, rejected by the pinned Python validator),
   `tests/rns_1_6_2_stamps_probe.rs` (cost 0, clamping to the cap's
   single-bit target, above-cap peer cost bytes and workblock rounds;
   ignored without the checkout: fresh edge inputs equal in Rust and the
@@ -103,18 +104,20 @@ Removed) bullet of its own, marked as such.
   `stamp_value`, each worker drawing one random stamp and counting
   through its trailing 8 bytes, and `generate_stamped_key(material, cost,
   &options)` a random X25519 `StampedKey` whose public key is the stamp,
-  with the secret, public key and value behind accessors and a `Debug`
-  that omits the secret; a `StampedKey` is an X25519 key only, never an
-  Ed25519 signing key (`RNS/Stamps.py:391-393`). `GrindOptions` (private
-  fields, a `GrindOptions::default` of one worker per available CPU
-  clamped to 1 through 256, one worker when the count cannot be read,
-  `with_max_workers` clamping to 1 through 256 and the `max_workers`
-  getter, `with_deadline`, `with_cancel`) and the cloneable `CancelToken`
-  (`CancelToken::new`, `cancel`, `is_cancelled`) bound the work; both
-  calls block on scoped worker threads, return at once when the options
-  already say stop, check cancel and deadline before each workblock
-  expansion round and every 1024 hashes or 8 keys, stop every worker once
-  one finds a result, and return the `#[non_exhaustive]` `GrindOutcome`
+  with the secret, public key and value behind accessors, a `Debug` that
+  omits the secret and no `Clone`; a `StampedKey` is an X25519 key only,
+  never an Ed25519 signing key (`RNS/Stamps.py:391-393`).
+  `generate_stamped_key` uses `material` directly as the workblock, with
+  no expansion. `GrindOptions` (private fields, a `GrindOptions::default`
+  of one worker per available CPU clamped to 1 through the public
+  `MAX_WORKERS` of 256, one worker when the count cannot be read,
+  `with_max_workers` clamping to the same range, the `max_workers`,
+  `deadline` and `cancel` getters, `with_deadline`, `with_cancel`) and the
+  cloneable `CancelToken` (`CancelToken::new`, `cancel`, `is_cancelled`)
+  bound the work; both calls block on scoped worker threads, return at
+  once when the options already say stop, check cancel and deadline every
+  1024 hashes or 8 keys, stop every worker once one finds a result, and
+  return the `#[non_exhaustive]` `GrindOutcome`
   (`Found`, `Cancelled`, `DeadlineExpired`) or the `#[non_exhaustive]`
   `GrindError` (`InvalidCost`, `Spawn`, `WorkerPanicked`); `InvalidCost`
   covers NaN and a cost outside `0..=STAMP_COST_CAP`, where Python raises
@@ -123,13 +126,16 @@ Removed) bullet of its own, marked as such.
   workers), and every worker panic is logged at error with the worker
   index and message, even when another worker found a result. The
   rustdoc says to call them from
-  `tokio::task::spawn_blocking` or a dedicated thread. Pinned by
+  `tokio::task::spawn_blocking` or a dedicated thread. `generate_stamp`
+  also checks cancel and deadline before each workblock expansion round.
+  Pinned by
   `stamp_parts/grind_tests.rs` (a cost-16 network stamp, a cost-12 stamp
   on four workers, a 20-round discovery stamp and a cost-12.5 key that
   validate with `stamp_valid`, cancel and deadline stopping both grinds
   within 100 ms, a cancel stopping a 200,000-round workblock within
   100 ms, an already cancelled token, 0 and `usize::MAX` workers clamped
-  without spawning them, a panicking worker as `WorkerPanicked`, the
+  without spawning them, the `deadline` and `cancel` getters, a panicking
+  worker as `WorkerPanicked`, the
   logged panic message of `&str` and `String` payloads, the exact `Debug`
   shape in `stamped_key_debug_omits_the_secret`, invalid costs as errors,
   and a `current_thread` Tokio runtime that keeps ticking while a grind
@@ -144,8 +150,14 @@ Removed) bullet of its own, marked as such.
   cancelled token that stays cancelled across grinds and clones, a
   deadline stopping a one-worker key grind, and a grind on
   `spawn_blocking` under a `current_thread` runtime cancelled from async
-  code). Every test grind runs on at most four workers, and each grind that
-  waits for a cancel carries a 10 s deadline. `stamp_parts/tests.rs` pins
+  code, worker counts clamped to 1 through 256, NaN encoded as the cap's
+  cost bytes and quantized cost, and a cancel and a deadline each stopping
+  a grind within 100 ms while its 200,000-round workblock is still
+  expanding). Every test grind runs on at most four workers, each grind
+  that finds a result or waits for a cancel carries a 30 s deadline, so a
+  regression fails instead of hanging, and the tests
+  of `rns_1_6_2_stamps.rs` that time a stop take one shared lock so they
+  never run at once. `stamp_parts/tests.rs` pins
   `StampLength::Discovery` to the discovery `STAMP_SIZE` and
   `StampLength::Network` to 14 bytes.
 

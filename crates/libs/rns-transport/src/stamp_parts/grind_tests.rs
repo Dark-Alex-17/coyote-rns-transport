@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 use sha2::{Digest, Sha256};
 use x25519_dalek::PublicKey;
 
-use super::grind::{panic_message, run_workers, MAX_WORKERS};
+use super::grind::{panic_message, run_workers};
 use super::*;
 
 const UNREACHABLE_COST: f64 = 60.0;
@@ -15,9 +15,9 @@ const TIMING_WORKERS: usize = 2;
 /// Enough workers for the finding tests to stay quick without taking every core from
 /// the timing tests in the same binary.
 const FIND_WORKERS: usize = 4;
-/// Ends a grind that relies on cancel if the cancel never comes, so a failed
+/// Ends a grind that would otherwise never stop, so a regression or a failed
 /// precondition fails the test instead of hanging it.
-const SAFETY_DEADLINE: Duration = Duration::from_secs(10);
+const SAFETY_DEADLINE: Duration = Duration::from_secs(30);
 
 fn material(label: &str) -> Vec<u8> {
     Sha256::digest(label.as_bytes()).to_vec()
@@ -31,7 +31,9 @@ fn found<T: std::fmt::Debug>(outcome: Result<GrindOutcome<T>, GrindError>) -> T 
 }
 
 fn find_options() -> GrindOptions {
-    GrindOptions::default().with_max_workers(FIND_WORKERS)
+    GrindOptions::default()
+        .with_max_workers(FIND_WORKERS)
+        .with_deadline(Instant::now() + SAFETY_DEADLINE)
 }
 
 fn cancellable_options(cancel: &CancelToken) -> GrindOptions {
@@ -55,7 +57,8 @@ fn finds_a_cost_16_network_stamp() {
 #[test]
 fn finds_a_cost_12_network_stamp_on_four_workers() {
     let material = material("grind-four-workers");
-    let options = GrindOptions::default().with_max_workers(4);
+    let options = find_options();
+    assert_eq!(options.max_workers().get(), 4);
     let (stamp, value) = found(generate_stamp(&material, 12.0, 0, StampLength::Network, &options));
     assert!(stamp_valid(&stamp, 12.0, &material));
     assert_eq!(value, stamp_value(&material, &stamp));
@@ -84,8 +87,7 @@ fn finds_a_cost_12_5_stamped_key() {
 
 #[test]
 fn stamped_key_debug_omits_the_secret() {
-    let options = GrindOptions::default().with_max_workers(TIMING_WORKERS);
-    let key = found(generate_stamped_key(b"", 0.0, &options));
+    let key = found(generate_stamped_key(b"", 0.0, &find_options()));
     let debug = format!("{key:?}");
     let public_key = hex::encode(key.public_key().as_bytes());
     assert_eq!(
@@ -98,7 +100,7 @@ fn stamped_key_debug_omits_the_secret() {
 
 #[test]
 fn zero_workers_clamp_to_one() {
-    let options = GrindOptions::default().with_max_workers(0);
+    let options = find_options().with_max_workers(0);
     assert_eq!(options.max_workers().get(), 1);
     let (stamp, _) = found(generate_stamp(b"one", 8.0, 0, StampLength::Network, &options));
     assert!(stamp_valid(&stamp, 8.0, b"one"));
@@ -117,6 +119,21 @@ fn worker_counts_above_the_ceiling_clamp_to_256() {
 fn default_workers_stay_within_the_ceiling() {
     let workers = GrindOptions::default().max_workers().get();
     assert!((1..=MAX_WORKERS).contains(&workers), "{workers}");
+}
+
+#[test]
+fn deadline_getter_returns_the_set_deadline() {
+    let deadline = Instant::now();
+    assert_eq!(GrindOptions::default().deadline(), None);
+    assert_eq!(GrindOptions::default().with_deadline(deadline).deadline(), Some(deadline));
+}
+
+#[test]
+fn cancel_getter_shares_the_set_token() {
+    let cancel = CancelToken::new();
+    let options = GrindOptions::default().with_cancel(cancel.clone());
+    cancel.cancel();
+    assert!(options.cancel().is_cancelled());
 }
 
 #[test]

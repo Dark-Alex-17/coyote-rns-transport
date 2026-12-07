@@ -15,7 +15,6 @@ const KEY_BATCH: usize = 8;
 /// Verify it with `stamp_valid(public_key.as_bytes(), cost, material)` and
 /// `stamp_value(material, public_key.as_bytes())` (`RNS/Stamps.py:384-389`). Use it only
 /// as an X25519 key, never for Ed25519 signing (`RNS/Stamps.py:391-393`).
-#[derive(Clone)]
 pub struct StampedKey {
     secret: StaticSecret,
     public_key: PublicKey,

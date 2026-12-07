@@ -17,7 +17,7 @@ const HASH_BATCH: usize = 1024;
 const COUNTER_BYTES: usize = 8;
 /// Most worker threads a grind starts; larger requests and larger machines are clamped
 /// to it.
-pub(super) const MAX_WORKERS: usize = 256;
+pub const MAX_WORKERS: usize = 256;
 
 /// Shared flag that stops a running grind; clones observe the same flag.
 #[derive(Debug, Clone, Default)]
@@ -52,8 +52,8 @@ pub struct GrindOptions {
 }
 
 impl Default for GrindOptions {
-    /// One worker per available CPU clamped to `1..=MAX_WORKERS` (one when the count
-    /// cannot be read), no deadline and a fresh cancel token.
+    /// One worker per available CPU clamped to 1 through [`MAX_WORKERS`] (one when the
+    /// count cannot be read), no deadline and a fresh cancel token.
     fn default() -> Self {
         Self {
             max_workers: clamp_workers(
@@ -66,8 +66,7 @@ impl Default for GrindOptions {
 }
 
 impl GrindOptions {
-    /// Grinds on `workers` threads, clamped to `1..=MAX_WORKERS` where `MAX_WORKERS` is
-    /// 256.
+    /// Grinds on `workers` threads, clamped to 1 through [`MAX_WORKERS`].
     #[must_use]
     pub fn with_max_workers(mut self, workers: usize) -> Self {
         self.max_workers = clamp_workers(workers);
@@ -92,6 +91,18 @@ impl GrindOptions {
     #[must_use]
     pub fn max_workers(&self) -> NonZeroUsize {
         self.max_workers
+    }
+
+    /// The deadline set by [`with_deadline`](Self::with_deadline), if any.
+    #[must_use]
+    pub fn deadline(&self) -> Option<Instant> {
+        self.deadline
+    }
+
+    /// The token a grind with these options watches.
+    #[must_use]
+    pub fn cancel(&self) -> &CancelToken {
+        &self.cancel
     }
 
     fn should_stop(&self) -> bool {
@@ -170,9 +181,9 @@ impl StampLength {
 /// Blocks the calling thread until a worker finds a stamp, the deadline passes or the
 /// token is cancelled; run it from `tokio::task::spawn_blocking` or a dedicated thread,
 /// never on an async worker. Workers check cancel and deadline every 1024 hashes. The
-/// workblock is built once as [`stamp_workblock`](super::stamp_workblock) builds it, so
-/// `expand_rounds` costs `256 * expand_rounds` bytes up front; cancel and deadline are
-/// also checked before each of its rounds.
+/// workblock is built once as [`stamp_workblock`](super::stamp_workblock) builds it,
+/// growing by 256 bytes per round up to `256 * expand_rounds` bytes; cancel and deadline
+/// are also checked before each of its rounds.
 ///
 /// Verify a found stamp with
 /// `stamp_valid(&stamp, cost, &stamp_workblock(material, expand_rounds))`.
@@ -203,13 +214,13 @@ pub fn generate_stamp(
         // keeps stamps unpredictable without a syscall per hash.
         let mut stamp = vec![0_u8; length.bytes()];
         OsRng.fill_bytes(&mut stamp);
-        let counter_at = stamp.len().saturating_sub(COUNTER_BYTES);
-        let counter_skip = COUNTER_BYTES - (stamp.len() - counter_at);
+        // Every `StampLength` is longer than the counter.
+        let counter_at = stamp.len() - COUNTER_BYTES;
         let mut counter = OsRng.next_u64();
         move || {
             for _ in 0..HASH_BATCH {
                 counter = counter.wrapping_add(1);
-                stamp[counter_at..].copy_from_slice(&counter.to_be_bytes()[counter_skip..]);
+                stamp[counter_at..].copy_from_slice(&counter.to_be_bytes());
                 let product: [u8; 32] = prefix.clone().chain_update(&stamp).finalize().into();
                 if target.admits(&product) {
                     return Some(stamp.clone());

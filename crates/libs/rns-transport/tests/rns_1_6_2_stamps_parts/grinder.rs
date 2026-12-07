@@ -12,32 +12,14 @@ use rns_transport::stamp::{
 use sha2::{Digest, Sha256};
 
 use super::python_verify::{run_python_verify, stamp_record};
-
-const STOP_WITHIN: Duration = Duration::from_millis(100);
-const UNREACHABLE_COST: f64 = 60.0;
-/// Two workers per grind keep the 100 ms stop checks in this binary from competing with
-/// a sibling test that grinds on every core.
-const TIMING_WORKERS: usize = 2;
-/// Enough workers for the finding tests to stay quick without taking every core.
-const FIND_WORKERS: usize = 4;
-/// Ends a grind that relies on cancel if the cancel never comes.
-const SAFETY_DEADLINE: Duration = Duration::from_secs(10);
-
-fn found<T: std::fmt::Debug>(outcome: Result<GrindOutcome<T>, GrindError>) -> T {
-    match outcome {
-        Ok(GrindOutcome::Found(found)) => found,
-        other => panic!("expected a found result, got {other:?}"),
-    }
-}
+use super::{
+    find_options, found, timing, SAFETY_DEADLINE, STOP_WITHIN, TIMING_WORKERS, UNREACHABLE_COST,
+};
 
 fn cancelled_options() -> GrindOptions {
     let cancel = CancelToken::new();
     cancel.cancel();
     GrindOptions::default().with_max_workers(TIMING_WORKERS).with_cancel(cancel)
-}
-
-fn find_options() -> GrindOptions {
-    GrindOptions::default().with_max_workers(FIND_WORKERS)
 }
 
 fn stamp_valid_at(stamp_bytes: &[u8], cost: f64, material: &[u8], rounds: u32) -> bool {
@@ -71,7 +53,8 @@ fn cost_bounds_are_inclusive_zero_to_cap() {
 
 #[test]
 fn cost_zero_is_found_immediately_on_both_lengths_and_keys() {
-    let options = GrindOptions::default().with_max_workers(1);
+    let _timing = timing();
+    let options = find_options().with_max_workers(1);
     for length in [StampLength::Network, StampLength::Discovery] {
         let started = Instant::now();
         let (stamp, value) = found(generate_stamp(b"", 0.0, 0, length, &options));
@@ -101,6 +84,7 @@ fn stamps_and_keys_are_random_not_deterministic() {
 
 #[test]
 fn one_token_stops_concurrent_stamp_and_key_grinds_within_100_ms() {
+    let _timing = timing();
     let cancel = CancelToken::new();
     let options = GrindOptions::default()
         .with_max_workers(TIMING_WORKERS)
@@ -132,6 +116,7 @@ fn one_token_stops_concurrent_stamp_and_key_grinds_within_100_ms() {
 
 #[test]
 fn past_deadline_expires_promptly_and_future_deadline_still_finds() {
+    let _timing = timing();
     let past =
         GrindOptions::default().with_max_workers(TIMING_WORKERS).with_deadline(Instant::now());
     let started = Instant::now();
@@ -141,10 +126,8 @@ fn past_deadline_expires_promptly_and_future_deadline_still_finds() {
     assert!(matches!(key, Ok(GrindOutcome::DeadlineExpired)), "{key:?}");
     assert!(started.elapsed() < STOP_WITHIN, "{:?}", started.elapsed());
 
-    let future = GrindOptions::default()
-        .with_max_workers(FIND_WORKERS)
-        .with_deadline(Instant::now() + Duration::from_secs(60));
-    let (stamp, _) = found(generate_stamp(b"future", 8.0, 0, StampLength::Network, &future));
+    let (stamp, _) =
+        found(generate_stamp(b"future", 8.0, 0, StampLength::Network, &find_options()));
     assert!(stamp_valid_at(&stamp, 8.0, b"future", 0));
 }
 

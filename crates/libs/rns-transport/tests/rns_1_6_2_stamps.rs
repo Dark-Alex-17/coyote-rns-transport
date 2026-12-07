@@ -1,4 +1,7 @@
-use rns_transport::stamp::{self, Target};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+
+use rns_transport::stamp::{self, GrindError, GrindOptions, GrindOutcome, Target};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
@@ -13,6 +16,40 @@ const PINNED_RETICULUM: &str = "88bbf939a8e2a3b61f2504d011cfd685c9de290c";
 /// The stamp vector count the crate CHANGELOG states.
 const STAMP_VECTOR_COUNT: usize = 208;
 const NAMED_COSTS: [f64; 8] = [0.0, 12.5, 15.8, 16.0, 23.5, 25.0, 40.0, 100.0];
+
+/// How soon a grind must return once it is cancelled or its deadline passes.
+const STOP_WITHIN: Duration = Duration::from_millis(100);
+const UNREACHABLE_COST: f64 = 60.0;
+/// Workers for a grind whose stop is timed, few enough to leave cores for the test
+/// threads doing the timing.
+const TIMING_WORKERS: usize = 2;
+/// Enough workers for the finding tests to stay quick without taking every core.
+const FIND_WORKERS: usize = 4;
+/// Ends a grind that would otherwise never stop, so a regression or a failed
+/// precondition fails the test instead of hanging it.
+const SAFETY_DEADLINE: Duration = Duration::from_secs(30);
+
+/// Serializes the tests that time a grind's stop, so they do not slow each other past
+/// `STOP_WITHIN`.
+static TIMING: Mutex<()> = Mutex::new(());
+
+/// Holds the timing lock; a test that panicked while holding it does not fail the rest.
+fn timing() -> MutexGuard<'static, ()> {
+    TIMING.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn found<T: std::fmt::Debug>(outcome: Result<GrindOutcome<T>, GrindError>) -> T {
+    match outcome {
+        Ok(GrindOutcome::Found(found)) => found,
+        other => panic!("expected a found result, got {other:?}"),
+    }
+}
+
+fn find_options() -> GrindOptions {
+    GrindOptions::default()
+        .with_max_workers(FIND_WORKERS)
+        .with_deadline(Instant::now() + SAFETY_DEADLINE)
+}
 
 fn fixture() -> Value {
     serde_json::from_str(include_str!("../../test-support/fixtures/rns_1_6_2_stamps.json"))

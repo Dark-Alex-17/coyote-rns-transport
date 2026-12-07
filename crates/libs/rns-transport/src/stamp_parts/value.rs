@@ -5,6 +5,9 @@ use super::{target_from_cost, COST_FP, COST_FP_BITS, MANTISSA_BITS, TAB};
 
 /// Expansion size of one legacy workblock round (`RNS/Stamps.py:45`).
 const WORKBLOCK_EXPAND_CHUNK: usize = 256;
+/// Most workblock bytes reserved before expansion starts; a larger workblock grows as
+/// its rounds run, so a huge `expand_rounds` cannot claim its whole size at once.
+const WORKBLOCK_RESERVE_CAP: usize = 1 << 20;
 
 /// The workblock a stamp is hashed against (`RNS/Stamps.py:91-104`).
 ///
@@ -34,7 +37,11 @@ pub(super) fn stamp_workblock_or_stop(
     if expand_rounds == 0 {
         return Some(material.to_vec());
     }
-    let mut workblock = Vec::new();
+    let reserve = usize::try_from(expand_rounds)
+        .ok()
+        .and_then(|rounds| rounds.checked_mul(WORKBLOCK_EXPAND_CHUNK))
+        .map_or(WORKBLOCK_RESERVE_CAP, |bytes| bytes.min(WORKBLOCK_RESERVE_CAP));
+    let mut workblock = Vec::with_capacity(reserve);
     for round in 0..expand_rounds {
         if stop() {
             return None;

@@ -136,7 +136,9 @@ A blocking, bounded and cancellable stamp generator in the `stamp` module
 (`src/stamp_parts/grind.rs` and `src/stamp_parts/grind_key.rs`), which the
 1.6.2 announce, path request, link request and discovery stamps will be
 ground with.
-Upstream site: none; upstream generates no stamps. The patch ports
+Upstream site: the private `generate_stamp` in `src/discovery/announce.rs`,
+upstream's single-threaded legacy discovery grind, which this patch does not
+replace; upstream has no other stamp generator. The patch ports
 `generate_stamp` with its `_loop_hash` and `generate_stamped_key` with its
 `_loop_key` (`RNS/Stamps.py:282-326`, `:331-360`, `:394-423`) at Python
 Reticulum commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`: 14-byte
@@ -178,7 +180,8 @@ stop checks no longer race a sibling grind on every core; has
 spawn failure after the first worker and grind on, and return
 `GrindError::Spawn` only when no worker started; returns
 `StampLength::bytes` to the literals 14 and 32 with a unit test pinning
-`Discovery` to the discovery `STAMP_SIZE`; bounds the probe's counter
+`Discovery` to the discovery `STAMP_SIZE`, so `stamp` does not import
+`crate::discovery`; bounds the probe's counter
 search with `checked_shl`; and adopts the consumer usage part
 `tests/rns_1_6_2_stamps_parts/usage_probe.rs`, included from
 `rns_1_6_2_stamps.rs`.

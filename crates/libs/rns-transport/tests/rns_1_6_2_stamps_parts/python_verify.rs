@@ -7,8 +7,8 @@ use sha2::{Digest, Sha256};
 
 use super::{bytes, cost, fixture, PINNED_RETICULUM};
 
-/// Candidates the understamped search tries: all but one in about 5800 miss cost 12.5.
-const UNDERSTAMPED_SEARCH: usize = 16;
+/// The cost the understamped Rust stamp must miss.
+const UNDERSTAMPED_COST: f64 = 12.5;
 
 fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
@@ -129,16 +129,19 @@ fn rust_stamps_validate_in_pinned_python() {
 
     let material = Sha256::digest(b"rust-verify-understamped").to_vec();
     let workblock = stamp::stamp_workblock(&material, 0);
+    let limit = search_limit(UNDERSTAMPED_COST);
     let understamped = (0_u64..)
-        .take(UNDERSTAMPED_SEARCH)
+        .take(limit)
         .map(|counter| counter.to_be_bytes().to_vec())
-        .find(|candidate| !stamp::stamp_valid(candidate, 12.5, &workblock))
+        .find(|candidate| !stamp::stamp_valid(candidate, UNDERSTAMPED_COST, &workblock))
         .unwrap_or_else(|| {
-            panic!("no understamped candidate at cost 12.5 within {UNDERSTAMPED_SEARCH} candidates")
+            panic!(
+                "no understamped candidate at cost {UNDERSTAMPED_COST} within {limit} candidates"
+            )
         });
     let rejected = run_python_verify(
         &python_repo,
-        &[stamp_record(&understamped, &material, 12.5, 0)],
+        &[stamp_record(&understamped, &material, UNDERSTAMPED_COST, 0)],
         "rust_stamps_validate_in_pinned_python_rejects",
     );
     assert!(!rejected.status.success(), "pinned Python accepted an understamped Rust stamp");

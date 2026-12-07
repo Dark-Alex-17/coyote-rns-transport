@@ -31,7 +31,7 @@ per fork task.
 Every file changed since the `0.18.5` release and the patch each change
 belongs to. Patch ids: R1 is ci macos runner, R2 is stamp math. The `ci
 macos runner` patch is fork commits `2e1cd507`, `2fd17928` and `6cc8c6e3`.
-The `stamp math` patch is fork commit `d4cfa857`.
+The `stamp math` patch is fork commits `d4cfa857` and `f3e5e1e1`.
 
 | File | Patch |
 | --- | --- |
@@ -51,6 +51,7 @@ The `stamp math` patch is fork commit `d4cfa857`.
 | `crates/libs/rns-transport/src/stamp_parts/value.rs` | stamp math |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps.rs` | stamp math |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/python_verify.rs` | stamp math |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_probe.rs` | stamp math |
 | `crates/libs/test-support/fixtures/rns_1_6_2_stamps.json` | stamp math |
 | `docs/fork/PATCHSET.md` | ci macos runner, stamp math |
 | `tools/scripts/generate_rns_1_6_2_stamp_vectors.py` | stamp math |
@@ -79,7 +80,7 @@ slice the 0.18.5 section by its heading in the pins that are not the
 opening one, and drop the two no-`## Unreleased`-stub assertions the reopen
 retires.
 
-Fork commit `d4cfa857`: R2, stamp math. Python Reticulum 1.6.2 network
+Fork commits `d4cfa857` and `f3e5e1e1`: R2, stamp math. Python Reticulum 1.6.2 network
 stamp math in a new `stamp` module (`src/stamp.rs` and its `stamp_parts/`
 children), the base the 1.6.2 announce, path request, link request and
 discovery stamps build on.
@@ -101,6 +102,10 @@ it byte for byte with `--check`, and runs the 1.6.2 validator on
 Rust-written records with `--verify`; `tests/rns_1_6_2_stamps.rs` holds
 the Rust math to every vector, and its ignored `python_verify.rs` part
 sends Rust stamps through that `--verify` mode.
+`f3e5e1e1` adds `tests/rns_1_6_2_stamps_probe.rs`, which pins cost 0,
+clamping, above-cap peer cost bytes and the workblock rounds from the spec,
+and whose ignored test requires the Rust port and the pinned Python module
+to agree on fresh edge inputs.
 
 ## 0.18.5 (upstream 0.14.0)
 

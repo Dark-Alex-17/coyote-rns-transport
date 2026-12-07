@@ -17,12 +17,12 @@ use super::RATCHET_LENGTH;
 use crate::packet::ContextFlag;
 
 #[derive(Clone, Copy)]
-struct FixedRng {
+pub(super) struct FixedRng {
     next: Wrapping<u8>,
 }
 
 impl FixedRng {
-    fn new(seed: u8) -> Self {
+    pub(super) fn new(seed: u8) -> Self {
         Self { next: Wrapping(seed) }
     }
 }

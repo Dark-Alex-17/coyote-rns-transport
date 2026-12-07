@@ -45,6 +45,29 @@ fn split_hands_back_the_app_data_before_the_block() {
 }
 
 #[test]
+fn encoder_writes_the_python_ext_block() {
+    let announce = announce_fixture();
+    let stamp: [u8; 14] = fixture_bytes(&announce, "stamp").try_into().expect("14-byte stamp");
+    let link_cost = announce["lr_cost"].as_f64().expect("lr_cost");
+
+    let ext = AnnounceStampExt::new(stamp, link_cost);
+
+    assert_eq!(ext.to_bytes()[..], fixture_bytes(&announce, "ext")[..]);
+    assert_eq!(AnnounceStampExt::from_app_data(&ext.to_bytes()), Some(ext));
+}
+
+#[test]
+fn encoder_quantizes_the_link_cost_it_carries() {
+    let ext = AnnounceStampExt::new([0x11; 14], 7.3);
+
+    assert_eq!(ext.link_cost(), crate::stamp::quantize_cost(7.3));
+    let block = ext.to_bytes();
+    assert_eq!(block[..2], [ANNOUNCE_EXT_MARKER, 0x00]);
+    assert_eq!(block[16..], [0x4D, 0x07]);
+    assert_eq!(AnnounceStampExt::from_app_data(&block), Some(ext));
+}
+
+#[test]
 fn the_flags_byte_is_ignored() {
     let block = fixture_bytes(&announce_fixture(), "ext");
     let mut flagged = block.clone();

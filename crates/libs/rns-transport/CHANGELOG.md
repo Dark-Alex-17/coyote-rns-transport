@@ -48,6 +48,18 @@ Removed) bullet of its own, marked as such.
   (`RNS/Identity.py:891-897`); `.enforce(false)` or `disabled()` admits it.
   Pinned by `rns_1_6_2_stamps_parts/announce_receive.rs` and
   `transport/tests_parts/announce_stamp_enforcement.rs`.
+- `Destination::announce`, `announce_with_context` and
+  `path_response_with_tag` keep their signatures but may return two new
+  `RnsError` variants: `StampUnavailable` while `emit_stamp` is on and no
+  stamp is set (a tag answered from the path response cache still returns
+  the cached packet), and `AnnounceTooLarge { size, max }` when the
+  announce, with the 16-byte transport id a relay inserts, would exceed the
+  500-byte MTU (`RNS/Packet.py:240-243`). An announce whose app data
+  overflowed returned `RnsError::OutOfMemory` before. `emit_stamp` is off by
+  default and the announce bytes are unchanged while it is. Migration: a
+  match on `RnsError` already needs a wildcard arm (`#[non_exhaustive]`);
+  handle the two variants where announces are built. Pinned by
+  `destination_parts/announce_emit_tests.rs`.
 
 ### Added
 
@@ -376,6 +388,30 @@ Removed) bullet of its own, marked as such.
   builders, `stamp::generate_stamp`, `DestinationAnnounce::validate_with_cost`
   and the transport's policy cost fault check all use it. Pinned by
   `stamp_parts/tests.rs`.
+- Announce stamps on the sending destination (`RNS/Destination.py:348-435`).
+  `SingleInputDestination::set_emit_stamp(true)` appends the 18-byte block
+  `0xC1 | 0x00 | stamp | link cost fraction | link cost integer` to the end
+  of the announce's app data before signing (the block alone when there is
+  no app data); `emit_stamp()` reads the flag, off by default.
+  `set_stamp([u8; 14])` sets the stamp, refused with the new
+  `RnsError::InvalidStamp` unless valid for `stamp_material()` (destination
+  hash, 64-byte public key and name hash, the material the receive check
+  uses) at `target_value()`; `stamp()` reads it.
+  `set_target_value(f64)` clamps to `25.0..=100.0` and drops a held stamp
+  below the new value; `target_value()` defaults to the new
+  `stamp::DESTINATION_VALUE` (25.0). `set_link_cost(f64)` clamps to
+  `0.0..=LINK_COST_CAP` (40); `link_cost()` defaults to the new
+  `stamp::DEFAULT_LINK_COST` (12.5). Both setters return
+  `RnsError::InvalidArgument` for NaN and leave the value unchanged, where
+  Python clamps NaN to a bound picked by argument order.
+  `stamp::AnnounceStampExt::new(stamp, link_cost)` and `to_bytes()` encode
+  the block, holding the link cost quantized so a decoded block equals the
+  encoded one. Pinned by `destination_parts/announce_emit_tests.rs` (the
+  stamped bytes equal the fixture's Python 1.6.2 announces),
+  `stamp_parts/announce_ext_tests.rs` and the ignored
+  `rns_1_6_2_stamps_parts/announce_emit_python.rs`, which has the pinned
+  Python 1.6.2 `Identity.validate_announce` accept Rust announces through
+  the generator's new `--verify` kind `announce`.
 
 ### Changed
 

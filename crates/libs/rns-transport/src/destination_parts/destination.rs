@@ -17,6 +17,7 @@ impl Destination<PrivateIdentity, Input, Single> {
             proof_strategy: ProofStrategy::default(),
             proof_requested_callback: None,
             link_proof_strategy: ProofStrategy::All,
+            announce_emit: AnnounceEmit::default(),
         }
     }
 
@@ -200,6 +201,15 @@ impl Destination<PrivateIdentity, Input, Single> {
         Ok((plaintext, false))
     }
 
+    /// This destination's announce, carrying `app_data` and, while
+    /// [`Self::emit_stamp`] is on, the stamp block after it
+    /// (`RNS/Destination.py:348-397`).
+    ///
+    /// # Errors
+    ///
+    /// [`RnsError::StampUnavailable`] while `emit_stamp` is on and no stamp is set;
+    /// [`RnsError::AnnounceTooLarge`] when the packet would not fit a 500-byte MTU
+    /// once a transport id is inserted (`RNS/Packet.py:240-243`).
     pub fn announce<R: CryptoRngCore + Copy>(
         &mut self,
         rng: R,
@@ -224,90 +234,6 @@ impl Destination<PrivateIdentity, Input, Single> {
         self.build_announce(rng, app_data, context)
     }
 
-    fn build_announce<R: CryptoRngCore + Copy>(
-        &mut self,
-        rng: R,
-        app_data: Option<&[u8]>,
-        context: PacketContext,
-    ) -> Result<Packet, RnsError> {
-        let mut packet_data = PacketDataBuffer::new();
-
-        // Python Reticulum encodes announce randomness as 5 random bytes
-        // followed by a 5-byte big-endian unix timestamp. Matching this
-        // layout keeps announce freshness/path ordering interoperable.
-        let mut rand_hash = [0u8; RAND_HASH_LENGTH];
-        let mut random_part = [0u8; RAND_HASH_LENGTH / 2];
-        let mut rng_mut = rng;
-        rng_mut.fill_bytes(&mut random_part);
-        rand_hash[..RAND_HASH_LENGTH / 2].copy_from_slice(&random_part);
-        let emitted_secs = now_secs().floor() as u64;
-        let emitted_be = emitted_secs.to_be_bytes();
-        rand_hash[RAND_HASH_LENGTH / 2..].copy_from_slice(&emitted_be[3..8]);
-
-        let pub_key = self.identity.as_identity().public_key_bytes();
-        let verifying_key = self.identity.as_identity().verifying_key_bytes();
-
-        let ratchet = if self.ratchet_state.enabled {
-            let now = now_secs();
-            self.ratchet_state.rotate_if_needed(&self.identity, now)?;
-            self.ratchet_state.current_ratchet_public()
-        } else {
-            None
-        };
-
-        packet_data
-            .chain_safe_write(self.desc.address_hash.as_slice())
-            .chain_safe_write(pub_key)
-            .chain_safe_write(verifying_key)
-            .chain_safe_write(self.desc.name.as_name_hash_slice())
-            .chain_safe_write(&rand_hash);
-
-        if let Some(ratchet) = ratchet {
-            packet_data.chain_safe_write(&ratchet);
-        }
-
-        if let Some(data) = app_data {
-            packet_data.chain_safe_write(data);
-        }
-
-        let signature = self.identity.sign(packet_data.as_slice());
-
-        packet_data.reset();
-
-        packet_data
-            .chain_safe_write(pub_key)
-            .chain_safe_write(verifying_key)
-            .chain_safe_write(self.desc.name.as_name_hash_slice())
-            .chain_safe_write(&rand_hash);
-
-        if let Some(ratchet) = ratchet {
-            packet_data.chain_safe_write(&ratchet);
-        }
-
-        packet_data.chain_safe_write(&signature.to_bytes());
-
-        if let Some(data) = app_data {
-            packet_data.write(data)?;
-        }
-
-        Ok(Packet {
-            header: Header {
-                ifac_flag: IfacFlag::Open,
-                header_type: HeaderType::Type1,
-                context_flag: if ratchet.is_some() { ContextFlag::Set } else { ContextFlag::Unset },
-                propagation_type: PropagationType::Broadcast,
-                destination_type: DestinationType::Single,
-                packet_type: PacketType::Announce,
-                hops: 0,
-            },
-            ifac: None,
-            destination: self.desc.address_hash,
-            transport: None,
-            context,
-            data: packet_data,
-        })
-    }
-
     fn prune_path_responses(&mut self, now: Instant) {
         while let Some((tag, expires_at)) = self.path_response_queue.front().cloned() {
             if expires_at > now && self.path_responses.len() <= PATH_RESPONSE_TAG_CAP {
@@ -326,6 +252,10 @@ impl Destination<PrivateIdentity, Input, Single> {
         self.path_response_with_tag(rng, app_data, None)
     }
 
+    /// The path response announce of [`Self::announce_with_context`]. A `tag` answered
+    /// within the last `PATH_RESPONSE_TAG_WINDOW` seconds gets the packet built then
+    /// (`RNS/Destination.py:339-346`), so only a tag not cached can fail, with the
+    /// errors of [`Self::announce`].
     pub fn path_response_with_tag<R: CryptoRngCore + Copy>(
         &mut self,
         rng: R,
@@ -389,6 +319,7 @@ impl Destination<Identity, Output, Single> {
             proof_strategy: ProofStrategy::default(),
             proof_requested_callback: None,
             link_proof_strategy: ProofStrategy::All,
+            announce_emit: AnnounceEmit::default(),
         }
     }
 }
@@ -410,6 +341,7 @@ impl<D: Direction> Destination<EmptyIdentity, D, Plain> {
             proof_strategy: ProofStrategy::default(),
             proof_requested_callback: None,
             link_proof_strategy: ProofStrategy::All,
+            announce_emit: AnnounceEmit::default(),
         }
     }
 }

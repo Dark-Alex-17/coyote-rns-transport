@@ -229,7 +229,7 @@ async fn try_send_announce_reports_the_build_error() {
 
     assert!(matches!(
         transport.try_send_announce(&destination, Some(&oversized)).await,
-        Err(RnsError::OutOfMemory)
+        Err(RnsError::AnnounceTooLarge { .. })
     ));
     assert!(transport.try_send_announce(&destination, Some(b"small")).await.is_ok());
 }

@@ -293,6 +293,7 @@ pub struct Destination<I: HashIdentity, D: Direction, T: Type> {
     pub(crate) proof_strategy: ProofStrategy,
     pub(crate) proof_requested_callback: Option<Arc<dyn ProofRequestedHandler>>,
     link_proof_strategy: ProofStrategy,
+    announce_emit: AnnounceEmit,
 }
 
 impl<I: HashIdentity, D: Direction, T: Type> Destination<I, D, T> {

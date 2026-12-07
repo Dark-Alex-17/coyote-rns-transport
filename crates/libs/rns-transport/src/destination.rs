@@ -21,4 +21,10 @@ include!("destination_parts/module_core.rs");
 
 include!("destination_parts/announce_stamp.rs");
 
+include!("destination_parts/announce_emit.rs");
+
+#[cfg(test)]
+#[path = "destination_parts/announce_emit_tests.rs"]
+mod announce_emit_tests;
+
 include!("destination_parts/destination.rs");

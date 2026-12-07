@@ -5,6 +5,8 @@ use rns_transport::stamp::{self, GrindError, GrindOptions, GrindOutcome, Target}
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
+#[path = "rns_1_6_2_stamps_parts/announce_emit_python.rs"]
+mod announce_emit_python;
 #[path = "rns_1_6_2_stamps_parts/announce_receive.rs"]
 mod announce_receive;
 #[path = "rns_1_6_2_stamps_parts/grinder.rs"]

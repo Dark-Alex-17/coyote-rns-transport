@@ -26,6 +26,19 @@ impl AnnounceInfo<'_> {
     }
 }
 
+/// The stamp material of an announce, `destination_hash || public_key || name_hash`,
+/// with the full 64-byte announced key, the X25519 key then the Ed25519 key
+/// (`RNS/Destination.py:399-400`, `RNS/Identity.py:870`), used as an unexpanded
+/// workblock.
+fn announce_stamp_material(
+    destination: &AddressHash,
+    public_key: &[u8; PUBLIC_KEY_LENGTH],
+    verifying_key: &[u8; PUBLIC_KEY_LENGTH],
+    name_hash: &[u8],
+) -> Vec<u8> {
+    [destination.as_slice(), public_key, verifying_key, name_hash].concat()
+}
+
 /// The stamp block of a signature-checked announce's app data, checked as
 /// `RNS/Identity.py:848-879` checks it.
 struct AnnounceStampCheck<'a> {
@@ -35,9 +48,6 @@ struct AnnounceStampCheck<'a> {
 }
 
 impl<'a> AnnounceStampCheck<'a> {
-    /// The stamp material is `destination_hash || public_key || name_hash`, with the full
-    /// 64-byte announced key, the X25519 key then the Ed25519 key
-    /// (`RNS/Identity.py:870`), used as an unexpanded workblock.
     fn new(
         destination: &AddressHash,
         public_key: &PublicKey,
@@ -50,13 +60,12 @@ impl<'a> AnnounceStampCheck<'a> {
         let Some((prefix, ext)) = AnnounceStampExt::split_app_data(app_data) else {
             return unstamped;
         };
-        let material = [
-            destination.as_slice(),
+        let material = announce_stamp_material(
+            destination,
             public_key.as_bytes(),
             verifying_key.as_bytes(),
             name_hash,
-        ]
-        .concat();
+        );
         let stamp_value = Some(stamp_value(&material, ext.stamp()));
         if !stamp_valid(ext.stamp(), required_cost, &material) {
             return Self { stamp_value, ..unstamped };

@@ -84,9 +84,8 @@ pub(super) fn run_python_verify(python_repo: &str, records: &[Value], name: &str
         .expect("run the pinned Python stamp verifier")
 }
 
-#[test]
-#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; TASK-086 runs it in the hil-pr step"]
-fn rust_stamps_validate_in_pinned_python() {
+/// The `RETICULUM_PY_REPO` checkout, after checking it is at [`PINNED_RETICULUM`].
+pub(super) fn pinned_python_repo() -> String {
     let python_repo = std::env::var("RETICULUM_PY_REPO")
         .expect("set RETICULUM_PY_REPO to the pinned Python Reticulum checkout");
     let revision = Command::new("git")
@@ -95,6 +94,13 @@ fn rust_stamps_validate_in_pinned_python() {
         .expect("read pinned Python Reticulum revision");
     assert!(revision.status.success(), "git rev-parse failed for {python_repo}");
     assert_eq!(String::from_utf8_lossy(&revision.stdout).trim(), PINNED_RETICULUM);
+    python_repo
+}
+
+#[test]
+#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; TASK-086 runs it in the hil-pr step"]
+fn rust_stamps_validate_in_pinned_python() {
+    let python_repo = pinned_python_repo();
 
     let mut records = Vec::new();
     for (cost, expand_rounds) in [(0.0, 0), (4.0, 0), (8.5, 0), (12.5, 0), (4.0, 20)] {

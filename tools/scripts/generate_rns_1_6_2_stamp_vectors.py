@@ -509,7 +509,21 @@ def verify_stamp(record: dict) -> bool:
     return S.stamp_valid(bytes.fromhex(record["hex"]), float(params["cost"]), workblock)
 
 
-VALIDATORS = {"stamp": verify_stamp}
+def verify_announce(record: dict) -> bool:
+    """Enforcing `Identity.validate_announce` on the raw announce, which must yield the
+    app data and link cost in `params`: Python's stripped `app_data` (`null` for `None`)
+    and recorded `lr_cost` (`RNS/Identity.py:875-879`)."""
+    prepare_transport()
+    params = record["params"]
+    verdict, result = validate_received(bytes.fromhex(record["hex"]), enforced=True)
+    if verdict is not True or result is None:
+        return False
+    if hex_or_none(result["app_data"]) != params["app_data"]:
+        return False
+    return result["lr_cost"] == float(params["lr_cost"])
+
+
+VALIDATORS = {"stamp": verify_stamp, "announce": verify_announce}
 
 
 def verify(reference: Path, path: Path) -> None:

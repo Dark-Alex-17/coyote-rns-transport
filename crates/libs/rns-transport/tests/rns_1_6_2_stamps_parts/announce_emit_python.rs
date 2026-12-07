@@ -1,0 +1,106 @@
+//! Stamped announces built by a Rust destination, checked by the pinned Python 1.6.2
+//! `Identity.validate_announce` with stamps enforced (`RNS/Identity.py:840-931` @1.6.2).
+
+use std::time::{Duration, Instant};
+
+use rand_core::OsRng;
+use rns_transport::destination::{DestinationName, SingleInputDestination};
+use rns_transport::identity::PrivateIdentity;
+use rns_transport::stamp::{
+    self, GrindOptions, GrindOutcome, StampLength, DEFAULT_LINK_COST, DESTINATION_VALUE,
+};
+use serde_json::{json, Value};
+
+use super::python_verify::{pinned_python_repo, run_python_verify};
+use super::{bytes, fixture};
+
+const APP_DATA: &[u8] = b"rust announce app data";
+/// Ends a fresh destination's stamp grind that would otherwise never stop.
+const GRIND_DEADLINE: Duration = Duration::from_secs(120);
+
+fn announce_record(destination: &mut SingleInputDestination, app_data: Option<&[u8]>) -> Value {
+    let packet = destination.announce(OsRng, app_data).expect("stamped announce");
+    json!({
+        "kind": "announce",
+        "hex": hex::encode(packet.to_bytes().expect("announce bytes")),
+        "params": {
+            "app_data": app_data.map(hex::encode),
+            "lr_cost": stamp::quantize_cost(destination.link_cost()),
+        },
+    })
+}
+
+/// The fixture's `rns16vectors.announce` destination with the stamp Python ground for it.
+fn fixture_destination() -> SingleInputDestination {
+    let announce = &fixture()["announce"];
+    let identity =
+        PrivateIdentity::from_private_key_bytes(&bytes(announce, "identity_private_key"))
+            .expect("fixture identity");
+    let mut destination = SingleInputDestination::new(
+        identity,
+        DestinationName::new(
+            announce["app_name"].as_str().expect("app_name"),
+            announce["aspects"][0].as_str().expect("aspect"),
+        ),
+    );
+    let stamp = bytes(announce, "stamp").try_into().expect("14-byte stamp");
+    destination.set_stamp(stamp).expect("the fixture stamp is valid");
+    destination
+}
+
+/// A destination on a fresh key, with a stamp ground here at `DESTINATION_VALUE`.
+fn fresh_destination() -> SingleInputDestination {
+    let mut destination = SingleInputDestination::new(
+        PrivateIdentity::new_from_rand(OsRng),
+        DestinationName::new("rns16verify", "announce"),
+    );
+    let options = GrindOptions::default().with_deadline(Instant::now() + GRIND_DEADLINE);
+    let outcome = stamp::generate_stamp(
+        &destination.stamp_material(),
+        DESTINATION_VALUE,
+        0,
+        StampLength::Network,
+        &options,
+    );
+    let Ok(GrindOutcome::Found((stamp, _))) = outcome else {
+        panic!("no announce stamp within {GRIND_DEADLINE:?}: {outcome:?}");
+    };
+    destination.set_stamp(stamp.try_into().expect("14-byte stamp")).expect("ground stamp is valid");
+    destination
+}
+
+#[test]
+#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; TASK-086 runs it in the hil-pr step"]
+fn rust_announces_validate_in_pinned_python() {
+    let python_repo = pinned_python_repo();
+
+    let mut records = Vec::new();
+    for (mut destination, link_cost) in [
+        (fixture_destination(), DEFAULT_LINK_COST),
+        (fixture_destination(), 7.25),
+        (fresh_destination(), 33.0),
+    ] {
+        destination.set_emit_stamp(true);
+        destination.set_link_cost(link_cost).expect("link cost");
+        for app_data in [Some(APP_DATA), None] {
+            records.push(announce_record(&mut destination, app_data));
+        }
+    }
+    let output =
+        run_python_verify(&python_repo, &records, "rust_announces_validate_in_pinned_python");
+    assert!(
+        output.status.success(),
+        "pinned Python rejected a Rust announce: {}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    println!("{}", String::from_utf8_lossy(&output.stdout).trim());
+
+    let mut unstamped = fixture_destination();
+    let rejected = run_python_verify(
+        &python_repo,
+        &[announce_record(&mut unstamped, Some(APP_DATA))],
+        "rust_announces_validate_in_pinned_python_rejects",
+    );
+    assert!(!rejected.status.success(), "enforcing Python accepted an unstamped Rust announce");
+}

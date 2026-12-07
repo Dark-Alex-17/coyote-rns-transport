@@ -30,7 +30,7 @@ per fork task.
 
 Every file changed since the `0.18.5` release and the patch each change
 belongs to. Patch ids: R1 is ci macos runner, R2 is stamp math,
-R3 is stamp grinder, R4 is stamp policy, R5 is announce receive. The `ci macos runner` patch is fork commits
+R3 is stamp grinder, R4 is stamp policy, R5 is announce receive, R6 is announce emit. The `ci macos runner` patch is fork commits
 `2e1cd507`, `2fd17928` and `6cc8c6e3`. The `stamp math` patch is fork
 commits `d4cfa857`, `f3e5e1e1`, `06da6014` and `9287dd1b`. The `stamp
 grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
@@ -38,7 +38,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 `fa7ae9a1`, `f077dfac`, `3a19aec7`, `fb6ac7d3`, `e0830697`, `2be1864d`,
 `0556922b` and `9eb87c99`. The `announce receive` patch is fork commits
 `428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b`, `ee251ad7` and
-`45951ffd`.
+`45951ffd`. The `announce emit` patch is fork commit XXXXXXXX.
 
 | File | Patch |
 | --- | --- |
@@ -66,23 +66,27 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/lxmf-runtime/examples/in_process_sdk_benchmark.rs` | stamp policy |
 | `crates/libs/lxmf-runtime/src/tests.rs` | stamp policy |
 | `crates/libs/lxmf-runtime/src/tests_link_delivery.rs` | stamp policy |
-| `crates/libs/rns-transport/CHANGELOG.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive |
+| `crates/libs/rns-transport/CHANGELOG.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit |
 | `crates/libs/rns-transport/Cargo.toml` | stamp policy |
 | `crates/libs/rns-transport/README.md` | stamp policy, announce receive |
 | `crates/libs/rns-transport/fuzz/Cargo.toml` | announce receive |
 | `crates/libs/rns-transport/fuzz/fuzz_targets/announce_stamp_ext_decode.rs` | announce receive |
-| `crates/libs/rns-transport/src/destination.rs` | announce receive |
+| `crates/libs/rns-transport/src/destination.rs` | announce receive, announce emit |
 | `crates/libs/rns-transport/src/destination/request/tests.rs` | announce receive |
-| `crates/libs/rns-transport/src/destination/tests.rs` | announce receive |
-| `crates/libs/rns-transport/src/destination_parts/announce_stamp.rs` | announce receive |
-| `crates/libs/rns-transport/src/destination_parts/module_core.rs` | announce receive |
-| `crates/libs/rns-transport/src/destination_parts/module_prelude.rs` | announce receive |
+| `crates/libs/rns-transport/src/destination/tests.rs` | announce receive, announce emit |
+| `crates/libs/rns-transport/src/destination_parts/announce_emit.rs` | announce emit |
+| `crates/libs/rns-transport/src/destination_parts/announce_emit_tests.rs` | announce emit |
+| `crates/libs/rns-transport/src/destination_parts/announce_stamp.rs` | announce receive, announce emit |
+| `crates/libs/rns-transport/src/destination_parts/destination.rs` | announce emit |
+| `crates/libs/rns-transport/src/destination_parts/module_core.rs` | announce receive, announce emit |
+| `crates/libs/rns-transport/src/destination_parts/module_prelude.rs` | announce receive, announce emit |
 | `crates/libs/rns-transport/src/discovery/announce.rs` | stamp math |
 | `crates/libs/rns-transport/src/discovery/announce_tests.rs` | stamp math |
+| `crates/libs/rns-transport/src/error.rs` | announce emit |
 | `crates/libs/rns-transport/src/lib.rs` | stamp math |
-| `crates/libs/rns-transport/src/stamp.rs` | stamp math, stamp grinder, stamp policy, announce receive |
-| `crates/libs/rns-transport/src/stamp_parts/announce_ext.rs` | announce receive |
-| `crates/libs/rns-transport/src/stamp_parts/announce_ext_tests.rs` | announce receive |
+| `crates/libs/rns-transport/src/stamp.rs` | stamp math, stamp grinder, stamp policy, announce receive, announce emit |
+| `crates/libs/rns-transport/src/stamp_parts/announce_ext.rs` | announce receive, announce emit |
+| `crates/libs/rns-transport/src/stamp_parts/announce_ext_tests.rs` | announce receive, announce emit |
 | `crates/libs/rns-transport/src/stamp_parts/cost.rs` | stamp math, stamp grinder, announce receive |
 | `crates/libs/rns-transport/src/stamp_parts/grind.rs` | stamp grinder, stamp policy, announce receive |
 | `crates/libs/rns-transport/src/stamp_parts/grind_key.rs` | stamp grinder |
@@ -109,6 +113,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_stamp_enforcement.rs` | announce receive |
 | `crates/libs/rns-transport/src/transport/tests_parts/remote_link_cost_retention.rs` | announce receive |
 | `crates/libs/rns-transport/src/transport/tests_parts/remote_link_cost_retention_sites.rs` | announce receive |
+| `crates/libs/rns-transport/src/transport/tests_parts/two_transport_loopback_lifecycle.rs` | announce emit |
 | `crates/libs/rns-transport/src/transport/tests_parts/two_transport_loopback_requests_isolation.rs` | announce receive |
 | `crates/libs/rns-transport/tests/announce_admission_mixed_iface_probe.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/announce_admission_reconnect_probe.rs` | stamp policy |
@@ -128,11 +133,12 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/tests/path_interface_usage_probe2.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/request_receipt_readme.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/resolve_destination_deadline_api.rs` | stamp policy |
-| `crates/libs/rns-transport/tests/rns_1_6_2_stamps.rs` | stamp math, stamp grinder, stamp policy, announce receive |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps.rs` | stamp math, stamp grinder, stamp policy, announce receive, announce emit |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_python.rs` | announce emit |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_receive.rs` | announce receive |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/grinder.rs` | stamp grinder |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/policy_default.rs` | stamp policy |
-| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/python_verify.rs` | stamp math, stamp grinder |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/python_verify.rs` | stamp math, stamp grinder, announce emit |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/usage_probe.rs` | stamp grinder |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/usage_probe_isolation.rs` | stamp grinder |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_probe.rs` | stamp math, stamp grinder |
@@ -146,10 +152,10 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/tests/support/client_transport.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/support/tcp_server_on.rs` | stamp policy |
 | `crates/libs/test-support/fixtures/rns_1_6_2_stamps.json` | stamp math, announce receive |
-| `docs/fork/PATCHSET.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive |
+| `docs/fork/PATCHSET.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit |
 | `docs/runbooks/fuzzing-campaign.md` | announce receive |
 | `tools/scripts/fuzz-campaign.sh` | announce receive |
-| `tools/scripts/generate_rns_1_6_2_stamp_vectors.py` | stamp math, announce receive |
+| `tools/scripts/generate_rns_1_6_2_stamp_vectors.py` | stamp math, announce receive, announce emit |
 
 Fork commits `2e1cd507`, `2fd17928` and `6cc8c6e3`: R1, ci macos runner. CI only, no
 library change.
@@ -452,6 +458,45 @@ stamp receive lives in this crate only: the
 `rns-embedded-mininode` uses, neither decodes nor strips the block, so a
 stamped announce received there keeps the 18 bytes and is never enforced;
 the crate README's divergence register records it.
+
+Fork commit XXXXXXXX: R6, announce emit.
+RNS 1.6.2 announce stamps on the sending destination
+(`RNS/Destination.py:348-435` at Python Reticulum commit
+`88bbf939a8e2a3b61f2504d011cfd685c9de290c`): with `emit_stamp` on, the
+destination appends `0xC1 | 0x00 | stamp | link cost fraction | link cost
+integer` to its app data before signing, so the signature covers it.
+Upstream site: `build_announce` in `src/destination_parts/destination.rs`,
+which upstream signs and writes the app data as given; the patch moves it
+to `src/destination_parts/announce_emit.rs` behind a private
+`build_announce_at` that takes the clock. `SingleInputDestination` gains
+`emit_stamp`/`set_emit_stamp` (off by default, so every announce keeps its
+0.18.5 bytes), `stamp`/`set_stamp` (refused with the new
+`RnsError::InvalidStamp` unless valid at the target value),
+`stamp_material`, `target_value`/`set_target_value` (clamped to
+`25.0..=100.0`, dropping a held stamp the new value outgrows) and
+`link_cost`/`set_link_cost` (default 12.5, clamped to `0..=40`), where NaN
+is refused with `RnsError::InvalidArgument` instead of Python's
+order-dependent clamp. The stamp material is one function shared with the
+receive check. `stamp::AnnounceStampExt` gains the `new` and `to_bytes`
+encoder, and `stamp` exports `DESTINATION_VALUE` and `DEFAULT_LINK_COST`.
+With `emit_stamp` on and no stamp, `announce`, `announce_with_context` and
+a `path_response_with_tag` not answered from its tag cache return the new
+`RnsError::StampUnavailable`; nothing grinds or emits stamps yet, the
+transport keeps `emit_stamp` off. Every announce is held to the HEADER_1
+size check of `RNS/Packet.py:240-243` before signing, refused with the new
+`RnsError::AnnounceTooLarge` above Python's 500-byte MTU with a transport
+id.
+An oversize announce returned `RnsError::OutOfMemory` before, so
+`transport/tests_parts/two_transport_loopback_lifecycle.rs` now expects
+`AnnounceTooLarge` from `try_send_announce`; `destination/tests.rs` shares
+its `FixedRng` with the new tests.
+`announce_emit_tests.rs` pins the emit-off bytes the 0.18.5 code produced,
+the stamped bytes equal to the fixture's Python announces, the round trip
+through `validate_with_cost` and the clamps; the generator's `--verify`
+mode gains the `announce` kind, enforcing `Identity.validate_announce` and
+comparing Python's stripped app data and link cost, which the ignored
+`tests/rns_1_6_2_stamps_parts/announce_emit_python.rs` feeds with Rust
+announces from the fixture destination and from a freshly ground one.
 
 ## 0.18.5 (upstream 0.14.0)
 

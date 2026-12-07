@@ -1,4 +1,4 @@
-use super::{cost_from_bytes, StampLength, STAMP_COST_CAP};
+use super::{cost_from_bytes, cost_to_bytes, quantize_cost, StampLength, STAMP_COST_CAP};
 
 /// Length of the stamp block at the end of a stamped announce's app data
 /// (`Identity.EXTPAYLOADLENGTH`, `RNS/Identity.py:89`).
@@ -9,10 +9,19 @@ pub const ANNOUNCE_EXT_MARKER: u8 = 0xC1;
 /// The announce stamp cost a receiver requires when none is configured
 /// (`Transport.DESTINATION_COST`, `RNS/Transport.py:200`).
 pub const DESTINATION_COST: f64 = 23.5;
+/// The value a destination grinds its announce stamp to when none is configured, and
+/// the lowest it may be set to (`Transport.DESTINATION_VALUE`, `RNS/Transport.py:201`).
+pub const DESTINATION_VALUE: f64 = 25.0;
+/// The link request stamp cost a destination announces when none is set
+/// (`Transport.LR_COST`, `RNS/Transport.py:204`).
+pub const DEFAULT_LINK_COST: f64 = 12.5;
 
 const EXT_HEADER_LENGTH: usize = 2;
 const STAMP_LENGTH: usize = StampLength::Network.bytes();
 const STAMP_END: usize = EXT_HEADER_LENGTH + STAMP_LENGTH;
+/// The flags byte a 1.6.2 destination writes (`Destination.get_ext_flags`,
+/// `RNS/Destination.py:402-403`).
+const EXT_FLAGS: u8 = 0x00;
 /// `Identity.LRCOSTLENGTH` (`RNS/Identity.py:88`).
 const LR_COST_LENGTH: usize = 2;
 /// Bit of the last block byte reserved for future block formats (`RNS/Identity.py:857`).
@@ -29,6 +38,14 @@ pub struct AnnounceStampExt {
 }
 
 impl AnnounceStampExt {
+    /// The block announcing `stamp` and `link_cost`. The link cost is held as the
+    /// fixed-point value the block carries, [`quantize_cost`] of `link_cost`, so a
+    /// decoded block equals the one it was encoded from.
+    #[must_use]
+    pub fn new(stamp: [u8; STAMP_LENGTH], link_cost: f64) -> Self {
+        Self { stamp, link_cost: quantize_cost(link_cost) }
+    }
+
     /// Reads the block from the last [`ANNOUNCE_EXT_LENGTH`] bytes of `app_data`
     /// (`RNS/Identity.py:848-864`).
     ///
@@ -56,6 +73,21 @@ impl AnnounceStampExt {
         let mut stamp = [0_u8; STAMP_LENGTH];
         stamp.copy_from_slice(&block[EXT_HEADER_LENGTH..STAMP_END]);
         Some((prefix, Self { stamp, link_cost }))
+    }
+
+    /// The block as a destination appends it to its announce's app data:
+    /// `0xC1 | 0x00 | stamp | link cost fraction | link cost integer`
+    /// (`RNS/Destination.py:371-372`).
+    #[must_use]
+    pub fn to_bytes(&self) -> [u8; ANNOUNCE_EXT_LENGTH] {
+        let [integer, fraction] = cost_to_bytes(self.link_cost);
+        let mut block = [0_u8; ANNOUNCE_EXT_LENGTH];
+        block[0] = ANNOUNCE_EXT_MARKER;
+        block[1] = EXT_FLAGS;
+        block[EXT_HEADER_LENGTH..STAMP_END].copy_from_slice(&self.stamp);
+        block[STAMP_END] = fraction;
+        block[STAMP_END + 1] = integer;
+        block
     }
 
     /// The 14-byte stamp.

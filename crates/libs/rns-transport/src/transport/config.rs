@@ -181,8 +181,8 @@ mod tests {
     fn stamp_policy_defaults_and_setter_round_trip() {
         let identity = PrivateIdentity::new_from_rand(OsRng);
         let mut config = TransportConfig::new("test", &identity, false);
-        assert_eq!(config.stamp_policy(), &StampPolicy::default());
-        assert_eq!(TransportConfig::default().stamp_policy(), &StampPolicy::default());
+        assert_eq!(config.stamp_policy(), &StampPolicy::disabled());
+        assert_eq!(TransportConfig::default().stamp_policy(), &StampPolicy::disabled());
 
         let policy = StampPolicy::python_1_6_2().enforce(false);
         config.set_stamp_policy(policy.clone());

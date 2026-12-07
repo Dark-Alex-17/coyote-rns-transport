@@ -1430,14 +1430,21 @@ directory Python calls `storage`. Stamps belong at
 them; with no root set they stay in memory. Like the policy, the path is
 stored only in this release.
 
-`StampPolicy::default()` is `python_1_6_2()`.
+`StampPolicy::default()` is `python_1_6_2()`, except in this crate's unit
+tests and in builds with the `test-harness-legacy-stamps` feature, where it is
+`disabled()`.
 
 > **Warning: the `test-harness-legacy-stamps` cargo feature is for test
 > harnesses only.** It makes `StampPolicy::default()` return `disabled()`, so
 > any dependent that enables it turns stamp emission and enforcement off for
 > every transport in that build that does not set a policy explicitly. Enable
-> it only under `[dev-dependencies]`, where resolver 2 keeps it out of
-> non-test builds.
+> it only under `[dev-dependencies]`. Even there it is active in any build of
+> that package that compiles dev targets (tests, examples, benches; for
+> example `cargo build --release --example ...`), and a
+> `cargo test --workspace` run unifies it into this library for every package
+> of that run. Tests that exercise stamps must therefore construct
+> `StampPolicy::python_1_6_2()` or another explicit policy and never rely on
+> `StampPolicy::default()`.
 
 ## Known divergences from Python RNS
 

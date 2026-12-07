@@ -192,7 +192,10 @@ Removed) bullet of its own, marked as such.
   Pinned by `stamp_parts/policy_tests.rs` (the 1.6.2 defaults, the
   `disabled` flags, `enforce(false)` keeping emission, every rejected and
   clamped value, and `StampPolicy::default()` equal to `disabled()` in the
-  crate's unit tests).
+  crate's unit tests) and `rns_1_6_2_stamps_parts/policy_default.rs`
+  (`StampPolicy::default()`, `TransportConfig::default()` and
+  `TransportConfig::new` yield `python_1_6_2()` without the
+  `test-harness-legacy-stamps` feature).
 - `TransportConfig::set_stamp_policy`, `stamp_policy`, `set_storage_path`
   and `storage_path` (`transport/config.rs`): the config stores a
   `StampPolicy`, `StampPolicy::default()` unless set, and an optional
@@ -211,7 +214,11 @@ Removed) bullet of its own, marked as such.
   `StampPolicy::disabled()` explicitly (the reticulumd daemon transport,
   `rncp_parts/network.rs`,
   `rngit_parts/network.rs`, `rngit_parts/native_client.rs`,
-  `rnsh_parts/network.rs`, `independent_interop_node/node.rs`).
+  `rnsh_parts/network.rs`, `independent_interop_node/node.rs`). A
+  `[dev-dependencies]` feature
+  is still active in any build of the package that compiles dev targets
+  and is unified into this library across a `cargo test --workspace` run,
+  so stamp-exercising tests construct an explicit policy.
 
 ### Changed
 

@@ -201,6 +201,7 @@ pub(super) async fn start_transport_and_interfaces(
         let transport_identity =
             rns_transport::identity_bridge::to_transport_private_identity(identity);
         let mut config = TransportConfig::new("daemon", &transport_identity, true);
+        // Stamps stay off until the daemon's stamp settings are configurable.
         config.set_stamp_policy(StampPolicy::disabled());
         config.set_transport_enabled(reticulum_transport_enabled(daemon_config));
         config.set_local_hops_delta(if local_hops_delta { 1 } else { 0 });

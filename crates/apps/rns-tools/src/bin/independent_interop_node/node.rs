@@ -33,6 +33,7 @@ pub async fn run(cli: Cli) -> Result<(), String> {
     let seed = cli.identity_seed.as_deref().unwrap_or(&cli.name);
     let identity = PrivateIdentity::new_from_name(seed);
     let mut config = TransportConfig::new(cli.name.clone(), &identity, true);
+    // Stamps stay off until the interop node exposes stamp settings.
     config.set_stamp_policy(StampPolicy::disabled());
     config.set_transport_enabled(cli.transport);
     config.set_path_request_timeout_secs(5);

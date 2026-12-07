@@ -7,6 +7,9 @@ use sha2::{Digest, Sha256};
 
 #[path = "rns_1_6_2_stamps_parts/grinder.rs"]
 mod grinder;
+#[cfg(not(feature = "test-harness-legacy-stamps"))]
+#[path = "rns_1_6_2_stamps_parts/policy_default.rs"]
+mod policy_default;
 #[path = "rns_1_6_2_stamps_parts/python_verify.rs"]
 mod python_verify;
 #[path = "rns_1_6_2_stamps_parts/usage_probe.rs"]

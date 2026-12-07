@@ -90,8 +90,9 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/tests/path_interface_usage_probe2.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/request_receipt_readme.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/resolve_destination_deadline_api.rs` | stamp policy |
-| `crates/libs/rns-transport/tests/rns_1_6_2_stamps.rs` | stamp math, stamp grinder |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps.rs` | stamp math, stamp grinder, stamp policy |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/grinder.rs` | stamp grinder |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/policy_default.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/python_verify.rs` | stamp math, stamp grinder |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/usage_probe.rs` | stamp grinder |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/usage_probe_isolation.rs` | stamp grinder |

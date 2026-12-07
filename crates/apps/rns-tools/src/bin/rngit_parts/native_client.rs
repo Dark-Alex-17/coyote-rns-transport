@@ -17,6 +17,7 @@ impl NativeRngitClient {
         timeout: Duration,
     ) -> Self {
         let mut config = rns_transport::transport::TransportConfig::new("rngit-client", &identity, true);
+        // Stamps stay off until the rngit client exposes stamp settings.
         config.set_stamp_policy(rns_transport::stamp::StampPolicy::disabled());
         config.set_path_request_timeout_secs(timeout.as_secs().max(1));
         config.set_link_proof_timeout_secs(timeout.as_secs().max(1));

@@ -59,6 +59,7 @@ async fn run_async(cli: &Cli) -> io::Result<()> {
     let identity = load_identity(cli)?;
     let identity_hash = *identity.address_hash();
     let mut config = TransportConfig::new("rngit", &identity, true);
+    // Stamps stay off until rngit exposes stamp settings.
     config.set_stamp_policy(StampPolicy::disabled());
     let transport = Arc::new(Transport::new(config));
     let destination = transport

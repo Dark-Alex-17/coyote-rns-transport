@@ -1,3 +1,4 @@
+// Included by `network.rs` through `include!`, so it uses that file's imports.
 fn load_identity(cli: &Cli) -> io::Result<PrivateIdentity> {
     let identity = if let Some(path) = cli.identity.as_deref() {
         if path.exists() {

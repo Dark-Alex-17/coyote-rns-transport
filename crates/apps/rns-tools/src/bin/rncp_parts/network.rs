@@ -37,6 +37,7 @@ pub(crate) async fn run(cli: &Cli) -> io::Result<()> {
     let identity = identity::load(cli)?;
     let destination_name = DestinationName::new("rncp", "receive");
     let mut config = TransportConfig::new("rncp", &identity, true);
+    // Stamps stay off until rncp exposes stamp settings.
     config.set_stamp_policy(StampPolicy::disabled());
     config.set_path_request_timeout_secs(cli.timeout);
     config.set_link_proof_timeout_secs(cli.timeout.max(30));

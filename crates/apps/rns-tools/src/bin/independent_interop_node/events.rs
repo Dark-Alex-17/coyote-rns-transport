@@ -343,6 +343,7 @@ mod tests {
     async fn record_link_event_reads_the_latest_announce_flag_of_the_links_destination() {
         let identity = PrivateIdentity::new_from_rand(OsRng);
         let mut config = TransportConfig::new("interop-probe", &identity, false);
+        // Matches the node's own transport, which runs without stamps.
         config.set_stamp_policy(StampPolicy::disabled());
         let transport = Transport::new(config);
         let state = SharedState::new(

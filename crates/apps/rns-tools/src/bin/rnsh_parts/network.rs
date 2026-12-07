@@ -50,6 +50,7 @@ pub(crate) async fn run(cli: &Cli) -> io::Result<i64> {
     validate(cli)?;
     let identity = identity::load(cli.identity.as_deref(), cli.identity_seed.as_deref())?;
     let mut config = TransportConfig::new("rnsh", &identity, true);
+    // Stamps stay off until rnsh exposes stamp settings.
     config.set_stamp_policy(StampPolicy::disabled());
     let timeout_secs = cli.timeout.ceil() as u64;
     config.set_path_request_timeout_secs(timeout_secs);

@@ -3,11 +3,15 @@
 //! inheriting `StampPolicy::default()`, which the `test-harness-legacy-stamps` feature
 //! flips whenever a dependent's dev build unifies it in.
 //!
-//! The scan is textual. A site is a line holding `TransportConfig::new(` (and, under
-//! `crates/libs/rns-transport/tests/`, `TransportConfig::default(`); it is pinned when
-//! `set_stamp_policy(` appears on that line or within the `PIN_WINDOW` lines after it.
-//! When the site line binds the config (`let mut config = TransportConfig::new(`), the
-//! pin must be `config.set_stamp_policy(`, so a neighbouring site's pin does not count.
+//! The scan is textual and reads code only, so mentions in comments and string literals
+//! are not sites. A site is a line holding `TransportConfig::new(` (and, under
+//! `crates/libs/rns-transport/tests/`, `TransportConfig::default(`), whatever path
+//! qualifies it; it is pinned when `set_stamp_policy(` appears on that line or within
+//! the `PIN_WINDOW` lines after it. When the site binds the config, on its own line
+//! (`let mut config = TransportConfig::new(`) or on the line before
+//! (`let mut config =` then `TransportConfig::new(`), the pin must be
+//! `config.set_stamp_policy(`, so a neighbouring site's pin does not count.
+//! Transports built outside the scanned roots pin their policy by hand.
 //! In the app crates only production code is scanned, and code is test code when:
 //! - a path segment has `test` or `tests` as an underscore-separated word (`tests/`,
 //!   `foo_tests.rs`, `bar_tests_parts/`, `test_links.rs`);
@@ -25,6 +29,7 @@ use std::path::{Path, PathBuf};
 const PIN_WINDOW: usize = 8;
 const APP_SOURCES: [&str; 2] = ["crates/apps/reticulumd/src", "crates/apps/rns-tools/src"];
 const TRANSPORT_TESTS: &str = "crates/libs/rns-transport/tests";
+const CONFIG_CALLS: [&str; 2] = ["TransportConfig::new(", "TransportConfig::default("];
 /// Tests whose subject is the unpinned default itself.
 const DEFAULT_POLICY_TESTS: [&str; 1] =
     ["crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/policy_default.rs"];
@@ -103,6 +108,23 @@ fn scanner_flags_an_unpinned_production_config_and_skips_test_code() {
     assert!(!pinned(neighbour_pin, 0));
     assert!(pinned(neighbour_pin, 1));
 
+    let qualified = "let mut config = rns_transport::transport::TransportConfig::new(\"a\");\n\
+                     other.set_stamp_policy(StampPolicy::disabled());\n\
+                     config.set_stamp_policy(StampPolicy::disabled());\n";
+    assert_eq!(config_sites(qualified, &["TransportConfig::new("]), [0]);
+    assert!(pinned(qualified, 0));
+    assert!(!pinned(&qualified.replace("config.set", "x.set"), 0));
+
+    let wrapped = "let mut config =\n    TransportConfig::new(\"a\", &id, true);\n\
+                   other.set_stamp_policy(StampPolicy::disabled());\n";
+    assert_eq!(config_sites(wrapped, &["TransportConfig::new("]), [1]);
+    assert!(!pinned(wrapped, 1));
+    assert!(pinned(&wrapped.replace("other.set", "config.set"), 1));
+
+    let mentions = "// TransportConfig::new( in a comment\n\
+                    let text = \"TransportConfig::new(\";\n";
+    assert!(config_sites(mentions, &["TransportConfig::new("]).is_empty());
+
     let cfg_test = "fn start() {}\n#[cfg(test)]\nmod tests {\n    fn t() {\n        \
                     Transport::new(TransportConfig::new(\"a\", &id, true));\n    }\n}\n\
                     fn after() {}\n";
@@ -141,8 +163,8 @@ fn scanner_fails_on_a_cfg_test_item_whose_braces_never_balance() {
 }
 
 fn config_sites(source: &str, patterns: &[&str]) -> Vec<usize> {
-    source
-        .lines()
+    code_only_lines(source)
+        .iter()
         .enumerate()
         .filter(|(_, text)| patterns.iter().any(|pattern| text.contains(pattern)))
         .map(|(index, _)| index)
@@ -150,22 +172,46 @@ fn config_sites(source: &str, patterns: &[&str]) -> Vec<usize> {
 }
 
 fn pinned(source: &str, site: usize) -> bool {
-    let site_line = source.lines().nth(site).unwrap_or_default();
-    let pin = match config_binding(site_line) {
+    let lines = code_only_lines(source);
+    let pin = match config_binding(&lines, site) {
         Some(binding) => format!("{binding}.set_stamp_policy("),
         None => "set_stamp_policy(".to_owned(),
     };
-    source.lines().skip(site).take(PIN_WINDOW + 1).any(|text| text.contains(&pin))
+    lines.iter().skip(site).take(PIN_WINDOW + 1).any(|text| text.contains(&pin))
 }
 
-/// The variable a `let [mut] <ident> = TransportConfig::...(` site line binds.
-fn config_binding(line: &str) -> Option<&str> {
+/// The variable the site at `lines[site]` binds: `let [mut] <ident> = <path>(` on the
+/// site line, or `let [mut] <ident> =` on the line before a site line that opens with
+/// the call.
+fn config_binding(lines: &[String], site: usize) -> Option<&str> {
+    let line = lines.get(site)?;
+    if let Some((binding, value)) = let_binding(line) {
+        return is_config_call(value).then_some(binding);
+    }
+    let (binding, value) = let_binding(lines.get(site.checked_sub(1)?)?)?;
+    (value.trim().is_empty() && is_config_call(line)).then_some(binding)
+}
+
+/// The identifier and the text after `=` of a `let [mut] <ident> =` line.
+fn let_binding(line: &str) -> Option<(&str, &str)> {
     let rest = line.trim_start().strip_prefix("let ")?;
     let rest = rest.strip_prefix("mut ").unwrap_or(rest);
     let (binding, value) = rest.split_once('=')?;
     let binding = binding.trim();
     let is_ident = !binding.is_empty() && binding.chars().all(|c| c.is_alphanumeric() || c == '_');
-    (is_ident && value.trim_start().starts_with("TransportConfig::")).then_some(binding)
+    is_ident.then_some((binding, value))
+}
+
+/// Whether `text` opens with a call to one of `CONFIG_CALLS`, bare or path-qualified.
+fn is_config_call(text: &str) -> bool {
+    let text = text.trim_start();
+    CONFIG_CALLS.iter().any(|call| {
+        text.find(call).is_some_and(|at| {
+            let path = &text[..at];
+            (path.is_empty() || path.ends_with("::"))
+                && path.chars().all(|c| c.is_alphanumeric() || c == '_' || c == ':')
+        })
+    })
 }
 
 fn test_code_lines(source: &str) -> Vec<bool> {

@@ -9,6 +9,7 @@ use std::time::Duration;
 async fn periodic_sweep_removes_media_for_silently_disappeared_link() {
     let identity = PrivateIdentity::new_from_name("rngit-periodic-cleanup-test");
     let mut config = TransportConfig::new("rngit-cleanup-test", &identity, true);
+    // Matches the rngit transport under test, which runs without stamps.
     config.set_stamp_policy(StampPolicy::disabled());
     let transport = Arc::new(Transport::new(config));
     let destination = transport

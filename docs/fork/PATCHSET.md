@@ -29,8 +29,9 @@ per fork task.
 ## Unreleased (upstream 0.14.0)
 
 Every file changed since the `0.18.5` release and the patch each change
-belongs to. Patch ids: R1 is ci macos runner. The `ci macos runner` patch
-is fork commits `2e1cd507`, `2fd17928` and `6cc8c6e3`.
+belongs to. Patch ids: R1 is ci macos runner, R2 is stamp math. The `ci
+macos runner` patch is fork commits `2e1cd507`, `2fd17928` and `6cc8c6e3`.
+The `stamp math` patch is fork commit `d4cfa857`.
 
 | File | Patch |
 | --- | --- |
@@ -38,8 +39,21 @@ is fork commits `2e1cd507`, `2fd17928` and `6cc8c6e3`.
 | `.github/workflows/ci.yml` | ci macos runner |
 | `crates/apps/reticulumd/tests/fork_publish_contract_parts/ledger_contract.rs` | ci macos runner |
 | `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/release_0_18_5_probe.rs` | ci macos runner |
-| `crates/libs/rns-transport/CHANGELOG.md` | ci macos runner |
-| `docs/fork/PATCHSET.md` | ci macos runner |
+| `crates/libs/rns-transport/CHANGELOG.md` | ci macos runner, stamp math |
+| `crates/libs/rns-transport/src/discovery/announce.rs` | stamp math |
+| `crates/libs/rns-transport/src/discovery/announce_tests.rs` | stamp math |
+| `crates/libs/rns-transport/src/lib.rs` | stamp math |
+| `crates/libs/rns-transport/src/stamp.rs` | stamp math |
+| `crates/libs/rns-transport/src/stamp_parts/cost.rs` | stamp math |
+| `crates/libs/rns-transport/src/stamp_parts/tab.rs` | stamp math |
+| `crates/libs/rns-transport/src/stamp_parts/target.rs` | stamp math |
+| `crates/libs/rns-transport/src/stamp_parts/tests.rs` | stamp math |
+| `crates/libs/rns-transport/src/stamp_parts/value.rs` | stamp math |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps.rs` | stamp math |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/python_verify.rs` | stamp math |
+| `crates/libs/test-support/fixtures/rns_1_6_2_stamps.json` | stamp math |
+| `docs/fork/PATCHSET.md` | ci macos runner, stamp math |
+| `tools/scripts/generate_rns_1_6_2_stamp_vectors.py` | stamp math |
 
 Fork commits `2e1cd507`, `2fd17928` and `6cc8c6e3`: R1, ci macos runner. CI only, no
 library change.
@@ -64,6 +78,29 @@ and has `release_0_18_5_probe.rs` close its range pin at the
 slice the 0.18.5 section by its heading in the pins that are not the
 opening one, and drop the two no-`## Unreleased`-stub assertions the reopen
 retires.
+
+Fork commit `d4cfa857`: R2, stamp math. Python Reticulum 1.6.2 network
+stamp math in a new `stamp` module (`src/stamp.rs` and its `stamp_parts/`
+children), the base the 1.6.2 announce, path request, link request and
+discovery stamps build on.
+Upstream site: none in the library; upstream has only the discovery
+proof-of-work helpers `stamp_workblock`, `stamp_value` and `stamp_valid`
+in `src/discovery/announce.rs` (integer leading-zero cost, 20 expansion
+rounds). The patch ports `RNS/Stamps.py:91-273` and `:855-952` at
+`88bbf939`: the `TAB` mantissa table copied verbatim with its digest
+checks, the 8.8 fixed-point cost codec, the 256-bit big-endian target with
+an `Unbounded` case for cost 0, the 0-round and legacy workblocks, the
+fractional and integer stamp values and `stamp_valid`, with NaN and
+infinite costs clamped and an above-cap fixed-point cost mapped to no
+target where Python raises or asserts. The three discovery helpers are
+removed (a breaking change in the crate CHANGELOG) and discovery calls
+`stamp` with its 20 rounds and integer `>=` rule unchanged.
+`tools/scripts/generate_rns_1_6_2_stamp_vectors.py` writes the
+`rns_1_6_2_stamps.json` fixture from the pinned 1.6.2 checkout, re-checks
+it byte for byte with `--check`, and runs the 1.6.2 validator on
+Rust-written records with `--verify`; `tests/rns_1_6_2_stamps.rs` holds
+the Rust math to every vector, and its ignored `python_verify.rs` part
+sends Rust stamps through that `--verify` mode.
 
 ## 0.18.5 (upstream 0.14.0)
 

@@ -7,6 +7,8 @@
 //! are not sites. A site is a line holding `TransportConfig::new(` or
 //! `TransportConfig::default(`, whatever path qualifies it; it is pinned when
 //! `set_stamp_policy(` appears on that line or within the `PIN_WINDOW` lines after it.
+//! A production site must pin `set_stamp_policy(StampPolicy::disabled())`, bare or
+//! path-qualified, since no shipped binary emits or enforces stamps yet.
 //! When the site binds the config, on its own line (`let mut config = TransportConfig::new(`)
 //! or on the line before (`let mut config =` then `TransportConfig::new(`), the pin must
 //! be `config.set_stamp_policy(` with no identifier byte before `config`, so a
@@ -18,13 +20,15 @@
 //! In the app crates only production code is scanned, and code is test code when:
 //! - a path segment has `test` or `tests` as an underscore-separated word (`tests/`,
 //!   `foo_tests.rs`, `bar_tests_parts/`, `test_links.rs`);
-//! - it is the item after a `#[cfg(test)]` line, to the brace that closes that item;
-//! - its file has `#[test]` or `#[tokio::test]` functions and no `#[cfg(test)]`, the
-//!   shape of a fragment `include!`d into a test module (all three read from code, not
-//!   from comments or strings).
+//! - it is the item after a test-only `#[cfg(...)]` line, to the brace that closes that
+//!   item; a predicate is test-only when it is `test` or an `all(...)` with a test-only
+//!   argument, so `#[cfg(all(test, unix))]` counts and `#[cfg(any(unix, test))]` does not;
+//! - its file has `#[test]` or `#[tokio::test]` functions and no test-only `#[cfg(...)]`,
+//!   the shape of a fragment `include!`d into a test module (all three read from code,
+//!   not from comments or strings).
 //!
 //! Item ends are found with string and char literals and comments removed; a
-//! `#[cfg(test)]` item whose braces still never balance fails the scan instead of
+//! test-only item whose braces still never balance fails the scan instead of
 //! marking the rest of its file as test code.
 
 use std::fs;
@@ -64,7 +68,7 @@ fn production_and_transport_test_configs_pin_a_stamp_policy() {
             let test_lines = test_code_lines(&source);
             for line in config_sites(&source).into_iter().filter(|line| !test_lines[*line]) {
                 production_sites.push(display.clone());
-                if !pinned(&source, line) {
+                if !pinned_disabled(&source, line) {
                     findings.push(format!("{display}:{}", line + 1));
                 }
             }
@@ -88,7 +92,8 @@ fn production_and_transport_test_configs_pin_a_stamp_policy() {
     findings.sort();
     assert!(
         findings.is_empty(),
-        "TransportConfig built without set_stamp_policy:\n{}",
+        "TransportConfig built without set_stamp_policy (production sites need \
+         StampPolicy::disabled()):\n{}",
         findings.join("\n")
     );
 }
@@ -160,6 +165,17 @@ fn scanner_flags_an_unpinned_production_config_and_skips_test_code() {
                           next: u8,\n}\n";
     assert_eq!(test_code_lines(cfg_test_field), [false, true, true, false, false]);
 
+    let cfg_all_test = "#[cfg(all(test, unix))]\nfn helper() {\n    \
+                        TransportConfig::new(\"a\", &id, true);\n}\nfn after() {}\n";
+    assert_eq!(test_code_lines(cfg_all_test), [true, true, true, true, false]);
+    let cfg_any_test = cfg_all_test.replace("all(test, unix)", "any(unix, test)");
+    assert!(test_code_lines(&cfg_any_test).iter().all(|test| !*test));
+
+    let shift = "#[cfg(test)]\nconst MASK: usize = 1 << 3;\nfn start() {\n    \
+                 let config = TransportConfig::new(\"a\", &id, true);\n}\n";
+    assert_eq!(test_code_lines(shift), [true, true, false, false, false]);
+    assert_eq!(config_sites(shift), [3]);
+
     let fragment =
         "#[tokio::test]\nasync fn t() {\n    TransportConfig::new(\"a\", &id, true);\n}\n";
     assert!(test_code_lines(fragment).iter().all(|test| *test));
@@ -171,6 +187,20 @@ fn scanner_flags_an_unpinned_production_config_and_skips_test_code() {
     assert!(is_test_path("crates/apps/x/src/bin/a_tests_parts/module_prelude.rs"));
     assert!(is_test_path("crates/apps/x/src/bin/test_links.rs"));
     assert!(!is_test_path("crates/apps/x/src/bin/latest_attestation.rs"));
+}
+
+#[test]
+fn scanner_requires_production_pins_to_be_disabled() {
+    let enforcing = "let mut config = TransportConfig::new(\"a\", &id, true);\n\
+                     config.set_stamp_policy(StampPolicy::python_1_6_2());\n";
+    assert!(pinned(enforcing, 0));
+    assert!(!pinned_disabled(enforcing, 0));
+    assert!(pinned_disabled(&enforcing.replace("python_1_6_2", "disabled"), 0));
+    let qualified =
+        enforcing.replace("StampPolicy::python_1_6_2", "rns::stamp::StampPolicy::disabled");
+    assert!(pinned_disabled(&qualified, 0));
+    let wrapped = enforcing.replace("StampPolicy::python_1_6_2()", "wrap(StampPolicy::disabled())");
+    assert!(!pinned_disabled(&wrapped, 0));
 }
 
 #[test]
@@ -218,21 +248,39 @@ fn config_sites(source: &str) -> Vec<usize> {
 }
 
 fn pinned(source: &str, site: usize) -> bool {
-    let lines = code_only_lines(source);
-    let binding = config_binding(&lines, site);
-    lines.iter().skip(site).take(PIN_WINDOW + 1).any(|text| match binding {
-        Some(binding) => has_bound_pin(text, binding),
-        None => text.contains("set_stamp_policy("),
-    })
+    !pin_arguments(source, site).is_empty()
 }
 
-/// Whether `text` calls `{binding}.set_stamp_policy(` on `binding` itself, not on an
-/// identifier that merely ends with it.
-fn has_bound_pin(text: &str, binding: &str) -> bool {
-    let pin = format!("{binding}.set_stamp_policy(");
-    text.match_indices(&pin).any(|(at, _)| {
-        text[..at].bytes().next_back().is_none_or(|b| !(b.is_ascii_alphanumeric() || b == b'_'))
-    })
+fn pinned_disabled(source: &str, site: usize) -> bool {
+    pin_arguments(source, site)
+        .iter()
+        .any(|argument| opens_with_call(argument, "StampPolicy::disabled()"))
+}
+
+/// The text after each `set_stamp_policy(` that pins the site at line `site`.
+fn pin_arguments(source: &str, site: usize) -> Vec<String> {
+    let lines = code_only_lines(source);
+    let binding = config_binding(&lines, site);
+    let pin = binding.map_or_else(
+        || "set_stamp_policy(".to_owned(),
+        |binding| format!("{binding}.set_stamp_policy("),
+    );
+    let mut arguments = Vec::new();
+    for text in lines.iter().skip(site).take(PIN_WINDOW + 1) {
+        for (at, _) in text.match_indices(&pin) {
+            // A bound pin must be on the binding itself, not on an identifier that
+            // merely ends with it.
+            let on_binding = binding.is_none()
+                || text[..at]
+                    .bytes()
+                    .next_back()
+                    .is_none_or(|b| !(b.is_ascii_alphanumeric() || b == b'_'));
+            if on_binding {
+                arguments.push(text[at + pin.len()..].to_owned());
+            }
+        }
+    }
+    arguments
 }
 
 /// The variable the site at `lines[site]` binds: `let [mut] <ident> = <path>(` on the
@@ -259,13 +307,16 @@ fn let_binding(line: &str) -> Option<(&str, &str)> {
 
 /// Whether `text` opens with a call to one of `CONFIG_CALLS`, bare or path-qualified.
 fn is_config_call(text: &str) -> bool {
+    CONFIG_CALLS.iter().any(|call| opens_with_call(text, call))
+}
+
+/// Whether `text` opens with `call`, bare or path-qualified.
+fn opens_with_call(text: &str, call: &str) -> bool {
     let text = text.trim_start();
-    CONFIG_CALLS.iter().any(|call| {
-        text.find(call).is_some_and(|at| {
-            let path = &text[..at];
-            (path.is_empty() || path.ends_with("::"))
-                && path.chars().all(|c| c.is_alphanumeric() || c == '_' || c == ':')
-        })
+    text.find(call).is_some_and(|at| {
+        let path = &text[..at];
+        (path.is_empty() || path.ends_with("::"))
+            && path.chars().all(|c| c.is_alphanumeric() || c == '_' || c == ':')
     })
 }
 
@@ -273,13 +324,13 @@ fn test_code_lines(source: &str) -> Vec<bool> {
     let lines = code_only_lines(source);
     let has = |needle: &str| lines.iter().any(|text| text.contains(needle));
     let has_test_fns = has("#[test]") || has("#[tokio::test");
-    if has_test_fns && !has("#[cfg(test)]") {
+    if has_test_fns && !lines.iter().any(|text| is_test_only_cfg(text)) {
         return vec![true; lines.len()];
     }
     let mut marks = vec![false; lines.len()];
     let mut index = 0;
     while index < lines.len() {
-        if lines[index].trim() != "#[cfg(test)]" {
+        if !is_test_only_cfg(&lines[index]) {
             index += 1;
             continue;
         }
@@ -296,28 +347,60 @@ fn test_code_lines(source: &str) -> Vec<bool> {
     marks
 }
 
+/// Whether `line` is a `#[cfg(...)]` attribute that compiles its item only under test.
+fn is_test_only_cfg(line: &str) -> bool {
+    let compact: String = line.chars().filter(|c| !c.is_whitespace()).collect();
+    compact
+        .strip_prefix("#[cfg(")
+        .and_then(|rest| rest.strip_suffix(")]"))
+        .is_some_and(predicate_requires_test)
+}
+
+fn predicate_requires_test(predicate: &str) -> bool {
+    if predicate == "test" {
+        return true;
+    }
+    let Some(arguments) = predicate.strip_prefix("all(").and_then(|rest| rest.strip_suffix(')'))
+    else {
+        return false;
+    };
+    let mut depth = 0_i32;
+    let mut start = 0;
+    let mut parts = Vec::new();
+    for (at, c) in arguments.char_indices() {
+        match c {
+            '(' => depth += 1,
+            ')' => depth -= 1,
+            ',' if depth == 0 => {
+                parts.push(&arguments[start..at]);
+                start = at + 1;
+            }
+            _ => {}
+        }
+    }
+    parts.push(&arguments[start..]);
+    parts.into_iter().any(predicate_requires_test)
+}
+
 /// The last line of the item starting at `start`: the line whose closing brace balances
 /// the item's first opening brace, or the line ending a braceless item (a `use`, an
-/// out-of-line `mod`, a struct field) with a `;` or `,` outside any `()`, `[]` or `<>`
-/// (so a parameter list or a generic argument list does not end it). Panics when the
-/// file ends first.
+/// out-of-line `mod`, a struct field) with a `;` or `,` outside any `()` or `[]` (so a
+/// parameter list does not end it). Angle brackets are not counted because a shift or
+/// comparison would unbalance them. Panics when the file ends first.
 fn item_end(lines: &[String], start: usize) -> usize {
     let mut depth = 0_i64;
     let mut nesting = 0_i64;
     let mut opened = false;
     for (index, text) in lines.iter().enumerate().skip(start) {
-        let bytes = text.as_bytes();
-        for (at, byte) in bytes.iter().enumerate() {
-            let arrow = at > 0 && matches!(bytes[at - 1], b'-' | b'=');
+        for byte in text.bytes() {
             match byte {
                 b'{' => {
                     depth += 1;
                     opened = true;
                 }
                 b'}' => depth -= 1,
-                b'(' | b'[' | b'<' if !opened => nesting += 1,
+                b'(' | b'[' if !opened => nesting += 1,
                 b')' | b']' if !opened => nesting -= 1,
-                b'>' if !opened && !arrow => nesting -= 1,
                 b';' | b',' if !opened && nesting <= 0 => return index,
                 _ => {}
             }
@@ -326,7 +409,7 @@ fn item_end(lines: &[String], start: usize) -> usize {
             return index;
         }
     }
-    panic!("the #[cfg(test)] item at line {} never closes", start + 1);
+    panic!("the test-only #[cfg(...)] item at line {} never closes", start + 1);
 }
 
 enum Lexing {

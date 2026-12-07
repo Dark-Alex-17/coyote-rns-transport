@@ -3,7 +3,8 @@
 //!
 //! - over real TCP, a listener under an enforcing policy learns only the Python 1.6.2
 //!   stamped announces (app data stripped back to what was signed, link cost recorded) and
-//!   drops the unstamped, understamped, extended-flag and over-cap ones
+//!   drops the unstamped, understamped, extended-flag and over-cap ones, then still learns
+//!   the valid stamped announce sent after them on the same stream
 //!   (`RNS/Identity.py:891-897`);
 //! - the same bytes under a non-enforcing policy are all learned: unstamped app data
 //!   unchanged, an insufficient or unknown-format block left exactly as signed
@@ -85,9 +86,13 @@ async fn send_raw(port: u16, raw: &[u8]) -> tokio::net::TcpStream {
     let mut stream = stream.expect("connect to the listener");
     // Let the listener register the accepted child before the frame arrives.
     tokio::time::sleep(Duration::from_millis(300)).await;
+    write_frame(&mut stream, raw).await;
+    stream
+}
+
+async fn write_frame(stream: &mut tokio::net::TcpStream, raw: &[u8]) {
     stream.write_all(&Hdlc::frame(raw).expect("frame")).await.expect("write frame");
     stream.flush().await.expect("flush");
-    stream
 }
 
 async fn announce_for(
@@ -158,10 +163,31 @@ async fn enforcing_listener_learns_python_stamped_announces_stripped_over_tcp() 
 
 #[tokio::test]
 async fn enforcing_listener_drops_unstamped_and_invalid_announces_over_tcp() {
+    let fixture = fixture();
+    let hash = AddressHash::new_from_hex_string(
+        fixture["announce"]["destination_hash"].as_str().expect("destination_hash"),
+    )
+    .expect("destination hash hex");
+    let stamped = hex_field(&case(&fixture, "stamped")["raw"]);
     for name in ["unstamped", "understamped", "extended-flag", "over-cap"] {
-        let (event, cost) = feed(StampPolicy::python_1_6_2(), name, DROP_WINDOW).await;
-        assert!(event.is_none(), "{name}: dropped under enforcement");
-        assert_eq!(cost, None, "{name}: no link cost for a dropped announce");
+        let (transport, port) = listener(StampPolicy::python_1_6_2()).await;
+        let mut announces = transport.recv_announces().await;
+        let mut stream = send_raw(port, &hex_field(&case(&fixture, name)["raw"])).await;
+        assert!(
+            announce_for(&mut announces, &hash, DROP_WINDOW).await.is_none(),
+            "{name}: dropped under enforcement"
+        );
+        assert_eq!(
+            transport.remote_link_cost(&hash).await,
+            None,
+            "{name}: no link cost for a dropped announce"
+        );
+
+        write_frame(&mut stream, &stamped).await;
+        assert!(
+            announce_for(&mut announces, &hash, LEARN).await.is_some(),
+            "{name}: the valid stamped announce after the drop is learned"
+        );
     }
 }
 
@@ -333,7 +359,7 @@ async fn a_later_unstamped_announce_and_deregister_clear_the_link_cost() {
     tokio::time::sleep(Duration::from_millis(1_100)).await;
     let packet = destination.announce(OsRng, Some(b"plain")).expect("announce");
     let mut stream = stream;
-    stream.write_all(&Hdlc::frame(&packet.to_bytes().expect("bytes")).expect("frame")).await.ok();
+    write_frame(&mut stream, &packet.to_bytes().expect("bytes")).await;
     assert_eq!(
         link_cost_becomes(&transport, &hash, None).await,
         None,
@@ -342,7 +368,7 @@ async fn a_later_unstamped_announce_and_deregister_clear_the_link_cost() {
 
     tokio::time::sleep(Duration::from_millis(1_100)).await;
     let packet = destination.announce(OsRng, Some(&stamped)).expect("announce");
-    stream.write_all(&Hdlc::frame(&packet.to_bytes().expect("bytes")).expect("frame")).await.ok();
+    write_frame(&mut stream, &packet.to_bytes().expect("bytes")).await;
     assert_eq!(link_cost_becomes(&transport, &hash, Some(12.5)).await, Some(12.5), "re-recorded");
     transport.deregister_destination(&hash).await;
     assert_eq!(transport.remote_link_cost(&hash).await, None, "deregister forgets the cost");
@@ -403,7 +429,7 @@ async fn live_python(policy: StampPolicy) -> (Option<AnnounceEvent>, Option<f64>
     tokio::spawn(async move { while let Ok(Some(_)) = lines.next_line().await {} });
     let event = announce_for(&mut announces, &hash, Duration::from_secs(30)).await;
     let cost = transport.remote_link_cost(&hash).await;
-    child.kill().await.ok();
+    child.kill().await.expect("stop the Python announcer");
     (event, cost)
 }
 

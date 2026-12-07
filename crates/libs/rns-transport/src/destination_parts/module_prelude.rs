@@ -8,7 +8,7 @@ use crate::{
         PacketDataBuffer, PacketType, PropagationType,
     },
     ratchets::{decrypt_with_identity, now_secs},
-    stamp::{stamp_valid, stamp_value, AnnounceStampExt, DESTINATION_COST, STAMP_COST_CAP},
+    stamp::{cost_in_range, stamp_valid, stamp_value, AnnounceStampExt, DESTINATION_COST},
 };
 
 use core::{fmt, marker::PhantomData};

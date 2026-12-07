@@ -30,6 +30,25 @@ impl TransportHandler {
         }
     }
 
+    /// Records the link cost of an announce that passed the signature, blackhole and
+    /// identity-drift checks, once its path decision is made: only while `destination`
+    /// has a path or an output destination, so an accepted announce or one for a
+    /// destination already known records (a refused path refresh or a path response
+    /// included), and a refused announce for an unknown destination inserts nothing.
+    pub(in crate::transport) fn record_announced_link_cost(
+        &mut self,
+        destination: AddressHash,
+        link_cost: Option<f64>,
+    ) {
+        if has_path_or_output_destination(
+            &self.path_table,
+            &self.single_out_destinations,
+            &destination,
+        ) {
+            self.record_remote_link_cost(destination, link_cost);
+        }
+    }
+
     pub(in crate::transport) fn forget_remote_link_cost(&mut self, destination: &AddressHash) {
         self.remote_link_costs.remove(destination);
     }
@@ -50,8 +69,7 @@ impl TransportHandler {
     }
 
     /// Keeps only costs whose destination has a path or an output destination, which
-    /// drops costs recorded from announces whose path was refused and costs of
-    /// destinations whose paths a bulk removal took.
+    /// drops costs of destinations whose paths a bulk removal took.
     pub(in crate::transport) fn prune_remote_link_costs(&mut self) {
         let (path_table, outputs) = (&self.path_table, &self.single_out_destinations);
         self.remote_link_costs.retain(|destination, _| {
@@ -80,8 +98,11 @@ impl Transport {
     /// The cost is kept while the destination has a path or a registered output
     /// destination: removing its path, singly or in bulk, forgets the cost only when
     /// no output destination remains, and the periodic cleanup forgets any cost whose
-    /// destination has neither, such as one recorded from an announce whose path was
-    /// refused. It is not kept across restarts.
+    /// destination has neither. An announce records its cost after its signature,
+    /// blackhole and identity-drift checks pass and only when its path is accepted or
+    /// the destination already has a path or an output destination, so a refused
+    /// announce for an unknown destination records nothing. It is not kept across
+    /// restarts.
     pub async fn remote_link_cost(&self, destination: &AddressHash) -> Option<f64> {
         self.handler.lock().await.remote_link_cost(destination)
     }

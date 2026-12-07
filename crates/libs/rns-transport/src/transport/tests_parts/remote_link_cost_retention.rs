@@ -1,6 +1,6 @@
 // A remote link cost stays while its destination has a path or a registered output
-// destination, whichever way the path goes. Accepting an announce registers the output
-// destination, so the cases without one remove it by hand.
+// destination, whichever way the path goes. An announce whose path is accepted registers
+// the output destination, so the cases without one remove it by hand.
 
 async fn stamped_destination_with_cost(keep_output: bool) -> (Transport, AddressHash, AddressHash) {
     let (transport, iface) = stamp_policy_transport(StampPolicy::python_1_6_2()).await;
@@ -10,7 +10,7 @@ async fn stamped_destination_with_cost(keep_output: bool) -> (Transport, Address
     assert_eq!(transport.remote_link_cost(&destination).await, Some(stamp_fixture_lr_cost()));
     if !keep_output {
         let removed = transport.get_handler().lock().await.single_out_destinations.remove(&destination);
-        assert!(removed.is_some(), "the accepted announce registered an output destination");
+        assert!(removed.is_some(), "the announce whose path was accepted registered an output");
     }
     (transport, iface, destination)
 }

@@ -270,7 +270,10 @@ Removed) bullet of its own, marked as such.
   `transport/announce_parts/stamp_admission.rs`) is validated at the
   policy's `destination_cost()`; when the policy `enforces()` an unstamped
   or under-stamped announce is dropped with a debug log naming the
-  destination and the reason, before it touches any table; a policy that
+  destination and the reason, before it touches any table; before the
+  queue that drop comes ahead of the ingress announce limiter, in Python's
+  order (`RNS/Identity.py:891-897`), so a stamp drop neither counts against
+  the interface's ingress burst nor records a protocol violation; a policy that
   does not enforce admits it with its app data unchanged. Should the
   validator ever refuse the policy's own `destination_cost()` with
   `RnsError::InvalidArgument` (the `StampPolicy` builders keep it in
@@ -282,20 +285,25 @@ Removed) bullet of its own, marked as such.
   (`RNS/Transport.py:579-600`). The new `Transport::remote_link_cost`
   (`transport/announce_parts/remote_link_costs.rs`) returns the link cost
   of a destination's latest accepted announce with a valid stamp, like
-  `Identity.recall_link_cost` (`RNS/Identity.py:202-211`): recorded for
-  path responses and when the path is not accepted, cleared by an accepted
+  `Identity.recall_link_cost` (`RNS/Identity.py:202-211`). An announce
+  records its cost only after the signature, blackhole and identity-drift
+  checks pass, which `process_announce` already runs first, and only when
+  its path is accepted or the destination already has a path or an output
+  destination: path responses and refused path refreshes of a known
+  destination record, and a refused announce for an unknown destination
+  inserts nothing. The cost is cleared by such an
   announce without a valid stamp (`Identity.remember`,
   `RNS/Identity.py:109-124`) and by `deregister_destination`, kept in
   memory only where Python persists it. Otherwise one rule keeps a cost
   while its destination has a path or a registered output destination,
-  which an accepted announce registers. The rule is written once and
+  and an announce whose path is accepted registers the output destination.
+  The rule is written once and
   applied at every site that removes a path or sweeps the costs:
   `expire_path`, `expire_paths_via`, `expire_paths_for_identity` (run by
   `set_identity_blackholed`), `handle_link_table_cleanup`,
   `handle_check_links`, the path table clear on a shared-instance
   disconnect and the periodic `handle_cleanup`. Each forgets the cost only
-  when neither is left, so the periodic cleanup also forgets one recorded
-  from an announce whose path was refused. The stored cost is the announced
+  when neither is left. The stored cost is the announced
   one, anywhere in `0.0..=100.0` (`STAMP_COST_CAP`); a caller grinding a
   link request stamp clamps it to `LINK_COST_CAP` first, as the
   `Transport::remote_link_cost` rustdoc says. The fixture generator adds the
@@ -327,7 +335,12 @@ Removed) bullet of its own, marked as such.
   `enforce(false)` unstamped and understamped announces accepted with
   unchanged app data; `disabled()` still stripping a valid stamp and
   recording its link cost; the link cost recorded for a path response and
-  for a replay whose path is not accepted, cleared by
+  for a replay whose path is not accepted, and not recorded for a refused
+  announce of a destination with no path or output destination; a stamp
+  drop before the queue recording no protocol violation while a bad
+  signature still records one; a valid stamp stripped from an announce
+  carrying a ratchet, under announce cost `0.0` since the Python fixture
+  announces carry no ratchet; cleared by
   `deregister_destination` and by the periodic cleanup once no path or
   output destination remains; an unstamped cached announce restored under
   `python_1_6_2()`) and `transport/tests_parts/remote_link_cost_retention.rs`
@@ -345,12 +358,24 @@ Removed) bullet of its own, marked as such.
   `tests/announce_stamp_receive_usage_probe.rs` (over real TCP an enforcing
   listener learns the Python stamped announces stripped with their link
   cost and drops the unstamped, understamped, extended-flag and over-cap
-  ones, a non-enforcing one learns them as signed; a tampered stamp byte
+  ones, then learns the valid stamped announce sent after each on the same
+  stream, a non-enforcing one learns them as signed; a tampered stamp byte
   fails the signature; the known-format rule at cost 0; a Rust-signed
   random stamp insufficient at the default cost and kept; hostile tails
   never panic; a later unstamped announce and `deregister_destination` clear the
   link cost; ignored without the checkout: a live Python 1.6.2 announce
-  learned stripped under enforcement, and a low-value one dropped).
+  learned stripped under enforcement, and a low-value one dropped) and
+  `tests/announce_stamp_receive_robustness_probe.rs` (over real TCP a valid
+  stamp stripped with its link cost under enforcing, non-enforcing and
+  disabled policies; truncated, tampered, unstamped, understamped and
+  garbage frames on one stream dropped under enforcement without taking the
+  interface down, and the next valid stamped announce on that stream still
+  learned stripped with its link cost).
+- `stamp::cost_in_range(cost)` (`stamp_parts/cost.rs`): whether a stamp cost
+  lies in `0.0..=STAMP_COST_CAP`, false for NaN. `StampPolicy`'s cost
+  builders, `stamp::generate_stamp`, `DestinationAnnounce::validate_with_cost`
+  and the transport's policy cost fault check all use it. Pinned by
+  `stamp_parts/tests.rs`.
 
 ### Changed
 
@@ -372,13 +397,14 @@ Removed) bullet of its own, marked as such.
   no-`## Unreleased`-stub assertions the reopen retires.
 - Test-only, no library change: every file under the crate's `tests/` that
   builds a transport sets an explicit `StampPolicy`, `disabled()` in all
-  but `tests/announce_stamp_receive_usage_probe.rs`, which sets the policy
+  but `tests/announce_stamp_receive_usage_probe.rs` and
+  `tests/announce_stamp_receive_robustness_probe.rs`, which set the policy
   under test, so those tests keep their traffic whatever
   `StampPolicy::default()` returns; only
   `rns_1_6_2_stamps_parts/policy_default.rs`, whose subject is the default,
   builds one without. Pinned by `tests/support/client_transport.rs`,
   `tests/support/broadcasting.rs`, `tests/support/tcp_server_on.rs` and the
-  22 other files under `tests/` that build a transport.
+  21 other files under `tests/` that build a transport with `disabled()`.
 - Test-only, no library change: the stamp policy pins are checked.
   `crates/apps/reticulumd/tests/stamp_policy_pins.rs` fails when a
   `TransportConfig::new` or `TransportConfig::default` in the production
@@ -387,10 +413,17 @@ Removed) bullet of its own, marked as such.
   next eight lines, reading code only so comment and string mentions are
   not sites, with a
   self-test on unpinned, `#[cfg(test)]` and test-fragment snippets; it
-  holds the production sites to their exact list of six, ignores braces in
-  literals and comments when finding where a `#[cfg(test)]` item ends,
-  ends a braceless item only at a `;` or `,` outside brackets (so a
-  `#[cfg(test)]` function's parameter list does not end it), and fails on
+  holds the production sites to their exact list of six, each pinned to
+  `set_stamp_policy(StampPolicy::disabled())` (bare or path-qualified, with a
+  self-test flagging a `python_1_6_2()` pin); it treats the item after a
+  test-only `#[cfg(...)]` as test code, `test` or an `all(...)` with a
+  test-only argument such as `#[cfg(all(test, unix))]`, while
+  `#[cfg(any(unix, test))]` code is still scanned; it ignores braces in
+  literals and comments when finding where such an item ends,
+  ends a braceless item only at a `;` or `,` outside `()` and `[]` (so a
+  `#[cfg(test)]` function's parameter list does not end it, and a shift
+  such as `1 << 3` in a `#[cfg(test)] const` does not hide the production
+  site after it), and fails on
   one that never closes; it reads test attributes from code only, so a
   `#[test]` in a comment does not make a production file test code; a
   site that binds the config
@@ -403,7 +436,10 @@ Removed) bullet of its own, marked as such.
   `pull_request_ci_runs_the_transport_tests_without_all_features` holds
   `.github/workflows/ci.yml` to a `cargo test -p coyote-rns-transport
   --tests` step without `--all-features` or `test-harness-legacy-stamps`,
-  the one gate of the `python_1_6_2()` default pin. It scans
+  the one gate of the `python_1_6_2()` default pin.
+  `.github/workflows/ci.yml` and `.github/workflows/ci-full.yml` run it and
+  `stamp_policy_legacy_feature.rs` in their `Fork publish and release-docs
+  contracts` step. It scans
   `crates/apps/reticulumd/src` and `crates/apps/rns-tools/src` outside test
   code, and this crate's `tests/`; elsewhere, tests of crates whose
   `[dev-dependencies]` enable `test-harness-legacy-stamps` take

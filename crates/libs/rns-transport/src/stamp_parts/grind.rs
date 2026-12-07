@@ -9,7 +9,7 @@ use rand_core::{OsRng, RngCore};
 use sha2::{Digest, Sha256};
 
 use super::value::stamp_workblock_or_stop;
-use super::{stamp_value, target_from_cost, STAMP_COST_CAP};
+use super::{cost_in_range, stamp_value, target_from_cost, STAMP_COST_CAP};
 
 /// Candidate hashes a stamp worker tries between cancel and deadline checks.
 const HASH_BATCH: usize = 1024;
@@ -257,7 +257,7 @@ pub fn generate_stamp(
 }
 
 pub(super) fn check_cost(cost: f64) -> Result<(), GrindError> {
-    if (0.0..=f64::from(STAMP_COST_CAP)).contains(&cost) {
+    if cost_in_range(cost) {
         Ok(())
     } else {
         Err(GrindError::InvalidCost(cost))

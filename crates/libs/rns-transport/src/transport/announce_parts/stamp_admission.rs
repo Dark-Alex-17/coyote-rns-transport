@@ -1,6 +1,6 @@
 use super::*;
 use crate::destination::{AnnounceInfo, AnnounceStampStatus};
-use crate::stamp::STAMP_COST_CAP;
+use crate::stamp::{cost_in_range, STAMP_COST_CAP};
 
 /// The stamp policy and interface manager, read under one handler lock that is
 /// released before the announce is validated.
@@ -21,8 +21,7 @@ pub(in crate::transport) fn is_policy_cost_fault(policy: &StampPolicy, err: &Rns
 /// `StampPolicy`'s builders keep its costs in range, so this holds only if that check
 /// and the validator's ever disagree.
 fn is_cost_fault(cost: f64, err: &RnsError) -> bool {
-    let fault = matches!(err, RnsError::InvalidArgument)
-        && !(0.0..=f64::from(STAMP_COST_CAP)).contains(&cost);
+    let fault = matches!(err, RnsError::InvalidArgument) && !cost_in_range(cost);
     if fault {
         log::error!(
             "stamp policy announce cost {cost} is outside 0..={STAMP_COST_CAP}; \

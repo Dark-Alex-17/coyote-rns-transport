@@ -41,8 +41,8 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 
 | File | Patch |
 | --- | --- |
-| `.github/workflows/ci-full.yml` | ci macos runner |
-| `.github/workflows/ci.yml` | ci macos runner |
+| `.github/workflows/ci-full.yml` | ci macos runner, stamp policy |
+| `.github/workflows/ci.yml` | ci macos runner, stamp policy |
 | `crates/apps/reticulumd/Cargo.toml` | stamp policy |
 | `crates/apps/reticulumd/src/bin/reticulumd/bootstrap_transport.rs` | stamp policy |
 | `crates/apps/reticulumd/tests/fork_publish_contract_parts/ledger_contract.rs` | ci macos runner |
@@ -82,15 +82,15 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/stamp.rs` | stamp math, stamp grinder, stamp policy, announce receive |
 | `crates/libs/rns-transport/src/stamp_parts/announce_ext.rs` | announce receive |
 | `crates/libs/rns-transport/src/stamp_parts/announce_ext_tests.rs` | announce receive |
-| `crates/libs/rns-transport/src/stamp_parts/cost.rs` | stamp math, stamp grinder |
-| `crates/libs/rns-transport/src/stamp_parts/grind.rs` | stamp grinder, stamp policy |
+| `crates/libs/rns-transport/src/stamp_parts/cost.rs` | stamp math, stamp grinder, announce receive |
+| `crates/libs/rns-transport/src/stamp_parts/grind.rs` | stamp grinder, stamp policy, announce receive |
 | `crates/libs/rns-transport/src/stamp_parts/grind_key.rs` | stamp grinder |
 | `crates/libs/rns-transport/src/stamp_parts/grind_tests.rs` | stamp grinder |
 | `crates/libs/rns-transport/src/stamp_parts/policy.rs` | stamp policy, announce receive |
 | `crates/libs/rns-transport/src/stamp_parts/policy_tests.rs` | stamp policy |
 | `crates/libs/rns-transport/src/stamp_parts/tab.rs` | stamp math |
 | `crates/libs/rns-transport/src/stamp_parts/target.rs` | stamp math |
-| `crates/libs/rns-transport/src/stamp_parts/tests.rs` | stamp math, stamp grinder |
+| `crates/libs/rns-transport/src/stamp_parts/tests.rs` | stamp math, stamp grinder, announce receive |
 | `crates/libs/rns-transport/src/stamp_parts/value.rs` | stamp math, stamp grinder |
 | `crates/libs/rns-transport/src/transport/announce.rs` | announce receive |
 | `crates/libs/rns-transport/src/transport/announce_parts/remote_link_costs.rs` | announce receive |
@@ -115,6 +115,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/tests/announce_admission_usage_probe.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/announce_emitted_api.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/announce_emitted_probe.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/announce_stamp_receive_robustness_probe.rs` | announce receive |
 | `crates/libs/rns-transport/tests/announce_stamp_receive_usage_probe.rs` | announce receive |
 | `crates/libs/rns-transport/tests/destination_desc_api.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/dial_failure_reason_contract_probe.rs` | stamp policy |
@@ -351,6 +352,16 @@ pin so `other_config.set_stamp_policy(` does not pin `config`, reads test
 attributes from code only, and holds `.github/workflows/ci.yml` to a
 `cargo test -p coyote-rns-transport --tests` step without `--all-features`,
 the only gate of the `python_1_6_2()` default pin.
+The scanner then holds every production site to
+`set_stamp_policy(StampPolicy::disabled())`, bare or path-qualified, treats
+the item after a test-only `#[cfg(...)]` (`test`, or an `all(...)` with a
+test-only argument such as `all(test, unix)`) as test code while
+`any(unix, test)` code stays scanned, and no longer counts `<` and `>` as
+brackets when ending a braceless item, so a shift in a `#[cfg(test)] const`
+cannot hide the production site after it. The `Fork publish and
+release-docs contracts` step of `.github/workflows/ci.yml` and
+`.github/workflows/ci-full.yml` runs `stamp_policy_pins` and
+`stamp_policy_legacy_feature`.
 
 Fork commits `428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b` and `ee251ad7`: R5, announce receive.
 Received RNS 1.6.2 announce stamps (`RNS/Identity.py:840-897` at Python
@@ -395,6 +406,13 @@ rule, and every site that removes a path or sweeps the costs applies it:
 the path table clear on a shared-instance disconnect and the periodic
 `handle_cleanup`; a cost is kept while its destination has a path or an output
 destination, and forgotten once it has neither.
+`process_announce` records a cost only after the signature, blackhole and
+identity-drift checks, which already run first, and once its path decision is
+made, through `record_announced_link_cost`: only while the destination has a
+path or an output destination, so a refused announce for an unknown
+destination inserts nothing, while a path response or a refused refresh of a
+known destination still records. An announce whose path is accepted registers
+the output destination.
 `src/transport/tests_parts/remote_link_cost_retention.rs` and
 `src/transport/tests_parts/remote_link_cost_retention_sites.rs` pin the rule
 at each of those sites, the stale path through `handle_cleanup` itself.
@@ -404,7 +422,15 @@ A `RnsError::InvalidArgument` the validator returns for the policy's own
 cost is logged at error as a configuration fault by `is_policy_cost_fault` in
 `stamp_admission.rs`, without a protocol violation against the peer
 interface; the `StampPolicy` builders keep the cost in range, so only that
-function's unit test reaches the branch. The fixture generator adds
+function's unit test reaches the branch. That range is one function,
+`stamp::cost_in_range` in `src/stamp_parts/cost.rs`, shared by the policy
+builders, the grinder, `validate_with_cost` and `stamp_admission.rs`.
+A stamp drop before the queue happens ahead of the ingress announce limiter,
+in Python's order (`RNS/Identity.py:891-897`), so it neither counts toward the
+interface's ingress burst nor records a protocol violation;
+`announce_stamp_enforcement.rs` pins that. Python also caches invalid announce
+hashes (`RNS/Identity.py:709-722`); that cache is left to a later change and
+the crate README's divergence register records it. The fixture generator adds
 the `understamped`, `extended-flag`, `lxmf-msgpack` and `over-cap` (link
 cost integer byte `0x65`) announce cases with Python's unenforced validation
 result per case, writing `null` for `None` and `""` for empty bytes;
@@ -413,8 +439,13 @@ result per case, writing `null` for `None` and `""` for empty bytes;
 the validator and the transport to them, with the expected status read from
 Python's enforced verdict. The adopted probe
 `tests/announce_stamp_receive_usage_probe.rs` drives the same cases through
-the public API over real TCP, plus two live Python 1.6.2 tests ignored
-without the checkout. The stamp receive lives in this crate only: the
+the public API over real TCP, sending the valid stamped announce after each
+dropped one on the same stream, plus two live Python 1.6.2 tests ignored
+without the checkout. The adopted probe
+`tests/announce_stamp_receive_robustness_probe.rs` checks over real TCP that
+a valid stamp is stripped under every policy mode and that hostile frames on
+one stream do not stop the next valid stamped announce being learned. The
+stamp receive lives in this crate only: the
 `rns-core` twin of `AnnounceInfo` and `DestinationAnnounce::validate`
 (`crates/libs/rns-core/src/destination_parts/module_core.rs`), which
 `rns-embedded-mininode` uses, neither decodes nor strips the block, so a

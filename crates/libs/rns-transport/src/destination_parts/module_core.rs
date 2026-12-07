@@ -170,7 +170,7 @@ impl DestinationAnnounce {
             return Err(RnsError::PacketError);
         }
         let required_cost = required_cost.unwrap_or(DESTINATION_COST);
-        if !(0.0..=f64::from(STAMP_COST_CAP)).contains(&required_cost) {
+        if !cost_in_range(required_cost) {
             return Err(RnsError::InvalidArgument);
         }
 

@@ -1451,7 +1451,10 @@ app data is an empty slice, where Python hands on `None`.
 When the policy `enforces()`, an announce with no known-format block or with a
 stamp below `destination_cost()` is dropped before it reaches the path table
 (`RNS/Identity.py:891-897`), with a debug log naming the destination and the
-reason. A cached path announce restored by
+reason. Before the queue the stamp check runs ahead of the ingress announce
+limiter, in Python's order, so a stamp drop neither counts toward the
+interface's ingress burst nor records a protocol violation against it. A
+cached path announce restored by
 `restore_reticulum_path_table` is never dropped for its stamp, even when it
 was cached under a policy that did not enforce stamps, as Python restores its
 path table without validating announces again (`RNS/Transport.py:579-600`).
@@ -1462,18 +1465,23 @@ destination.
 accepted announce carried with a valid stamp, like `Identity.recall_link_cost`
 (`RNS/Identity.py:202-211`). An accepted announce without a valid stamp clears
 it, as `Identity.remember` does (`RNS/Identity.py:109-124`), and so does
-`Transport::deregister_destination`. Python persists the cost with its known
+`Transport::deregister_destination`. An announce records or clears its cost
+only after its signature, blackhole and identity-drift checks pass, and only
+when its path is accepted or the destination already has a path or a
+registered output destination: a path response or a refused path refresh for
+a known destination records, and a refused announce for an unknown
+destination inserts nothing. Python persists the cost with its known
 destinations; here it is kept in memory only, so after a restart it is `None`
 until the destination announces again. Otherwise one rule decides how long the
 cost is kept: while the destination has a path or a registered output
-destination. An accepted announce registers the output destination. Every site
+destination. An announce whose path is accepted registers the output
+destination. Every site
 that removes a path or sweeps the costs applies that rule: `expire_path`,
 `expire_paths_via`, `expire_paths_for_identity` (run by
 `set_identity_blackholed`), `handle_link_table_cleanup`, `handle_check_links`,
 the path table clear on a shared-instance disconnect and the periodic
 `handle_cleanup`. Each keeps the cost of an announced destination and forgets
-only a cost whose destination has neither left, so the periodic cleanup also
-forgets one recorded from an announce whose path was refused. The cost is the
+only a cost whose destination has neither left. The cost is the
 announced one, anywhere in `0.0..=100.0` (`STAMP_COST_CAP`); a caller grinding
 a link request stamp for the destination clamps it to `LINK_COST_CAP` first.
 
@@ -1718,6 +1726,14 @@ parity ledger; the `docs/status/*` matrices are not updated per fork task.
   `Transport.DESTINATION_COST` when the interface sets none
   (`RNS/Identity.py:801-803`, `RNS/Interfaces/Interface.py:396-399`, at
   RNS 1.6.2, commit `88bbf939`).
+- An announce dropped for its stamp before the queue never reaches the
+  ingress announce limiter, the order Python checks in
+  (`RNS/Identity.py:891-897`), so a flood of unstamped or under-stamped
+  announces costs one signature and stamp check each without counting
+  toward the interface's ingress burst. Python also remembers the packet
+  hashes of up to 384 invalid announces and skips them on sight
+  (`RNS/Identity.py:709-722`, at RNS 1.6.2, commit `88bbf939`); this crate
+  has no such cache yet and validates every repeat.
 - The stamp receive above lives in this crate only. The workspace crate
   `rns-core` (`crates/libs/rns-core/src/destination_parts/module_core.rs`)
   has its own `AnnounceInfo`

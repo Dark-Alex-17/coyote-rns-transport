@@ -1,4 +1,10 @@
-use super::{COST_FP, MAX_COST_FP};
+use super::{COST_FP, MAX_COST_FP, STAMP_COST_CAP};
+
+/// Whether `cost` is a stamp cost Python accepts: `0..=STAMP_COST_CAP`, never NaN.
+#[must_use]
+pub fn cost_in_range(cost: f64) -> bool {
+    (0.0..=f64::from(STAMP_COST_CAP)).contains(&cost)
+}
 
 /// Fixed-point form of `cost`: `floor(cost * 256 + 0.5)` clamped to `0..=MAX_COST_FP`
 /// (`RNS/Stamps.py:915-917`).

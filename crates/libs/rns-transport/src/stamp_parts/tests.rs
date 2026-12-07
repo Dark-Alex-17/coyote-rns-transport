@@ -34,6 +34,16 @@ fn fixed_point_costs_above_the_cap_have_no_target() {
 }
 
 #[test]
+fn cost_in_range_holds_costs_to_zero_through_the_cap() {
+    for cost in [0.0, 23.5, f64::from(STAMP_COST_CAP)] {
+        assert!(cost_in_range(cost), "{cost}");
+    }
+    for cost in [f64::NAN, -0.1, f64::from(STAMP_COST_CAP) + 0.1, f64::INFINITY] {
+        assert!(!cost_in_range(cost), "{cost}");
+    }
+}
+
+#[test]
 fn integer_costs_target_a_power_of_two() {
     for cost in 1..=STAMP_COST_CAP {
         let mut expected = [0_u8; 32];

@@ -40,8 +40,8 @@ pub use announce_ext::{
     AnnounceStampExt, ANNOUNCE_EXT_LENGTH, ANNOUNCE_EXT_MARKER, DESTINATION_COST,
 };
 pub use cost::{
-    cost_from_bytes, cost_from_fp, cost_to_bytes, cost_to_fp, fp_from_bytes, fp_to_bytes,
-    quantize_cost,
+    cost_from_bytes, cost_from_fp, cost_in_range, cost_to_bytes, cost_to_fp, fp_from_bytes,
+    fp_to_bytes, quantize_cost,
 };
 pub use grind::{
     generate_stamp, CancelToken, GrindError, GrindOptions, GrindOutcome, StampLength, MAX_WORKERS,

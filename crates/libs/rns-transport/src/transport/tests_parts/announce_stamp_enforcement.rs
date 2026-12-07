@@ -45,6 +45,32 @@ async fn feed_stamped_fixture(transport: &Transport, iface: AddressHash, packet:
     handle_announce(packet, handler.lock().await, iface, crate::iface::IfaceSource::None).await;
 }
 
+/// `prefix` followed by a known-format stamp block announcing link cost 12.5. Its stamp
+/// is filler, valid only under a policy whose announce cost is 0.0.
+fn cost_zero_stamped_app_data(prefix: &[u8]) -> Vec<u8> {
+    let mut app_data = prefix.to_vec();
+    app_data.extend_from_slice(&[0xC1, 0x00]);
+    app_data.extend_from_slice(&[0x5a; 14]);
+    app_data.extend_from_slice(&[0x80, 12]);
+    app_data
+}
+
+fn cost_zero_policy() -> StampPolicy {
+    StampPolicy::python_1_6_2().enforce(false).with_destination_cost(0.0).expect("cost 0.0")
+}
+
+async fn protocol_violations(transport: &Transport, iface: AddressHash) -> u64 {
+    transport
+        .iface_manager()
+        .lock()
+        .await
+        .traffic_snapshots()
+        .into_iter()
+        .find(|snapshot| snapshot.address == iface)
+        .expect("interface snapshot")
+        .protocol_violations
+}
+
 #[tokio::test]
 async fn enforcing_policy_drops_unstamped_and_understamped_announces() {
     let (transport, iface) = stamp_policy_transport(StampPolicy::python_1_6_2()).await;
@@ -202,6 +228,87 @@ async fn link_cost_is_recorded_for_path_responses_and_refused_paths() {
 
     transport.deregister_destination(&destination).await;
     assert_eq!(transport.remote_link_cost(&destination).await, None);
+}
+
+#[tokio::test]
+async fn a_stamp_drop_before_the_queue_records_no_protocol_violation() {
+    let (transport, iface) = stamp_policy_transport(StampPolicy::python_1_6_2()).await;
+    for name in ["unstamped", "understamped", "extended-flag", "over-cap"] {
+        let (_, packet) = stamp_fixture_announce(name);
+        let handler = transport.get_handler();
+        let admitted = super::announce::admit_announce_before_queue(
+            &packet,
+            &handler,
+            iface,
+            crate::iface::IfaceSource::None,
+        )
+        .await;
+        assert!(!admitted, "{name}");
+        assert_eq!(protocol_violations(&transport, iface).await, 0, "{name}");
+    }
+
+    let (case, _) = stamp_fixture_announce("stamped");
+    let mut raw = stamp_fixture_hex(&case["raw"]);
+    let last = raw.len() - 1;
+    raw[last] ^= 0x01;
+    let tampered = Packet::from_bytes(&raw).expect("still a packet");
+    let handler = transport.get_handler();
+    let admitted = super::announce::admit_announce_before_queue(
+        &tampered,
+        &handler,
+        iface,
+        crate::iface::IfaceSource::None,
+    )
+    .await;
+    assert!(!admitted);
+    assert_eq!(protocol_violations(&transport, iface).await, 1, "a bad signature still counts");
+}
+
+#[tokio::test]
+async fn a_refused_announce_for_an_unknown_destination_records_no_link_cost() {
+    let (transport, iface) = stamp_policy_transport(cost_zero_policy()).await;
+    let local = transport
+        .add_destination(PrivateIdentity::new_from_rand(OsRng), DestinationName::new("probe", "local"))
+        .await;
+    let packet =
+        local.lock().await.announce(OsRng, Some(&cost_zero_stamped_app_data(b"own"))).expect("announce");
+    feed_stamped_fixture(&transport, iface, &packet).await;
+    assert!(!transport.has_path(&packet.destination).await, "a local destination's path is refused");
+    assert_eq!(transport.remote_link_cost(&packet.destination).await, None);
+    assert!(transport.get_handler().lock().await.remote_link_costs.is_empty());
+
+    let mut remote = SingleInputDestination::new(
+        PrivateIdentity::new_from_rand(OsRng),
+        DestinationName::new("probe", "remote"),
+    );
+    let packet = remote.announce(OsRng, Some(&cost_zero_stamped_app_data(b"remote"))).expect("announce");
+    feed_stamped_fixture(&transport, iface, &packet).await;
+    assert_eq!(transport.remote_link_cost(&packet.destination).await, Some(12.5), "control");
+}
+
+#[tokio::test]
+async fn a_valid_stamp_is_stripped_from_a_ratchet_announce() {
+    // The Python fixture announces carry no ratchet and a stamp valid at the default
+    // cost cannot be ground here, so the ratchet branch runs under announce cost 0.0.
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (transport, iface) = stamp_policy_transport(cost_zero_policy()).await;
+    let mut announce_rx = transport.recv_announces().await;
+    let mut destination = SingleInputDestination::new(
+        PrivateIdentity::new_from_rand(OsRng),
+        DestinationName::new("probe", "ratchet-stamp"),
+    );
+    destination.enable_ratchets(temp.path().join("ratchets")).expect("enable ratchets");
+    let packet = destination
+        .announce(OsRng, Some(&cost_zero_stamped_app_data(b"ratchet")))
+        .expect("announce");
+    let packet = Packet::from_bytes(&packet.to_bytes().expect("bytes")).expect("parse");
+
+    feed_stamped_fixture(&transport, iface, &packet).await;
+
+    let event = announce_rx.try_recv().expect("ratchet announce is accepted");
+    assert!(event.ratchet.is_some(), "the announce carries a ratchet");
+    assert_eq!(event.app_data.as_slice(), b"ratchet", "stamp block stripped");
+    assert_eq!(transport.remote_link_cost(&packet.destination).await, Some(12.5));
 }
 
 #[tokio::test]

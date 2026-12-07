@@ -2,7 +2,7 @@ use std::num::NonZeroUsize;
 use std::time::Duration;
 
 use super::grind::clamp_workers;
-use super::{GrindOptions, DESTINATION_COST, LINK_COST_CAP, STAMP_COST_CAP};
+use super::{cost_in_range, GrindOptions, DESTINATION_COST, LINK_COST_CAP, STAMP_COST_CAP};
 
 /// Shortest stamp generation timeout; shorter ones are raised to it, as Python does for
 /// `lr_stamp_timeout` and `pr_stamp_timeout` (`RNS/Reticulum.py:575`, `:579`).
@@ -276,7 +276,7 @@ impl StampPolicy {
 }
 
 fn checked_cost(cost: f64) -> Result<f64, StampPolicyError> {
-    if (0.0..=f64::from(STAMP_COST_CAP)).contains(&cost) {
+    if cost_in_range(cost) {
         Ok(cost)
     } else {
         Err(StampPolicyError::InvalidCost(cost))

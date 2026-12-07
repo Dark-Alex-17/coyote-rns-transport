@@ -128,7 +128,6 @@ async fn process_announce<'a>(
             return handler;
         }
     }
-    handler.record_remote_link_cost(packet.destination, announce.link_cost);
     let ratchet = announce.ratchet;
     if let Some(ratchet_bytes) = ratchet {
         if let Some(store) = handler.ratchet_store.as_mut() {
@@ -293,6 +292,7 @@ async fn process_announce<'a>(
             packet.destination
         );
     }
+    handler.record_announced_link_cost(packet.destination, announce.link_cost);
 
     let name_hash = {
         let destination = destination.lock().await;

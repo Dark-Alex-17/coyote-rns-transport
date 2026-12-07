@@ -127,6 +127,7 @@ impl fmt::Display for DestinationDesc {
 
 pub type DestinationAnnounce = Packet;
 
+#[non_exhaustive]
 pub struct AnnounceInfo<'a> {
     pub destination: SingleOutputDestination,
     /// The announced app data, without its stamp block when the stamp is valid at the

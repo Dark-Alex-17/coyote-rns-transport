@@ -1466,12 +1466,16 @@ it, as `Identity.remember` does (`RNS/Identity.py:109-124`), and so does
 destinations; here it is kept in memory only, so after a restart it is `None`
 until the destination announces again. Otherwise one rule decides how long the
 cost is kept: while the destination has a path or a registered output
-destination. An accepted announce registers the output destination, so
-expiring, timing out or clearing the path (`expire_path`, `expire_paths_via`,
-the stale-path cleanup, the path table clear on a shared-instance disconnect)
-keeps the cost of an announced destination and forgets only a cost whose
-destination has neither left; the periodic cleanup forgets those too, such as
-one recorded from an announce whose path was refused.
+destination. An accepted announce registers the output destination. Every site
+that removes a path or sweeps the costs applies that rule: `expire_path`,
+`expire_paths_via`, `expire_paths_for_identity` (run by
+`set_identity_blackholed`), `handle_link_table_cleanup`, `handle_check_links`,
+the path table clear on a shared-instance disconnect and the periodic
+`handle_cleanup`. Each keeps the cost of an announced destination and forgets
+only a cost whose destination has neither left, so the periodic cleanup also
+forgets one recorded from an announce whose path was refused. The cost is the
+announced one, anywhere in `0.0..=100.0` (`STAMP_COST_CAP`); a caller grinding
+a link request stamp for the destination clamps it to `LINK_COST_CAP` first.
 
 `TransportConfig::set_storage_path` takes the Reticulum storage root, the
 directory Python calls `storage`. Stamps belong at
@@ -1714,6 +1718,14 @@ parity ledger; the `docs/status/*` matrices are not updated per fork task.
   `Transport.DESTINATION_COST` when the interface sets none
   (`RNS/Identity.py:801-803`, `RNS/Interfaces/Interface.py:396-399`, at
   RNS 1.6.2, commit `88bbf939`).
+- The stamp receive above lives in this crate only. The workspace crate
+  `rns-core` (`crates/libs/rns-core/src/destination_parts/module_core.rs`)
+  has its own `AnnounceInfo`
+  and `DestinationAnnounce::validate`, which neither decode nor strip the
+  stamp block, and `rns-embedded-mininode` validates with it, so a stamped
+  announce received there keeps the 18 bytes in its app data and is never
+  enforced. Python decodes, strips and enforces the block on every receiver
+  (`RNS/Identity.py:848-897`, at RNS 1.6.2, commit `88bbf939`).
 
 Not divergences:
 

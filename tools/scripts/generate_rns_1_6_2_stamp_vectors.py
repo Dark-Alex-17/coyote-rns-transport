@@ -235,7 +235,15 @@ def announce_case_modes(destination, material: bytes) -> dict:
         "extended": [(RNS.Transport, "STAMP_DESTINATIONS", True),
                      (destination_module, "cost_to_bytes",
                       lambda cost: bytes([cost_to_bytes(cost)[0] | 0x80, cost_to_bytes(cost)[1]]))],
+        # A link cost of 101, above `STAMP_COST_CAP`, with the reserved bit clear (`RNS/Identity.py:862`).
+        "over-cap": [(RNS.Transport, "STAMP_DESTINATIONS", True),
+                     (destination_module, "cost_to_bytes", lambda cost: bytes([0x65, cost_to_bytes(cost)[1]]))],
     }
+
+
+def hex_or_none(data):
+    """Hex of `data`, keeping Python's `None` and `b""` apart as `null` and `""`."""
+    return None if data is None else data.hex()
 
 
 def announce_vectors(extra: list) -> tuple:
@@ -265,7 +273,8 @@ def announce_vectors(extra: list) -> tuple:
                                      ("unstamped", b"rns16 vector app data", "unstamped"),
                                      ("understamped", b"rns16 vector app data", "understamped"),
                                      ("extended-flag", b"rns16 vector app data", "extended"),
-                                     ("lxmf-msgpack", lxmf_app_data, "stamped")):
+                                     ("lxmf-msgpack", lxmf_app_data, "stamped"),
+                                     ("over-cap", b"rns16 vector app data", "over-cap")):
             with contextlib.ExitStack() as mode_stack:
                 for owner, attribute, value in modes[mode]:
                     mode_stack.enter_context(patched(owner, attribute, value))
@@ -276,10 +285,10 @@ def announce_vectors(extra: list) -> tuple:
             if unenforced is not True:
                 raise ValueError(f"RNS.Identity rejected the {name} announce without stamp enforcement")
             cases.append({"name": name, "raw": packet.raw.hex(), "data": packet.data.hex(),
-                          "app_data": app_data.hex() if app_data else None,
+                          "app_data": hex_or_none(app_data),
                           "context_flag": packet.context_flag, "python_validate_announce": verdict,
                           "python_unenforced": {
-                              "app_data": result["app_data"].hex() if result["app_data"] else None,
+                              "app_data": hex_or_none(result["app_data"]),
                               "stamp_value": result["stamp_value"], "lr_cost": result["lr_cost"]}})
     # Sliced where Python's validate_announce reads them: the random hash after the public
     # key and name hash (`RNS/Identity.py:819`), the ext payload last (`:849`).

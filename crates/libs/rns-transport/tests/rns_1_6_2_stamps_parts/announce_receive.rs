@@ -11,8 +11,30 @@ use serde_json::Value;
 
 use super::{bytes, fixture, number};
 
+/// App data as the fixture records it: `null` is Python's `None` and `""` is `b""`; the
+/// crate hands on either as empty app data.
 fn optional_bytes(value: &Value) -> Vec<u8> {
-    value.as_str().map_or_else(Vec::new, |text| hex::decode(text).expect("app_data hex"))
+    match value {
+        Value::Null => Vec::new(),
+        Value::String(text) => hex::decode(text).expect("app_data hex"),
+        other => panic!("app_data is null or a hex string, got {other}"),
+    }
+}
+
+/// The status the crate reports for the verdict Python's enforcing `validate_announce`
+/// returned, with the value Python measured when it rejected the stamp as insufficient.
+fn expected_status(case: &Value) -> AnnounceStampStatus {
+    let verdict = &case["python_validate_announce"];
+    if *verdict == Value::Bool(true) {
+        return AnnounceStampStatus::Valid;
+    }
+    match verdict.as_str() {
+        Some("no_stamp") => AnnounceStampStatus::Unstamped,
+        Some("invalid_stamp") => AnnounceStampStatus::Insufficient(
+            case["python_unenforced"]["stamp_value"].as_f64().expect("insufficient stamp value"),
+        ),
+        _ => panic!("unexpected python_validate_announce {verdict} in {}", case["name"]),
+    }
 }
 
 fn case<'a>(announce: &'a Value, name: &str) -> &'a Value {
@@ -43,16 +65,7 @@ fn received_announces_match_python_validate_announce() {
         assert_eq!(info.app_data, optional_bytes(&python["app_data"]), "{name} app_data");
         assert_eq!(info.stamp_value, python["stamp_value"].as_f64(), "{name} stamp_value");
         assert_eq!(info.link_cost, python["lr_cost"].as_f64(), "{name} link_cost");
-
-        let expected_status = match name {
-            "stamped" | "stamped-no-app-data" | "lxmf-msgpack" => AnnounceStampStatus::Valid,
-            "unstamped" | "extended-flag" => AnnounceStampStatus::Unstamped,
-            "understamped" => AnnounceStampStatus::Insufficient(
-                python["stamp_value"].as_f64().expect("understamped value"),
-            ),
-            other => panic!("unexpected announce case {other}"),
-        };
-        assert_eq!(info.stamp_status(), expected_status, "{name} status");
+        assert_eq!(info.stamp_status(), expected_status(case), "{name} status");
 
         let default = DestinationAnnounce::validate(&packet).expect("default cost validates");
         let at_default = DestinationAnnounce::validate_with_cost(&packet, Some(DESTINATION_COST))
@@ -137,10 +150,11 @@ fn a_zero_required_cost_accepts_any_known_format_block() {
         assert_eq!(info.stamp_status(), AnnounceStampStatus::Valid, "{name}");
         assert_eq!(info.app_data, optional_bytes(&case["app_data"]), "{name}");
     }
-    for name in ["unstamped", "extended-flag"] {
+    for name in ["unstamped", "extended-flag", "over-cap"] {
         let packet = announce_packet(case(announce, name));
         let info = DestinationAnnounce::validate_with_cost(&packet, Some(0.0)).expect(name);
         assert_eq!(info.stamp_status(), AnnounceStampStatus::Unstamped, "{name}");
+        assert_eq!(info.link_cost, None, "{name}");
     }
 }
 

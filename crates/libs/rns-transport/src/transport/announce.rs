@@ -8,7 +8,7 @@ use crate::packet::{Header, HeaderType, PropagationType};
 mod remote_link_costs;
 #[path = "announce_parts/stamp_admission.rs"]
 mod stamp_admission;
-use stamp_admission::{admission_context, validate_admitted_announce};
+use stamp_admission::{admission_context, is_policy_cost_fault, validate_admitted_announce};
 
 /// Identity-drift invariant (issue #517), matching reference Reticulum's
 /// `Identity.validate_announce`: the ONLY cross-announce binding for a
@@ -53,6 +53,7 @@ pub(super) async fn admit_announce_before_queue(
     let announce = match validate_admitted_announce(&stamp_policy, packet) {
         Ok(Some(result)) => result,
         Ok(None) => return false,
+        Err(err) if is_policy_cost_fault(&stamp_policy, &err) => return false,
         Err(err) => {
             iface_manager
                 .lock()
@@ -378,6 +379,7 @@ pub(super) async fn handle_announce<'a>(
     let announce = match validate_admitted_announce(handler.config.stamp_policy(), packet) {
         Ok(Some(result)) => result,
         Ok(None) => return,
+        Err(err) if is_policy_cost_fault(handler.config.stamp_policy(), &err) => return,
         Err(err) => {
             log::trace!(
                 "[transport] announce validate failed dst={} err={:?}",
@@ -413,6 +415,7 @@ pub(super) async fn handle_ingress_limited_announce<'a>(
     let announce = match validate_admitted_announce(handler.config.stamp_policy(), packet) {
         Ok(Some(result)) => result,
         Ok(None) => return,
+        Err(err) if is_policy_cost_fault(handler.config.stamp_policy(), &err) => return,
         Err(err) => {
             log::warn!(
                 "dropping ingress-limited announce for {} after revalidate failure: {:?}",

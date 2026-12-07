@@ -47,6 +47,7 @@ The `announce receive` patch is fork commits `428bac07`, `996becef`,
 | `crates/apps/reticulumd/src/bin/reticulumd/bootstrap_transport.rs` | stamp policy |
 | `crates/apps/reticulumd/tests/fork_publish_contract_parts/ledger_contract.rs` | ci macos runner |
 | `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/release_0_18_5_probe.rs` | ci macos runner |
+| `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/request_layer_api_docs.rs` | announce receive |
 | `crates/apps/reticulumd/tests/fuzz_campaign_contract.rs` | announce receive |
 | `crates/apps/reticulumd/tests/stamp_policy_legacy_feature.rs` | stamp policy |
 | `crates/apps/reticulumd/tests/stamp_policy_pins.rs` | stamp policy |
@@ -106,6 +107,7 @@ The `announce receive` patch is fork commits `428bac07`, `996becef`,
 | `crates/libs/rns-transport/src/transport/tests.rs` | announce receive |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_stamp_enforcement.rs` | announce receive |
 | `crates/libs/rns-transport/src/transport/tests_parts/remote_link_cost_retention.rs` | announce receive |
+| `crates/libs/rns-transport/src/transport/tests_parts/remote_link_cost_retention_sites.rs` | announce receive |
 | `crates/libs/rns-transport/src/transport/tests_parts/two_transport_loopback_requests_isolation.rs` | announce receive |
 | `crates/libs/rns-transport/tests/announce_admission_mixed_iface_probe.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/announce_admission_reconnect_probe.rs` | stamp policy |
@@ -113,6 +115,7 @@ The `announce receive` patch is fork commits `428bac07`, `996becef`,
 | `crates/libs/rns-transport/tests/announce_admission_usage_probe.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/announce_emitted_api.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/announce_emitted_probe.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/announce_stamp_receive_usage_probe.rs` | announce receive |
 | `crates/libs/rns-transport/tests/destination_desc_api.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/dial_failure_reason_contract_probe.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/link_activation_max_timeout_probe.rs` | stamp policy |
@@ -342,6 +345,12 @@ cleanup pin its reason.
 The sixth commit, `2be1864d`, states the scanner's reach: sites outside the
 scanned roots are not checked and rely on the `test-harness-legacy-stamps`
 default or a pin set by hand.
+The scanner then counts production `TransportConfig::default(` sites with
+the `TransportConfig::new(` ones, requires no identifier byte before a bound
+pin so `other_config.set_stamp_policy(` does not pin `config`, reads test
+attributes from code only, and holds `.github/workflows/ci.yml` to a
+`cargo test -p coyote-rns-transport --tests` step without `--all-features`,
+the only gate of the `python_1_6_2()` default pin.
 
 Fork commits `428bac07`, `996becef`, `4285db02`, `2be1864d` and `a0a4672b`: R5, announce receive.
 Received RNS 1.6.2 announce stamps (`RNS/Identity.py:840-897` at Python
@@ -376,20 +385,41 @@ validating (`RNS/Transport.py:579-600`). `remote_link_costs` on
 keeps each destination's announced link cost in memory, set or cleared on
 every accepted announce as `Identity.remember` does
 (`RNS/Identity.py:109-124`), cleared by `deregister_destination`, and read
-through the new `Transport::remote_link_cost`. The path expiry sites in
-`src/transport/jobs_parts/link_table_cleanup.rs`,
-`src/transport/jobs_parts/link_maintenance.rs` and
-`src/transport/links_parts/transport_sections/close_channel.rs`, the path
-table clear in `shared_instance_reconnect.rs` and the periodic cleanup in
-`src/transport/jobs.rs` share one rule: a cost is kept while its destination
-has a path or an output destination, and forgotten once it has neither.
-`src/transport/tests_parts/remote_link_cost_retention.rs` pins the rule at
-each kind of path removal. The fixture generator adds
-the `understamped`, `extended-flag` and `lxmf-msgpack` announce cases with
-Python's unenforced validation result per case;
+through the new `Transport::remote_link_cost`, whose rustdoc states the
+stored cost ranges over `0.0..=100.0` and must be clamped to `LINK_COST_CAP`
+before grinding a link request stamp. One predicate,
+`has_path_or_output_destination` in `remote_link_costs.rs`, is the retention
+rule, and every site that removes a path or sweeps the costs applies it:
+`expire_path`, `expire_paths_via`, `expire_paths_for_identity` (run by
+`set_identity_blackholed`), `handle_link_table_cleanup`, `handle_check_links`,
+the path table clear on a shared-instance disconnect and the periodic
+`handle_cleanup`; a cost is kept while its destination has a path or an output
+destination, and forgotten once it has neither.
+`src/transport/tests_parts/remote_link_cost_retention.rs` and
+`src/transport/tests_parts/remote_link_cost_retention_sites.rs` pin the rule
+at each of those sites, the stale path through `handle_cleanup` itself.
+`AnnounceInfo` is `#[non_exhaustive]`, registered in
+`crates/apps/reticulumd/tests/fork_release_docs_contract_parts/request_layer_api_docs.rs`.
+A `RnsError::InvalidArgument` the validator returns for the policy's own
+cost is logged at error as a configuration fault by `is_policy_cost_fault` in
+`stamp_admission.rs`, without a protocol violation against the peer
+interface; the `StampPolicy` builders keep the cost in range, so only that
+function's unit test reaches the branch. The fixture generator adds
+the `understamped`, `extended-flag`, `lxmf-msgpack` and `over-cap` (link
+cost integer byte `0x65`) announce cases with Python's unenforced validation
+result per case, writing `null` for `None` and `""` for empty bytes;
 `tests/rns_1_6_2_stamps_parts/announce_receive.rs` and
 `src/transport/tests_parts/announce_stamp_enforcement.rs` hold the decoder,
-the validator and the transport to them.
+the validator and the transport to them, with the expected status read from
+Python's enforced verdict. The adopted probe
+`tests/announce_stamp_receive_usage_probe.rs` drives the same cases through
+the public API over real TCP, plus two live Python 1.6.2 tests ignored
+without the checkout. The stamp receive lives in this crate only: the
+`rns-core` twin of `AnnounceInfo` and `DestinationAnnounce::validate`
+(`crates/libs/rns-core/src/destination_parts/module_core.rs`), which
+`rns-embedded-mininode` uses, neither decodes nor strips the block, so a
+stamped announce received there keeps the 18 bytes and is never enforced;
+the crate README's divergence register records it.
 
 ## 0.18.5 (upstream 0.14.0)
 

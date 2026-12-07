@@ -89,20 +89,16 @@ async fn shared_instance_disconnect_keeps_the_link_cost_only_for_an_output_desti
 }
 
 #[tokio::test]
-async fn stale_path_timeout_keeps_the_link_cost_only_for_an_output_destination() {
-    let long_after = std::time::Instant::now() + Duration::from_secs(365 * 24 * 60 * 60);
+async fn stale_path_cleanup_keeps_the_link_cost_only_for_an_output_destination() {
     for keep_output in [true, false] {
-        let (transport, _, destination) = stamped_destination_with_cost(keep_output).await;
-        {
-            let handler = transport.get_handler();
-            let mut handler = handler.lock().await;
-            let removed = handler
-                .path_table
-                .remove_stale(long_after, |_| Some(crate::iface::InterfaceMode::Full));
-            assert_eq!(removed, 1);
-            handler.prune_remote_link_costs();
-        }
+        let (transport, iface, destination) = stamped_destination_with_cost(keep_output).await;
+        // `remove_stale` times out a path whose interface the manager no longer knows,
+        // whatever its age, which the periodic tick can be made to see without a clock.
+        assert!(transport.iface_manager().lock().await.stop_interface(iface));
 
+        super::jobs::handle_cleanup(transport.get_handler().lock().await).await;
+
+        assert!(!transport.has_path(&destination).await, "{keep_output}");
         let expected = keep_output.then(stamp_fixture_lr_cost);
         assert_eq!(transport.remote_link_cost(&destination).await, expected, "{keep_output}");
     }

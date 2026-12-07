@@ -1,5 +1,15 @@
 use super::*;
 
+/// The one retention rule for remembered link costs: a cost is kept while its
+/// destination has a path or a registered output destination.
+fn has_path_or_output_destination(
+    path_table: &PathTable,
+    outputs: &HashMap<AddressHash, Arc<Mutex<SingleOutputDestination>>>,
+    destination: &AddressHash,
+) -> bool {
+    path_table.get(destination).is_some() || outputs.contains_key(destination)
+}
+
 impl TransportHandler {
     /// Records the link request stamp cost from a destination's latest accepted
     /// announce, or forgets it when that announce carried no valid stamp, as Python's
@@ -30,7 +40,11 @@ impl TransportHandler {
         &mut self,
         destination: &AddressHash,
     ) {
-        if !self.is_known_destination(destination) {
+        if !has_path_or_output_destination(
+            &self.path_table,
+            &self.single_out_destinations,
+            destination,
+        ) {
             self.remote_link_costs.remove(destination);
         }
     }
@@ -41,13 +55,8 @@ impl TransportHandler {
     pub(in crate::transport) fn prune_remote_link_costs(&mut self) {
         let (path_table, outputs) = (&self.path_table, &self.single_out_destinations);
         self.remote_link_costs.retain(|destination, _| {
-            path_table.get(destination).is_some() || outputs.contains_key(destination)
+            has_path_or_output_destination(path_table, outputs, destination)
         });
-    }
-
-    fn is_known_destination(&self, destination: &AddressHash) -> bool {
-        self.path_table.get(destination).is_some()
-            || self.single_out_destinations.contains_key(destination)
     }
 
     pub(in crate::transport) fn remote_link_cost(&self, destination: &AddressHash) -> Option<f64> {
@@ -60,6 +69,13 @@ impl Transport {
     /// Python's `Identity.recall_link_cost` (`RNS/Identity.py:202-211`). `None` until a
     /// validly stamped announce arrives, after one without a valid stamp, and after
     /// [`deregister_destination`](Self::deregister_destination).
+    ///
+    /// The cost is the announced one, anywhere in `0.0..=100.0`
+    /// ([`STAMP_COST_CAP`](crate::stamp::STAMP_COST_CAP)). A caller grinding a link
+    /// request stamp for `destination` must clamp it to
+    /// [`LINK_COST_CAP`](crate::stamp::LINK_COST_CAP) first, the cap Python's
+    /// `Destination.set_link_cost` holds the announcing side to
+    /// (`RNS/Destination.py:417-423`).
     ///
     /// The cost is kept while the destination has a path or a registered output
     /// destination: removing its path, singly or in bulk, forgets the cost only when

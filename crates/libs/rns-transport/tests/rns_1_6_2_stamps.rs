@@ -177,16 +177,18 @@ fn vector_groups_for_later_consumers_are_well_formed() {
     let mut lr_cost_bytes = stamp::cost_to_bytes(number(announce, "lr_cost"));
     lr_cost_bytes.reverse();
     assert_eq!(ext[16..18], lr_cost_bytes, "announce ext carries the link cost low byte first");
+    let known = [Value::Bool(true), Value::from("no_stamp"), Value::from("invalid_stamp")];
+    let mut verdicts = Vec::new();
     for case in announce["cases"].as_array().expect("announce cases") {
         let name = case["name"].as_str().expect("announce case name");
-        let expected = match name {
-            "stamped" | "stamped-no-app-data" | "lxmf-msgpack" => Value::Bool(true),
-            "unstamped" | "extended-flag" => Value::from("no_stamp"),
-            "understamped" => Value::from("invalid_stamp"),
-            other => panic!("unexpected announce case {other}"),
-        };
-        assert_eq!(bytes(case, "data").ends_with(&ext), expected == Value::Bool(true), "{name}");
-        assert_eq!(case["python_validate_announce"], expected, "{name}");
+        let verdict = &case["python_validate_announce"];
+        assert!(known.contains(verdict), "{name}: unexpected verdict {verdict}");
+        let accepted = *verdict == Value::Bool(true);
+        assert_eq!(bytes(case, "data").ends_with(&ext), accepted, "{name}");
+        verdicts.push(verdict.clone());
+    }
+    for verdict in &known {
+        assert!(verdicts.contains(verdict), "no announce case with verdict {verdict}");
     }
 
     let path_request = &fixture["path_request"];

@@ -1,5 +1,6 @@
 use super::*;
 use crate::destination::{AnnounceInfo, AnnounceStampStatus};
+use crate::stamp::STAMP_COST_CAP;
 
 /// The stamp policy and interface manager, read under one handler lock that is
 /// released before the announce is validated.
@@ -8,6 +9,27 @@ pub(in crate::transport) async fn admission_context(
 ) -> (StampPolicy, Arc<Mutex<InterfaceManager>>) {
     let handler = handler_arc.lock().await;
     (handler.config.stamp_policy().clone(), handler.iface_manager.clone())
+}
+
+/// Whether `err` from [`validate_admitted_announce`] is the validator refusing our own
+/// announce stamp cost rather than anything the peer sent, logged as a configuration
+/// fault when it is. Such an announce is dropped without blaming its interface.
+pub(in crate::transport) fn is_policy_cost_fault(policy: &StampPolicy, err: &RnsError) -> bool {
+    is_cost_fault(policy.destination_cost(), err)
+}
+
+/// `StampPolicy`'s builders keep its costs in range, so this holds only if that check
+/// and the validator's ever disagree.
+fn is_cost_fault(cost: f64, err: &RnsError) -> bool {
+    let fault = matches!(err, RnsError::InvalidArgument)
+        && !(0.0..=f64::from(STAMP_COST_CAP)).contains(&cost);
+    if fault {
+        log::error!(
+            "stamp policy announce cost {cost} is outside 0..={STAMP_COST_CAP}; \
+             received announces cannot be validated until the configuration is fixed"
+        );
+    }
+    fault
 }
 
 /// Validates `packet` at the policy's announce stamp cost and applies the policy's
@@ -37,5 +59,23 @@ pub(in crate::transport) fn validate_admitted_announce<'a>(
             );
             Ok(None)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::stamp::DESTINATION_COST;
+
+    #[test]
+    fn only_an_out_of_range_cost_refused_as_an_argument_is_a_policy_fault() {
+        for cost in [f64::NAN, -1.0, f64::from(STAMP_COST_CAP) + 1.0, f64::INFINITY] {
+            assert!(is_cost_fault(cost, &RnsError::InvalidArgument), "{cost}");
+            assert!(!is_cost_fault(cost, &RnsError::IncorrectSignature), "{cost}");
+        }
+        for cost in [0.0, DESTINATION_COST, f64::from(STAMP_COST_CAP)] {
+            assert!(!is_cost_fault(cost, &RnsError::InvalidArgument), "{cost}");
+        }
+        assert!(!is_policy_cost_fault(&StampPolicy::python_1_6_2(), &RnsError::InvalidArgument));
     }
 }

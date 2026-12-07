@@ -20,7 +20,11 @@ fn stamp_fixture_announce(name: &str) -> (serde_json::Value, Packet) {
 }
 
 fn stamp_fixture_hex(value: &serde_json::Value) -> Vec<u8> {
-    value.as_str().map_or_else(Vec::new, |text| hex::decode(text).expect("hex"))
+    match value {
+        serde_json::Value::Null => Vec::new(),
+        serde_json::Value::String(text) => hex::decode(text).expect("hex"),
+        other => panic!("expected null or a hex string, got {other}"),
+    }
 }
 
 fn stamp_fixture_lr_cost() -> f64 {
@@ -46,7 +50,7 @@ async fn enforcing_policy_drops_unstamped_and_understamped_announces() {
     let (transport, iface) = stamp_policy_transport(StampPolicy::python_1_6_2()).await;
     let mut announce_rx = transport.recv_announces().await;
 
-    for name in ["unstamped", "understamped", "extended-flag"] {
+    for name in ["unstamped", "understamped", "extended-flag", "over-cap"] {
         let (_, packet) = stamp_fixture_announce(name);
         let admitted = super::announce::admit_announce_before_queue(
             &packet,

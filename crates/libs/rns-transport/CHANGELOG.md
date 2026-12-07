@@ -76,13 +76,17 @@ Removed) bullet of its own, marked as such.
   non-finite and above-cap inputs, and at least 80 chosen products run
   through Python's own value code), `rns_1_6_2_stamps_parts/python_verify.rs`
   (ignored without the checkout: Rust stamps accepted and an understamped
-  one rejected by the pinned Python validator) and
+  one rejected by the pinned Python validator),
   `tests/rns_1_6_2_stamps_probe.rs` (cost 0, clamping to the cap's
   single-bit target, above-cap peer cost bytes and workblock rounds;
   ignored without the checkout: fresh edge inputs equal in Rust and the
   pinned Python module imported from the checkout, empty material
   expanded included, the `--verify` dispatcher refusing unknown kinds and
-  understamped records, and `--check` rejecting a hand-edited fixture).
+  understamped records, and `--check` rejecting a hand-edited fixture) and
+  `tests/rns_1_6_2_stamps_sweep.rs` (ignored without the checkout: every
+  capped fixed-point target, every two-byte cost encoding, every half step
+  of the cost rounding and thousands of drawn stamps equal in Rust and the
+  pinned Python module).
 
 ### Changed
 

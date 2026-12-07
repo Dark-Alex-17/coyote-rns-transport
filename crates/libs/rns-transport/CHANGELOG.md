@@ -62,9 +62,12 @@ Removed) bullet of its own, marked as such.
   and `0xFE` resource request groups later changes consume),
   `stamp_parts/tests.rs` (the `TAB` assertions of `RNS/Stamps.py:909-913`,
   non-finite and above-cap inputs, and chosen products run through
-  Python's own value code) and `rns_1_6_2_stamps_parts/python_verify.rs`
+  Python's own value code), `rns_1_6_2_stamps_parts/python_verify.rs`
   (ignored without the checkout: Rust stamps accepted and an understamped
-  one rejected by the pinned Python validator).
+  one rejected by the pinned Python validator) and
+  `tests/rns_1_6_2_stamps_probe.rs` (cost 0, clamping, above-cap peer cost
+  bytes and workblock rounds; ignored without the checkout: fresh edge
+  inputs equal in Rust and the pinned Python module).
 
 ### Changed
 

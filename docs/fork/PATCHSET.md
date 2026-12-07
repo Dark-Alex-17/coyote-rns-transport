@@ -31,8 +31,8 @@ per fork task.
 Every file changed since the `0.18.5` release and the patch each change
 belongs to. Patch ids: R1 is ci macos runner, R2 is stamp math. The `ci
 macos runner` patch is fork commits `2e1cd507`, `2fd17928` and `6cc8c6e3`.
-The `stamp math` patch is fork commits `d4cfa857`, `f3e5e1e1` and
-`06da6014`.
+The `stamp math` patch is fork commits `d4cfa857`, `f3e5e1e1`, `06da6014`
+and `9287dd1b`.
 
 | File | Patch |
 | --- | --- |
@@ -53,6 +53,7 @@ The `stamp math` patch is fork commits `d4cfa857`, `f3e5e1e1` and
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps.rs` | stamp math |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/python_verify.rs` | stamp math |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_probe.rs` | stamp math |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_sweep.rs` | stamp math |
 | `crates/libs/test-support/fixtures/rns_1_6_2_stamps.json` | stamp math |
 | `docs/fork/PATCHSET.md` | ci macos runner, stamp math |
 | `tools/scripts/generate_rns_1_6_2_stamp_vectors.py` | stamp math |
@@ -81,7 +82,8 @@ slice the 0.18.5 section by its heading in the pins that are not the
 opening one, and drop the two no-`## Unreleased`-stub assertions the reopen
 retires.
 
-Fork commits `d4cfa857`, `f3e5e1e1` and `06da6014`: R2, stamp math.
+Fork commits `d4cfa857`, `f3e5e1e1`, `06da6014` and `9287dd1b`: R2, stamp
+math.
 Python Reticulum 1.6.2 network stamp math in a new `stamp` module
 (`src/stamp.rs` and its `stamp_parts/` children), the base the 1.6.2
 announce, path request, link request and discovery stamps build on.
@@ -118,6 +120,10 @@ ext payload and random hash from the Python packet; the stamp tests read
 their costs from the fixture, and the probe checks where `RNS` was imported
 from, pins the cap's literal target and adopts the `--verify` dispatcher
 and drifted-fixture `--check` tests.
+`9287dd1b` adds `tests/rns_1_6_2_stamps_sweep.rs`, whose ignored test
+requires the Rust port and the pinned Python module to agree on every
+capped fixed-point target, every two-byte cost encoding, every half step of
+the cost rounding and thousands of drawn stamps.
 
 ## 0.18.5 (upstream 0.14.0)
 

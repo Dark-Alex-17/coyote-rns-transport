@@ -35,7 +35,7 @@ R3 is stamp grinder, R4 is stamp policy. The `ci macos runner` patch is fork com
 commits `d4cfa857`, `f3e5e1e1`, `06da6014` and `9287dd1b`. The `stamp
 grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 `29d2edd4` and `25199e62`. The `stamp policy` patch is fork commits
-`fa7ae9a1`.
+`fa7ae9a1` and `f077dfac`.
 
 | File | Patch |
 | --- | --- |
@@ -256,7 +256,7 @@ included from `rns_1_6_2_stamps.rs`, which pins that cancelling one token
 leaves an independent grind running and that one `GrindOptions` value serves
 back-to-back grinds.
 
-Fork commit `fa7ae9a1`: R4, stamp policy.
+Fork commits `fa7ae9a1` and `f077dfac`: R4, stamp policy.
 The stamp settings of Python `Transport` at RNS 1.6.2
 (`RNS/Transport.py:192-206`) as a `StampPolicy` value in
 `src/stamp_parts/policy.rs`, stored on `TransportConfig` with an optional
@@ -274,6 +274,14 @@ transport in `reticulumd` and `rns-tools` sets `StampPolicy::disabled()`
 explicitly; `rngit_parts/network_identity.rs` and the `link_status` move into
 `independent_interop_node/model.rs` keep the touched `rns-tools` files under
 the module size cap.
+The second commit, `f077dfac`, adds
+`tests/rns_1_6_2_stamps_parts/policy_default.rs`, included from
+`rns_1_6_2_stamps.rs` only without the feature, which pins that
+`StampPolicy::default()`, `TransportConfig::default()` and
+`TransportConfig::new` yield `python_1_6_2()`; states in the README and
+CHANGELOG that a `[dev-dependencies]` feature also reaches example and bench
+builds and is unified across a `cargo test --workspace` run; and comments each
+production `disabled()` pin.
 
 ## 0.18.5 (upstream 0.14.0)
 

@@ -1,3 +1,4 @@
+use super::announce_emit::{real_announce_grind, AnnounceEmitter, AnnounceGrind};
 use super::jobs::manage_transport;
 use super::*;
 
@@ -5,6 +6,11 @@ const TRANSPORT_EVENT_CHANNEL_CAPACITY: usize = 1024;
 
 impl Transport {
     pub fn new(config: TransportConfig) -> Self {
+        Self::with_announce_grind(config, real_announce_grind())
+    }
+
+    /// A transport whose announce stamps come from `grind`; tests inject one here.
+    pub(super) fn with_announce_grind(config: TransportConfig, grind: AnnounceGrind) -> Self {
         let (announce_tx, _) = tokio::sync::broadcast::channel(TRANSPORT_EVENT_CHANNEL_CAPACITY);
         let (link_in_event_tx, _) =
             tokio::sync::broadcast::channel(TRANSPORT_EVENT_CHANNEL_CAPACITY);
@@ -59,6 +65,7 @@ impl Transport {
 
         let cancel = CancellationToken::new();
         let name = config.name.clone();
+        let stamp_policy = config.stamp_policy().clone();
         let handler = Arc::new(Mutex::new(TransportHandler {
             config,
             iface_manager: iface_manager.clone(),
@@ -102,6 +109,13 @@ impl Transport {
             receipt_handler: None,
             resource_accept_hook: None,
         }));
+        let announce_emitter = Arc::new(AnnounceEmitter::new(
+            handler.clone(),
+            cancel.clone(),
+            name.clone(),
+            stamp_policy,
+            grind,
+        ));
 
         let manage_task = {
             let handler = handler.clone();
@@ -173,6 +187,7 @@ impl Transport {
             manage_task: std::sync::Mutex::new(Some(manage_task)),
             shared_instance: std::sync::Mutex::new(None),
             shared_instance_tasks: Arc::new(std::sync::Mutex::new(tokio::task::JoinSet::new())),
+            announce_emitter,
         }
     }
 
@@ -343,56 +358,6 @@ impl Transport {
         SendPacketTrace::with_packet_hash(outcome, packet_hash, None, true, dispatch)
     }
 
-    #[deny(clippy::await_holding_invalid_type)]
-    pub async fn send_announce(
-        &self,
-        destination: &Arc<Mutex<SingleInputDestination>>,
-        app_data: Option<&[u8]>,
-    ) {
-        let packet = {
-            let mut destination = destination.lock().await;
-            log::trace!(
-                "[tp] announce_tx dst={} app_data_len={}",
-                destination.desc.address_hash,
-                app_data.map(|value| value.len()).unwrap_or(0)
-            );
-            match destination.announce(OsRng, app_data) {
-                Ok(packet) => packet,
-                Err(error) => {
-                    log::warn!(
-                        "[tp] announce not sent: packet build failed dst={} error={:?}",
-                        destination.desc.address_hash.short(),
-                        error
-                    );
-                    return;
-                }
-            }
-        };
-        self.send_packet(packet).await;
-    }
-
-    /// Builds and sends an announce for `destination`, returning the build error instead of
-    /// logging it. `Ok(())` means the packet was built and handed to the transport, not
-    /// that an interface accepted it.
-    #[deny(clippy::await_holding_invalid_type)]
-    pub async fn try_send_announce(
-        &self,
-        destination: &Arc<Mutex<SingleInputDestination>>,
-        app_data: Option<&[u8]>,
-    ) -> Result<(), RnsError> {
-        let packet = {
-            let mut destination = destination.lock().await;
-            log::trace!(
-                "[tp] announce_tx dst={} app_data_len={}",
-                destination.desc.address_hash,
-                app_data.map(|value| value.len()).unwrap_or(0)
-            );
-            destination.announce(OsRng, app_data)?
-        };
-        self.send_packet(packet).await;
-        Ok(())
-    }
-
     pub async fn set_destination_announce_app_data(
         &self,
         destination: &Arc<Mutex<SingleInputDestination>>,
@@ -455,3 +420,4 @@ impl Transport {
 
 include!("core_parts/stop_interface.rs");
 include!("core_parts/interface_events.rs");
+include!("core_parts/announce_send.rs");

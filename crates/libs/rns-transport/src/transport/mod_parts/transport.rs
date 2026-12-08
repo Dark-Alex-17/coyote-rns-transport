@@ -20,4 +20,5 @@ pub struct Transport {
     /// announce on a stopped transport. Shared with the consumers, which
     /// spawn their re-announces through it.
     shared_instance_tasks: Arc<std::sync::Mutex<tokio::task::JoinSet<()>>>,
+    announce_emitter: Arc<announce_emit::AnnounceEmitter>,
 }

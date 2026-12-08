@@ -59,6 +59,7 @@ async fn shared_instance_disconnect_keeps_the_link_cost_only_for_an_output_desti
             cancel: tokio_util::sync::CancellationToken::new(),
             name: "stamp-policy".to_string(),
             tasks: transport.shared_instance_tasks.clone(),
+            stamps: transport.announce_emitter.clone(),
             iface,
             reconnect_wait: Duration::ZERO,
             disconnect_reasons: false,

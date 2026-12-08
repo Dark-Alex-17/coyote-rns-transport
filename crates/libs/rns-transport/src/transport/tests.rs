@@ -38,6 +38,7 @@ include!("tests_parts/roaming_path_response_suppression.rs");
 
 include!("tests_parts/announce_identity_drift.rs");
 include!("tests_parts/announce_stamp_enforcement.rs");
+include!("tests_parts/announce_emit_transport.rs");
 include!("tests_parts/remote_link_cost_retention.rs");
 include!("tests_parts/remote_link_cost_retention_sites.rs");
 
@@ -298,6 +299,7 @@ include!("tests_parts/two_transport_shared_instance_options.rs");
 include!("tests_parts/two_transport_shared_instance_probe15.rs");
 
 include!("tests_parts/two_transport_shared_instance_probe16.rs");
+include!("tests_parts/two_transport_shared_instance_stamped_announce.rs");
 
 include!("tests_parts/two_transport_shared_instance_probe17.rs");
 

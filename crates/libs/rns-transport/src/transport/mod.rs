@@ -438,6 +438,9 @@ pub use path_table::TransportPathTableEntry;
 // Transport internals are decomposed by concern for testability and bounded change sets.
 // announce: announce handling and retransmit scheduling primitives.
 mod announce;
+// announce_emit: stamping, the background stamp grind and the same-second throttle for
+// this transport's own announces.
+mod announce_emit;
 // config: transport configuration builders and defaults.
 mod config;
 // core: construction and minimal high-level transport API methods.

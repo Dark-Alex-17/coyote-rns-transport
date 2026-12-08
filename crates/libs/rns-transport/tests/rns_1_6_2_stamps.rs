@@ -9,12 +9,18 @@ use sha2::{Digest, Sha256};
 mod announce_emit_python;
 #[path = "rns_1_6_2_stamps_parts/announce_emit_python_rebuild.rs"]
 mod announce_emit_python_rebuild;
+#[path = "rns_1_6_2_stamps_parts/announce_emit_transport.rs"]
+mod announce_emit_transport;
 #[path = "rns_1_6_2_stamps_parts/announce_emit_usage_probe.rs"]
 mod announce_emit_usage_probe;
 #[path = "rns_1_6_2_stamps_parts/announce_receive.rs"]
 mod announce_receive;
+#[path = "support/free_loopback_port.rs"]
+mod free_loopback_port;
 #[path = "rns_1_6_2_stamps_parts/grinder.rs"]
 mod grinder;
+#[path = "support/learn_announce.rs"]
+mod learn_announce;
 #[path = "rns_1_6_2_stamps_parts/policy_default.rs"]
 mod policy_default;
 #[path = "rns_1_6_2_stamps_parts/python_verify.rs"]

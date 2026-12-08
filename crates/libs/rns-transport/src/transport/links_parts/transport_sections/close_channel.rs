@@ -133,37 +133,6 @@ impl Transport {
         self.received_data_tx.subscribe()
     }
 
-    pub async fn add_destination(
-        &self,
-        identity: PrivateIdentity,
-        name: DestinationName,
-    ) -> Arc<Mutex<SingleInputDestination>> {
-        let destination = SingleInputDestination::new(identity, name);
-        self.register_destination(destination).await
-    }
-
-    pub async fn register_destination(
-        &self,
-        destination: SingleInputDestination,
-    ) -> Arc<Mutex<SingleInputDestination>> {
-        let address_hash = destination.desc.address_hash;
-
-        log::debug!("tp({}): add destination {}", self.name, address_hash);
-
-        let destination = Arc::new(Mutex::new(destination));
-
-        let connected_to_shared_instance = {
-            let mut handler = self.handler.lock().await;
-            handler.single_in_destinations.insert(address_hash, destination.clone());
-            handler.config.connected_to_shared_instance
-        };
-        if connected_to_shared_instance {
-            self.spawn_shared_instance_registration_announce(destination.clone(), address_hash);
-        }
-
-        destination
-    }
-
     /// Removes `address` as an input and output destination and forgets the link
     /// cost it announced, even while a path to it remains.
     pub async fn deregister_destination(&self, address: &AddressHash) -> bool {

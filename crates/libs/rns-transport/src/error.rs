@@ -44,8 +44,10 @@ pub enum RnsError {
     /// An announce, or a path response not answered from the destination's tag cache,
     /// was built with `Destination::set_emit_stamp(true)` before the destination held a
     /// stamp. Python grinds one first and cancels the announce when that fails
-    /// (`RNS/Destination.py:366-369`); here the stamp comes from
-    /// `Destination::set_stamp`.
+    /// (`RNS/Destination.py:366-369`). `Transport::send_announce` and
+    /// `Transport::try_send_announce` wait for the transport's grind instead and return
+    /// this only when it failed or the transport stopped first; a destination announced
+    /// without a transport gets its stamp from `Destination::set_stamp`.
     #[error("announce stamp unavailable")]
     StampUnavailable,
     /// `Destination::set_stamp` was given a stamp that is not valid for the
@@ -65,4 +67,8 @@ pub enum RnsError {
         /// The largest such length this crate builds.
         max: usize,
     },
+    /// An announce of a destination built in the same second as its last one, while an
+    /// earlier such announce is already deferred, is dropped (`RNS/Destination.py:299-300`).
+    #[error("timebase-equivalent announce dropped, one is already deferred")]
+    AnnounceThrottled,
 }

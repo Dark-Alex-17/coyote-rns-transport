@@ -266,7 +266,9 @@ async fn a_stamp_drop_before_the_queue_records_no_protocol_violation() {
 
 #[tokio::test]
 async fn a_refused_announce_for_an_unknown_destination_records_no_link_cost() {
-    let (transport, iface) = stamp_policy_transport(cost_zero_policy()).await;
+    // Emission off: registering would otherwise turn on stamping for the local
+    // destination, whose announce here carries a hand-built block instead.
+    let (transport, iface) = stamp_policy_transport(cost_zero_policy().with_emit(false)).await;
     let local = transport
         .add_destination(PrivateIdentity::new_from_rand(OsRng), DestinationName::new("probe", "local"))
         .await;

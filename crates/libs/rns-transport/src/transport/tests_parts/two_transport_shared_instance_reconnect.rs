@@ -333,6 +333,7 @@ fn shared_instance_reconnect_consumer(
         cancel: tokio_util::sync::CancellationToken::new(),
         name: name.to_string(),
         tasks: transport.shared_instance_tasks.clone(),
+        stamps: transport.announce_emitter.clone(),
         iface,
         reconnect_wait: Duration::ZERO,
         disconnect_reasons: false,

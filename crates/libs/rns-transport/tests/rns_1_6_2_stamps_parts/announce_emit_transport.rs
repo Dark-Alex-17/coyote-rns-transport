@@ -2,7 +2,8 @@
 //! registering a destination grinds its announce stamp for real in the background,
 //! `try_send_announce` waits for it, and the enforcing peer accepts the stamped announce
 //! with the stamp block stripped from its app data. The only test that runs a real
-//! 25-bit announce grind; the crate's unit tests inject the grind instead. It holds the
+//! 25-bit announce grind, so it is ignored by default and run by the live-tier step;
+//! the crate's unit tests inject the grind and stay the default coverage. It holds the
 //! [`timing`] lock, so its all-core grind does not slow the grinder's timed stop tests.
 
 use std::time::{Duration, Instant};
@@ -42,6 +43,7 @@ async fn wait_until(what: &str, mut condition: impl FnMut() -> bool) {
 }
 
 #[test]
+#[ignore = "runs a real 25-bit announce stamp grind of random duration, tens of seconds; TASK-086 runs it in the hil-pr step"] // TASK-086
 fn python_1_6_2_transports_hear_each_other_after_a_real_grind() {
     let _timing = timing();
     let runtime = tokio::runtime::Builder::new_current_thread()

@@ -1,7 +1,22 @@
 // Where a stamp job meets what it does not control: a grind that returns a stamp of the
-// wrong length, and a stop that lands while shared-instance announces wait for a grind.
+// wrong length or fails, a grind that holds the one permit longer than another
+// destination waits for it, and a stop that lands while shared-instance announces wait
+// for a grind.
 // The fixtures live in `announce_emit_transport.rs` and
 // `two_transport_shared_instance_stamped_announce.rs`, which share this tests module.
+
+use crate::stamp::GrindError;
+
+/// An emitting transport whose grinds wait at most `permit_wait` for the grind permit.
+fn emitting_transport_with_permit_wait(
+    name: &str,
+    grind: AnnounceGrind,
+    permit_wait: Duration,
+) -> Transport {
+    let mut config = TransportConfig::new(name, &PrivateIdentity::new_from_rand(OsRng), false);
+    config.set_stamp_policy(StampPolicy::python_1_6_2());
+    Transport::with_announce_grind_and_permit_wait(config, grind, permit_wait)
+}
 
 #[tokio::test]
 #[deny(clippy::await_holding_invalid_type)]
@@ -33,6 +48,76 @@ async fn wrong_length_stamp_from_the_grind_ends_the_job_without_a_stamp() {
         .expect("the next announce returns");
     assert!(matches!(again, Err(RnsError::StampUnavailable)), "{again:?}");
     assert_eq!(calls.load(Ordering::SeqCst), 2, "the job ended, so the next announce grinds anew");
+    transport.stop().await;
+}
+
+#[tokio::test]
+#[deny(clippy::await_holding_invalid_type)]
+async fn a_grind_holding_the_permit_past_the_wait_fails_the_next_destinations_first_announce() {
+    install_test_logger();
+    let name = "emit-permit-wait";
+    let permit_wait = Duration::from_millis(300);
+    let gate = GatedGrind::default();
+    let transport = emitting_transport_with_permit_wait(name, gate.grind(), permit_wait);
+    transport
+        .add_destination(PrivateIdentity::new_from_rand(OsRng), DestinationName::new("emit", "held"))
+        .await;
+    gate.wait_for_calls(1).await;
+    let destination = Arc::new(Mutex::new(emit_fixture_destination()));
+
+    let started = Instant::now();
+    let sent = timeout(EMIT_WAIT, transport.try_send_announce(&destination, None))
+        .await
+        .expect("the announce gives up waiting for the permit");
+    assert!(matches!(sent, Err(RnsError::StampUnavailable)), "{sent:?}");
+    assert!(started.elapsed() >= permit_wait, "it waited the whole permit wait first");
+    assert_eq!(gate.calls(), 1, "the second destination never started its grind");
+    let warns = stamp_job_warns_for(name);
+    assert!(
+        warns.iter().any(|record| record.contains("behind another destination's grind")),
+        "{warns:?}"
+    );
+
+    gate.release();
+    let again = timeout(EMIT_WAIT, transport.try_send_announce(&destination, None))
+        .await
+        .expect("the next announce returns");
+    assert!(again.is_ok(), "{again:?}");
+    assert_eq!(gate.calls(), 2, "the next announce started a new grind");
+    transport.stop().await;
+}
+
+#[tokio::test]
+#[deny(clippy::await_holding_invalid_type)]
+async fn a_failed_grind_releases_the_permit_for_the_next_destination() {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let counted = calls.clone();
+    let stamp = emit_fixture_stamp();
+    let stamp_value = emit_fixture_stamp_value();
+    let fails_first: AnnounceGrind = Arc::new(move |_material, _value, _options| {
+        if counted.fetch_add(1, Ordering::SeqCst) == 0 {
+            Err(GrindError::WorkerPanicked)
+        } else {
+            Ok(GrindOutcome::Found((stamp.to_vec(), stamp_value)))
+        }
+    });
+    let transport =
+        emitting_transport_with_permit_wait("emit-failed-grind", fails_first, EMIT_WAIT / 4);
+    let first = Arc::new(Mutex::new(SingleInputDestination::new(
+        PrivateIdentity::new_from_rand(OsRng),
+        DestinationName::new("emit", "fails"),
+    )));
+    let failed = timeout(EMIT_WAIT, transport.try_send_announce(&first, None))
+        .await
+        .expect("the failed grind's announce returns");
+    assert!(matches!(failed, Err(RnsError::StampUnavailable)), "{failed:?}");
+
+    let destination = Arc::new(Mutex::new(emit_fixture_destination()));
+    let sent = timeout(EMIT_WAIT, transport.try_send_announce(&destination, None))
+        .await
+        .expect("the next destination's announce returns");
+    assert!(sent.is_ok(), "{sent:?}");
+    assert_eq!(calls.load(Ordering::SeqCst), 2);
     transport.stop().await;
 }
 

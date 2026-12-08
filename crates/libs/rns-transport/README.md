@@ -1544,13 +1544,17 @@ destinations, in no guaranteed order, so the first announce of a destination
 can wait behind the grinds of other destinations, each about 2^25 hashes at
 the default value, and since stamps are not persisted this repeats on every
 start.
+A grind waits at most 300 s for the grinds ahead of it; past that it is not
+started, a warning is logged and the waiting announce fails with
+`StampUnavailable`.
 Registering an address again while its grind runs joins that grind instead
 of starting another; the new handle takes the stamp when one of its announces
 waits on that grind, and otherwise grinds anew on its first announce. The
 grind ends with the stamp set, cancelled by
 `Transport::stop` or dropping the transport, or without a stamp when the
 grind or its task fails, it returns a stamp of the wrong length, or the stamp
-no longer reaches a target value changed meanwhile. A grind that ends without
+no longer reaches a target value changed meanwhile, or when it waited 300 s
+for its turn. A grind that ends without
 a stamp is not retried: the destination announces nothing until a later
 `send_announce`, `try_send_announce` or shared-instance announce starts a new
 one. Deregistering a destination does not cancel its grind. `send_announce`
@@ -1876,6 +1880,11 @@ parity ledger; the `docs/status/*` matrices are not updated per fork task.
   after its 0.25 s sleep whatever the registration state, and its single
   stamper sends queued announces in queue order (`RNS/Transport.py:3405-3406`,
   `:1551-1563`, at RNS 1.6.2, commit `88bbf939`).
+- A destination's grind waits at most 300 s for the grinds of other
+  destinations, then gives up and its announce fails until the next one
+  starts a new grind. Python's single stamper works through its queue with
+  no such bound (`RNS/Transport.py:1550-1563`, at RNS 1.6.2, commit
+  `88bbf939`).
 - Announce stamps are held in memory only, so every process start grinds
   them again. Python stores a ground stamp and loads it before grinding
   (`RNS/Destination.py:271`, at RNS 1.6.2, commit `88bbf939`).

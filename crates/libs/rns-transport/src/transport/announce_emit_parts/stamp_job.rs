@@ -1,6 +1,11 @@
 use super::*;
 use crate::stamp::CancelToken;
 
+/// How long a grind waits behind the grinds of other destinations before it gives up.
+/// Python's single stamper has no such bound (`RNS/Transport.py:1550-1563`); this keeps
+/// a grind that never ends from holding every other destination's first announce.
+pub(in crate::transport) const ANNOUNCE_GRIND_PERMIT_WAIT: Duration = Duration::from_secs(300);
+
 /// Where a destination's grind stands.
 #[derive(Clone, Copy)]
 pub(in crate::transport) enum JobState {
@@ -174,7 +179,9 @@ impl AnnounceEmitter {
     }
 
     /// Runs the grind on the blocking pool once the single grind permit is free. A
-    /// transport cancel before the permit skips it and one during it cancels it.
+    /// transport cancel before the permit skips it and one during it cancels it. A grind
+    /// that waits `grind_permit_wait` for the permit is skipped and not retried; the next
+    /// announce of the destination starts a new one.
     #[deny(clippy::await_holding_invalid_type)]
     async fn grind(
         &self,
@@ -186,15 +193,30 @@ impl AnnounceEmitter {
         let permit = tokio::select! {
             biased;
             _ = self.cancel.cancelled() => None,
-            permit = self.grind_permit.acquire() => permit.ok(),
+            permit = time::timeout(self.grind_permit_wait, self.grind_permit.acquire()) => {
+                Some(permit)
+            }
         };
-        let Some(_permit) = permit else {
-            log::debug!(
-                "tp({}): stamp generation dst={} cancelled before it started",
-                self.name,
-                address.short()
-            );
-            return None;
+        let _permit = match permit {
+            Some(Ok(Ok(permit))) => permit,
+            // Nothing closes the permit semaphore, so only a cancel lands here.
+            None | Some(Ok(Err(_))) => {
+                log::debug!(
+                    "tp({}): stamp generation dst={} cancelled before it started",
+                    self.name,
+                    address.short()
+                );
+                return None;
+            }
+            Some(Err(_elapsed)) => {
+                log::warn!(
+                    "tp({}): stamp generation dst={} waited {:?} behind another destination's grind, announce not sent",
+                    self.name,
+                    address.short(),
+                    self.grind_permit_wait
+                );
+                return None;
+            }
         };
         let grind = Arc::clone(&self.grind);
         let options = GrindOptions::default()
@@ -215,20 +237,12 @@ impl AnnounceEmitter {
         };
         match joined {
             Ok(Ok(GrindOutcome::Found(found))) => Some(found),
-            // Python logs an aborted grind at debug (`RNS/Destination.py:276-277`).
-            Ok(Ok(GrindOutcome::Cancelled)) => {
+            // Python logs an aborted grind at debug (`RNS/Destination.py:276-277`). Announce
+            // grinds set no deadline, as Python's have no timeout
+            // (`RNS/Destination.py:268-286`), so only a cancel ends one early.
+            Ok(Ok(GrindOutcome::Cancelled | GrindOutcome::DeadlineExpired)) => {
                 log::debug!(
                     "tp({}): stamp generation dst={} cancelled",
-                    self.name,
-                    address.short()
-                );
-                None
-            }
-            Ok(Ok(GrindOutcome::DeadlineExpired)) => {
-                // Announce grinds set no deadline, as Python's have no timeout
-                // (`RNS/Destination.py:268-286`); this arm is defensive.
-                log::warn!(
-                    "tp({}): stamp generation dst={} passed its deadline, announce not sent",
                     self.name,
                     address.short()
                 );

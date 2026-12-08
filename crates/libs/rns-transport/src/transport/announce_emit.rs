@@ -11,6 +11,7 @@ use crate::stamp::{generate_stamp, GrindError, GrindOptions, GrindOutcome, Stamp
 mod stamp_job;
 #[path = "announce_emit_parts/timebase.rs"]
 mod timebase;
+pub(super) use stamp_job::ANNOUNCE_GRIND_PERMIT_WAIT;
 use stamp_job::{JobState, PendingAnnounce, StampJob};
 #[cfg(test)]
 pub(super) use timebase::{timebase_gate, TimebaseGate};
@@ -49,6 +50,8 @@ pub(crate) struct AnnounceEmitter {
     /// One grind at a time, as Python's single stamper thread (`RNS/Transport.py:1520-1526`,
     /// `:1550-1563`).
     grind_permit: Semaphore,
+    /// How long a grind waits for `grind_permit` before it gives up without a stamp.
+    grind_permit_wait: Duration,
     jobs: std::sync::Mutex<HashMap<AddressHash, StampJob>>,
     deferred: std::sync::Mutex<HashSet<AddressHash>>,
     tasks: std::sync::Mutex<JoinSet<()>>,
@@ -108,6 +111,7 @@ impl AnnounceEmitter {
         name: String,
         policy: StampPolicy,
         grind: AnnounceGrind,
+        grind_permit_wait: Duration,
     ) -> Self {
         Self {
             handler,
@@ -116,6 +120,7 @@ impl AnnounceEmitter {
             policy,
             grind,
             grind_permit: Semaphore::new(1),
+            grind_permit_wait,
             jobs: std::sync::Mutex::new(HashMap::new()),
             deferred: std::sync::Mutex::new(HashSet::new()),
             tasks: std::sync::Mutex::new(JoinSet::new()),

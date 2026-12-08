@@ -28,7 +28,8 @@ impl Transport {
     ///
     /// The grind ends when a stamp is set, when the transport stops or is dropped, or
     /// without a stamp when the grind fails, its task fails, it returns a stamp of the
-    /// wrong length, or the stamp no longer reaches a target value changed meanwhile. A
+    /// wrong length, the stamp no longer reaches a target value changed meanwhile, or it
+    /// waited 300 s for the grinds of other destinations without getting its turn. A
     /// grind that ends without a stamp is not retried: the destination announces nothing
     /// until a later `send_announce`, `try_send_announce` or shared-instance announce
     /// starts a new one. Deregistering the destination does not cancel the grind.

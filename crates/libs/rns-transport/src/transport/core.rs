@@ -1,4 +1,6 @@
-use super::announce_emit::{real_announce_grind, AnnounceEmitter, AnnounceGrind};
+use super::announce_emit::{
+    real_announce_grind, AnnounceEmitter, AnnounceGrind, ANNOUNCE_GRIND_PERMIT_WAIT,
+};
 use super::jobs::manage_transport;
 use super::*;
 
@@ -11,6 +13,16 @@ impl Transport {
 
     /// A transport whose announce stamps come from `grind`; tests inject one here.
     pub(super) fn with_announce_grind(config: TransportConfig, grind: AnnounceGrind) -> Self {
+        Self::with_announce_grind_and_permit_wait(config, grind, ANNOUNCE_GRIND_PERMIT_WAIT)
+    }
+
+    /// A transport whose announce stamps come from `grind` and whose grinds wait at most
+    /// `grind_permit_wait` for the one grind permit.
+    pub(super) fn with_announce_grind_and_permit_wait(
+        config: TransportConfig,
+        grind: AnnounceGrind,
+        grind_permit_wait: Duration,
+    ) -> Self {
         let (announce_tx, _) = tokio::sync::broadcast::channel(TRANSPORT_EVENT_CHANNEL_CAPACITY);
         let (link_in_event_tx, _) =
             tokio::sync::broadcast::channel(TRANSPORT_EVENT_CHANNEL_CAPACITY);
@@ -116,6 +128,7 @@ impl Transport {
             name.clone(),
             stamp_policy,
             grind,
+            grind_permit_wait,
         ));
 
         let manage_task = {
@@ -370,6 +383,8 @@ impl Transport {
     /// first announce can wait behind the grinds of other destinations, each about 2^25
     /// hashes at the default value on the policy's worker threads. Stamps are not
     /// persisted, so this repeats on every start.
+    /// A grind waits at most 300 s for its turn; when the grinds ahead of it take longer,
+    /// it is not started and the waiting announce fails.
     /// Dropping the future while a grind is pending does not cancel the grind or the
     /// announce: the stamp is still set on the destination and the announce still sent.
     /// The destination need not be registered.
@@ -387,9 +402,10 @@ impl Transport {
     /// # Errors
     ///
     /// [`RnsError::AnnounceThrottled`] while an announce of the destination is already
-    /// deferred; [`RnsError::StampUnavailable`] when the grind ended without a stamp, the
-    /// transport stopped first, or the destination stamps without a stamp under a policy
-    /// that does not emit; [`RnsError::AnnounceTooLarge`] when the packet would not fit.
+    /// deferred; [`RnsError::StampUnavailable`] when the grind ended without a stamp or
+    /// never got its turn, the transport stopped first, or the destination stamps without
+    /// a stamp under a policy that does not emit; [`RnsError::AnnounceTooLarge`] when the
+    /// packet would not fit.
     #[deny(clippy::await_holding_invalid_type)]
     pub async fn try_send_announce(
         &self,

@@ -30,22 +30,29 @@ per fork task.
 
 Every file changed since the `0.18.5` release and the patch each change
 belongs to. Patch ids: R1 is ci macos runner, R2 is stamp math,
-R3 is stamp grinder, R4 is stamp policy, R5 is announce receive, R6 is announce emit, R7 is announce emit transport. The `ci macos runner` patch is fork commits
+R3 is stamp grinder, R4 is stamp policy, R5 is announce receive, R6 is announce emit, R7 is announce emit transport, R8 is connect cancel test. The `ci macos runner` patch is fork commits
 `2e1cd507`, `2fd17928` and `6cc8c6e3`. The `stamp math` patch is fork
 commits `d4cfa857`, `f3e5e1e1`, `06da6014` and `9287dd1b`. The `stamp
 grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 `29d2edd4` and `25199e62`. The `stamp policy` patch is fork commits
 `fa7ae9a1`, `f077dfac`, `3a19aec7`, `fb6ac7d3`, `e0830697`, `2be1864d`,
 `0556922b` and `9eb87c99`. The `announce receive` patch is fork commits
-`428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b`, `ee251ad7` and
-`45951ffd`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4` and `6029860c`.
+`428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b`, `ee251ad7`,
+`45951ffd`, `da14fdae`, `3b06bd0f` and `ca3fe65c`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`, `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964` and `6fdba46b`. The `connect cancel test` patch is fork commit `ab4cdb12`.
 
 | File | Patch |
 | --- | --- |
 | `.github/workflows/ci-full.yml` | ci macos runner, stamp policy |
 | `.github/workflows/ci.yml` | ci macos runner, stamp policy |
 | `crates/apps/reticulumd/Cargo.toml` | stamp policy |
+| `crates/apps/reticulumd/src/bin/reticulumd/announce_send.rs` | announce emit transport |
+| `crates/apps/reticulumd/src/bin/reticulumd/announce_worker.rs` | announce emit transport |
+| `crates/apps/reticulumd/src/bin/reticulumd/bootstrap_parts/configure_startup_rpc_token_auth.rs` | announce emit transport |
+| `crates/apps/reticulumd/src/bin/reticulumd/bootstrap_parts/module_core.rs` | announce emit transport |
 | `crates/apps/reticulumd/src/bin/reticulumd/bootstrap_transport.rs` | stamp policy |
+| `crates/apps/reticulumd/src/bin/reticulumd/bridge_announce.rs` | announce emit transport |
+| `crates/apps/reticulumd/src/bin/reticulumd/bridge_service_identity.rs` | announce emit transport |
+| `crates/apps/reticulumd/src/bin/reticulumd/main.rs` | announce emit transport |
 | `crates/apps/reticulumd/tests/fork_publish_contract_parts/ledger_contract.rs` | ci macos runner |
 | `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/release_0_18_5_probe.rs` | ci macos runner |
 | `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/request_layer_api_docs.rs` | announce receive |
@@ -53,9 +60,11 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/apps/reticulumd/tests/stamp_policy_legacy_feature.rs` | stamp policy |
 | `crates/apps/reticulumd/tests/stamp_policy_pins.rs` | stamp policy |
 | `crates/apps/rns-tools/Cargo.toml` | stamp policy |
+| `crates/apps/rns-tools/src/bin/independent_interop_node/announce.rs` | announce emit transport |
 | `crates/apps/rns-tools/src/bin/independent_interop_node/events.rs` | stamp policy |
+| `crates/apps/rns-tools/src/bin/independent_interop_node/mod.rs` | announce emit transport |
 | `crates/apps/rns-tools/src/bin/independent_interop_node/model.rs` | stamp policy |
-| `crates/apps/rns-tools/src/bin/independent_interop_node/node.rs` | stamp policy |
+| `crates/apps/rns-tools/src/bin/independent_interop_node/node.rs` | stamp policy, announce emit transport |
 | `crates/apps/rns-tools/src/bin/rncp_parts/network.rs` | stamp policy |
 | `crates/apps/rns-tools/src/bin/rngit_parts/native_client.rs` | stamp policy |
 | `crates/apps/rns-tools/src/bin/rngit_parts/network.rs` | stamp policy |
@@ -66,7 +75,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/lxmf-runtime/examples/in_process_sdk_benchmark.rs` | stamp policy |
 | `crates/libs/lxmf-runtime/src/tests.rs` | stamp policy |
 | `crates/libs/lxmf-runtime/src/tests_link_delivery.rs` | stamp policy |
-| `crates/libs/rns-transport/CHANGELOG.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport |
+| `crates/libs/rns-transport/CHANGELOG.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test |
 | `crates/libs/rns-transport/Cargo.toml` | stamp policy |
 | `crates/libs/rns-transport/README.md` | stamp policy, announce receive, announce emit, announce emit transport |
 | `crates/libs/rns-transport/fuzz/Cargo.toml` | announce receive |
@@ -101,11 +110,12 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/transport/announce_emit.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/announce_emit_parts/stamp_job.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/announce_emit_parts/timebase.rs` | announce emit transport |
+| `crates/libs/rns-transport/src/transport/announce_parts/invalid_announces.rs` | announce receive |
 | `crates/libs/rns-transport/src/transport/announce_parts/relay_copies.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/announce_parts/remote_link_costs.rs` | announce receive |
 | `crates/libs/rns-transport/src/transport/announce_parts/retransmit.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/announce_parts/stamp_admission.rs` | announce receive |
-| `crates/libs/rns-transport/src/transport/config.rs` | stamp policy, announce receive |
+| `crates/libs/rns-transport/src/transport/config.rs` | stamp policy, announce receive, announce emit transport |
 | `crates/libs/rns-transport/src/transport/core.rs` | announce receive, announce emit transport |
 | `crates/libs/rns-transport/src/transport/core_parts/announce_send.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/jobs.rs` | announce receive |
@@ -123,6 +133,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/transport/path_parts/local_path_response.rs` | announce emit, announce emit transport |
 | `crates/libs/rns-transport/src/transport/reticulum_announce_cache.rs` | announce receive |
 | `crates/libs/rns-transport/src/transport/tests.rs` | announce receive, announce emit, announce emit transport |
+| `crates/libs/rns-transport/src/transport/tests_parts/announce_app_data_budget.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_adversary.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_seam.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_stop.rs` | announce emit transport |
@@ -132,6 +143,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/transport/tests_parts/path_request_emit_refusal.rs` | announce emit |
 | `crates/libs/rns-transport/src/transport/tests_parts/remote_link_cost_retention.rs` | announce receive, announce emit transport |
 | `crates/libs/rns-transport/src/transport/tests_parts/remote_link_cost_retention_sites.rs` | announce receive |
+| `crates/libs/rns-transport/src/transport/tests_parts/tcp_connect_cancel.rs` | connect cancel test |
 | `crates/libs/rns-transport/src/transport/tests_parts/two_transport_loopback_lifecycle.rs` | announce emit |
 | `crates/libs/rns-transport/src/transport/tests_parts/two_transport_loopback_lifecycle_probe.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/tests_parts/two_transport_loopback_requests_isolation.rs` | announce receive, announce emit transport |
@@ -179,7 +191,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/tests/support/client_transport.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/support/tcp_server_on.rs` | stamp policy |
 | `crates/libs/test-support/fixtures/rns_1_6_2_stamps.json` | stamp math, announce receive |
-| `docs/fork/PATCHSET.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport |
+| `docs/fork/PATCHSET.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test |
 | `docs/runbooks/fuzzing-campaign.md` | announce receive |
 | `tools/scripts/fuzz-campaign.sh` | announce receive |
 | `tools/scripts/generate_rns_1_6_2_stamp_vectors.py` | stamp math, announce receive, announce emit |
@@ -397,7 +409,7 @@ release-docs contracts` step of `.github/workflows/ci.yml` and
 `.github/workflows/ci-full.yml` runs `stamp_policy_pins` and
 `stamp_policy_legacy_feature`.
 
-Fork commits `428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b`, `ee251ad7` and `45951ffd`: R5, announce receive.
+Fork commits `428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b`, `ee251ad7`, `45951ffd`, `da14fdae`, `3b06bd0f` and `ca3fe65c`: R5, announce receive.
 Received RNS 1.6.2 announce stamps (`RNS/Identity.py:840-897` at Python
 Reticulum commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`): the 18-byte
 block at the end of the app data is decoded, its stamp checked at the
@@ -463,8 +475,8 @@ A stamp drop before the queue happens ahead of the ingress announce limiter,
 in Python's order (`RNS/Identity.py:891-897`), so it neither counts toward the
 interface's ingress burst nor records a protocol violation;
 `announce_stamp_enforcement.rs` pins that. Python also caches invalid announce
-hashes (`RNS/Identity.py:709-722`); that cache is left to a later change and
-the crate README's divergence register records it. The fixture generator adds
+hashes (`RNS/Identity.py:709-722`); `da14fdae` adds that cache (below). The
+fixture generator adds
 the `understamped`, `extended-flag`, `lxmf-msgpack` and `over-cap` (link
 cost integer byte `0x65`) announce cases with Python's unenforced validation
 result per case, writing `null` for `None` and `""` for empty bytes;
@@ -485,6 +497,34 @@ stamp receive lives in this crate only: the
 `rns-embedded-mininode` uses, neither decodes nor strips the block, so a
 stamped announce received there keeps the 18 bytes and is never enforced;
 the crate README's divergence register records it.
+Commit `da14fdae` adds `src/transport/announce_parts/invalid_announces.rs`,
+declared from `src/transport/announce.rs`: a 384-entry FIFO on
+`TransportHandler` of announces dropped before the queue for their stamp,
+signature or destination hash (`RNS/Identity.py:709-722`, `:757-778`),
+keyed by the packet hash and the ratchet flag, which Python's key leaves
+out. `admission_context` in `stamp_admission.rs` looks the key up under the
+handler lock it already takes, `validate_admitted_announce` returns a
+private `Admitted` that tells a stamp drop apart, and
+`admit_announce_before_queue` refuses a cached repeat at debug, records a
+protocol violation again for a cached invalid signature, caches a drop and
+forgets the key of an accepted announce; an insufficient stamp is
+validated again once its value meets the policy cost. Policy cost faults
+and blackholed identities are not cached. The new file's unit tests and
+`announce_stamp_enforcement.rs` pin it, and the README divergence entry now
+names the flag in the key.
+Commit `3b06bd0f` has the fixture generator add the `ratcheted-stamped`
+announce case, built with a fixed ratchet and stamping on, and a `ratchet`
+field per case; `tests/rns_1_6_2_stamps_parts/announce_receive.rs` parses
+the ratchet before the stamp block, and the comment of the Rust-built
+ratchet test in `announce_stamp_enforcement.rs` points at the case.
+Commit `ca3fe65c` reaches the link cost forget branch through
+`deregister_destination` and a refused replay in
+`remote_link_cost_retention.rs`, labels the helper of
+`remote_link_cost_retention_sites.rs` synthetic, adds a test that 64
+announced costs stay bounded by the known destinations through
+`handle_cleanup`, and states in the `Transport::remote_link_cost` rustdoc,
+the `remote_link_costs` field doc in `src/transport/mod.rs` and the README
+that a cost lasts until `deregister_destination`.
 
 Fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`: R6, announce emit.
 RNS 1.6.2 announce stamps on the sending destination
@@ -564,7 +604,8 @@ check, so an announce built there is never stamped and an oversize one is
 built as before; the crate README's divergence register records it.
 
 Fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`,
-`02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4` and `6029860c`:
+`02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`,
+`9e68211b`, `5b4d83ca`, `810d3146`, `aab75964` and `6fdba46b`:
 R7, announce emit transport. The transport grinds and sends the announce
 stamps of R6
 (`RNS/Destination.py:268-321`, `RNS/Transport.py:107-117`, `:1520-1563` at
@@ -627,12 +668,17 @@ Commit `b22ac55b` makes the remover of a stamp job's entry before the job is
 spawned, so a job aborted before it runs leaves nothing for a later announce
 to join, and lets a waiting announce return `StampUnavailable` at a stop;
 `announce_all_destinations_as_path_response` skips a destination
-deregistered during its stamp wait and stops at a transport stop. Its tests
-are in `transport/tests_parts/announce_emit_stop.rs`.
+deregistered during its stamp wait and stops at a transport stop. The
+aborted-job and stop tests are in
+`transport/tests_parts/announce_emit_stop.rs`, the stop during a
+shared-instance stamp wait in `transport/tests_parts/announce_emit_seam.rs`
+and the deregistration skip, whose check the registration announce shares
+since `810d3146`, in
+`transport/tests_parts/two_transport_shared_instance_stamped_announce.rs`.
 Commit `5d5dff88` ignores the real grind of
 `tests/rns_1_6_2_stamps_parts/announce_emit_transport.rs` by default, since
-its random duration can run to minutes; it runs only with `--ignored`, as
-the live interop tier runs it, and the injected-grind tests stay the default
+its random duration can run to minutes; it runs only with `--ignored`, no
+CI tier runs it today, and the injected-grind tests stay the default
 coverage.
 Commit `aeabc7c4` has a waiting `try_send_announce` that a stop overtakes
 report an announce already sent instead of `StampUnavailable`, logs a
@@ -661,6 +707,60 @@ and `transport/tests_parts/announce_emit_throttle.rs` tests that a stop with
 an announce deferred returns promptly, sends nothing more and logs the drop,
 through a throttle store in the test logger of
 `two_transport_loopback_requests_isolation.rs`.
+Commit `9e68211b` documents on `set_destination_announce_app_data` in
+`src/transport/core.rs` that app data is stored as given, as Python's
+`Destination.set_default_app_data` does (`RNS/Destination.py:794-802`),
+and checked against the size budget when the announce is built, and pins
+that in `transport/tests_parts/announce_app_data_budget.rs`, included from
+`transport/tests.rs`.
+Commit `5b4d83ca` has `log_unsent` in `announce_emit_parts/timebase.rs`
+log `AnnounceThrottled` at debug beside `StampUnavailable`, which covers
+the deferred re-announce and `send_announce` in
+`core_parts/announce_send.rs`; `announce_emit_throttle.rs` checks the
+levels through an unsent-announce store in the test logger of
+`two_transport_loopback_requests_isolation.rs`.
+Commit `810d3146` has `announce_all_destinations_as_path_response` in
+`links_parts/transport_sections/shared_instance_announce.rs` send the
+destinations that need no grind first and wait on the others in a
+`JoinSet`, each sent as its wait ends, and moves the registration check to
+`registered_app_data`, which the registration announce now also runs after
+its stamp wait, skipping a destination deregistered meanwhile at debug;
+`two_transport_shared_instance_stamped_announce.rs` pins both and the
+README divergence register records them (`RNS/Transport.py:3405-3406`).
+Commit `aab75964` bounds a grind's wait for the grind permit with
+`ANNOUNCE_GRIND_PERMIT_WAIT` (300 s) in `announce_emit_parts/stamp_job.rs`,
+passed to `AnnounceEmitter::new` from `src/transport/core.rs` through the
+crate-private `with_announce_grind_and_permit_wait`, so a grind that never
+ends cannot hold every other destination's first announce: past the wait
+the grind is not started, a warning is logged, the waiting announce fails
+with `StampUnavailable` and the next announce starts a new grind. The
+unreachable `GrindOutcome::DeadlineExpired` arm joins the cancelled one,
+since announce grinds set no deadline (`RNS/Destination.py:268-286`). The
+rustdoc of `try_send_announce` and of `register_destination` in
+`links_parts/transport_sections/register_destination.rs`, and the README,
+state the bound, and `announce_emit_seam.rs` pins it and that a failed
+grind releases the permit.
+Commit `6fdba46b` has the apps handle the throttle and bound their waits:
+`crates/apps/reticulumd/src/bin/reticulumd/announce_send.rs` adds
+`try_announce_logged`, which waits at most 5 s for `try_send_announce`,
+treats a deferred `Ok(())` as queued and logs `AnnounceThrottled` and a
+pending stamp at debug, and every reticulumd announce site in
+`bridge_announce.rs`, `bridge_service_identity.rs`, `announce_worker.rs`,
+`bootstrap_parts/module_core.rs` and
+`bootstrap_parts/configure_startup_rpc_token_auth.rs` calls it; the
+rns-tools interop node's `announce` call moves from
+`independent_interop_node/node.rs` to `independent_interop_node/announce.rs`,
+waits at most 5 s and replies with a `queued`, `throttled` or `pending`
+status beside `announced`.
+
+Fork commit `ab4cdb12`: R8, connect cancel test. Test only, no library
+change. `transport_stop_cancels_a_client_connect_still_in_flight` in
+`crates/libs/rns-transport/src/transport/tests_parts/tcp_connect_cancel.rs`
+no longer depends on `192.0.2.1` staying unroutable, which a sandbox may
+route: it connects to a loopback listener whose accept queue it fills, or,
+where the kernel resets a connect to a full queue as macOS does, to
+`127.0.0.2`, and probes the endpoint to leave a connect unanswered before
+the test uses it.
 
 ## 0.18.5 (upstream 0.14.0)
 

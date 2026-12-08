@@ -91,12 +91,17 @@ Removed) bullet of its own, marked as such.
   and in no guaranteed order, so the first announce of a destination can
   wait behind the grinds of other destinations, each about 2^25 hashes at the
   default value; stamps are not persisted, so this repeats on every start.
+  A grind waits at most 300 s for the grinds ahead of it; past that it is
+  not started, a warning is logged and the waiting announce fails with
+  `StampUnavailable`, where Python's single stamper has no such bound
+  (`RNS/Transport.py:1550-1563`).
   Registering an address again while its grind runs joins that grind. The
   grind ends with the stamp set, cancelled by `Transport::stop` or dropping
   the transport (`stop`
   waits for it within its budget), or without a stamp when the grind or its
-  task fails, it returns a stamp of the wrong length, or the stamp no longer
-  reaches a target value changed meanwhile. A grind that ends without a
+  task fails, it returns a stamp of the wrong length, the stamp no longer
+  reaches a target value changed meanwhile, or it waited 300 s for its
+  turn. A grind that ends without a
   stamp is not retried: the destination announces nothing until a later
   `send_announce`, `try_send_announce` or shared-instance announce starts a
   new one. Deregistering a destination does not cancel its grind. Under a
@@ -112,18 +117,26 @@ Removed) bullet of its own, marked as such.
   `StampUnavailable` when the grind ended without a stamp or the transport
   stopped first. `announce_destinations_to_shared_instance` skips a
   destination deregistered while it waited for the stamp and sends nothing
-  more once the transport stops during a wait.
+  more once the transport stops during a wait; it sends the destinations
+  that need no grind first and waits on the others together, so one grind
+  delays only its own destination. The registration announce likewise
+  skips a destination that is no longer registered once its stamp is
+  ready, where Python's registration thread announces whatever the
+  registration state (`RNS/Transport.py:3405-3406`).
   A path request for a local destination whose stamp is still grinding
   goes unanswered, and the requester has to ask again; Python queues the
   path response and sends it once the stamp is ready
   (`RNS/Transport.py:1530-1531`).
   `send_announce` and `try_send_announce` apply the same-second throttle of
   `RNS/Destination.py:299-311` to announces that are not path responses,
-  under every policy: an announce they are asked for in the same whole
+  under every policy, `StampPolicy::disabled()` included: an announce they
+  are asked for in the same whole
   second as the destination's last announce or path response is deferred
   by 2.5 s and returns `Ok(())`, another while one is deferred is dropped
   with the new `RnsError::AnnounceThrottled`, and a deferred announce that
-  later fails is logged; path responses are never throttled but count as
+  later fails is logged, `AnnounceThrottled` and `StampUnavailable` at
+  debug and anything else at warn; path responses are never throttled but
+  count as
   the last announce. An announce built directly with
   `SingleInputDestination::announce` is not throttled but still sets the
   timebase, where Python throttles inside `Destination.announce` itself.
@@ -133,23 +146,34 @@ Removed) bullet of its own, marked as such.
   for its grind, and behind the grinds of other destinations, on every
   start; keep announce app data within the stamped limits of
   299 bytes, 267 with a ratchet, since the 18-byte stamp block is now
-  appended by default, unless the policy is `StampPolicy::disabled()`;
+  appended by default, unless the policy does not emit;
   space announces of one destination at least a second
   apart and handle `AnnounceThrottled` (a `match` on `RnsError` already has
-  a wildcard arm); run `StampPolicy::disabled()` to keep the unstamped
-  0.18.5 announce bytes. Pinned by
+  a wildcard arm), since the throttle applies under every policy,
+  `StampPolicy::disabled()` included; run
+  `StampPolicy::python_1_6_2().with_emit(false)` to keep the unstamped
+  0.18.5 announce bytes while still enforcing received stamps, or
+  `StampPolicy::disabled()` to neither stamp nor enforce. Pinned by
   `transport/tests_parts/announce_emit_transport.rs`,
-  `transport/tests_parts/announce_emit_throttle.rs`,
-  `transport/tests_parts/announce_emit_stop.rs`,
+  `transport/tests_parts/announce_emit_throttle.rs` (an unsent throttled or
+  stampless announce logged at debug),
+  `transport/tests_parts/announce_emit_stop.rs` (an announce after a stop
+  with a grind held, and a job aborted before its first poll),
   `transport/tests_parts/announce_emit_adversary.rs` (a dropped
   `send_announce` that alone starts the grind, and two Python 1.6.2
   transports exchanging an announce stamped only by the grind),
   `transport/tests_parts/announce_emit_seam.rs` (a grind returning a stamp
-  of the wrong length, and a stop during a shared-instance stamp wait),
+  of the wrong length, a stop during a shared-instance stamp wait, a grind
+  holding the permit past another destination's wait, and a failed grind
+  releasing the permit),
   `transport/tests_parts/two_transport_shared_instance_stamped_announce.rs`
+  (a stamped destination re-announced while another's grind is held, and a
+  registration announce skipped for a destination deregistered during its
+  stamp wait)
   and `rns_1_6_2_stamps_parts/announce_emit_transport.rs` (the one real
   grind, between two transports on the Python 1.6.2 policy over TCP
-  loopback, ignored by default; the live interop tier runs it with `--ignored`);
+  loopback, ignored by default; it runs only with `--ignored`, and no CI
+  tier runs it today);
   `transport/tests_parts/announce_stamp_enforcement.rs` turns
   emission off for the test that announces a hand-built block, and the
   inbound flood of `transport/tests_parts/two_transport_loopback_lifecycle_probe.rs`
@@ -445,8 +469,7 @@ Removed) bullet of its own, marked as such.
   announce of a destination with no path or output destination; a stamp
   drop before the queue recording no protocol violation while a bad
   signature still records one; a valid stamp stripped from an announce
-  carrying a ratchet, under announce cost `0.0` since the Python fixture
-  announces carry no ratchet; cleared by
+  this crate built with a ratchet, under announce cost `0.0`; cleared by
   `deregister_destination` and by the periodic cleanup once no path or
   output destination remains; an unstamped cached announce restored under
   `python_1_6_2()`) and `transport/tests_parts/remote_link_cost_retention.rs`
@@ -515,9 +538,63 @@ Removed) bullet of its own, marked as such.
   while an earlier such announce is already deferred
   (`RNS/Destination.py:299-300`). Pinned by
   `transport/tests_parts/announce_emit_throttle.rs`.
+- A cache of up to 384 announces dropped before the queue for their stamp,
+  signature or destination hash (`RNS/Identity.py:709-722`, `:757-778`):
+  a repeat is refused without being validated again, an announce cached
+  for an insufficient stamp is validated again once its stamp value meets
+  the policy cost, and an accepted announce forgets its entry. The key is
+  the packet hash together with the ratchet flag, so a copy with the flag
+  flipped cannot poison the announce it was made from; Python keys by the
+  packet hash alone. Policy cost faults and blackholed identities are not
+  cached. Pinned by `transport/announce_parts/invalid_announces.rs` (the
+  oldest entry evicted past 384, a re-recorded key kept in place with its
+  new kind, the re-validation rule and the ratchet flag in the key) and
+  `transport/tests_parts/announce_stamp_enforcement.rs` (a dropped
+  announce's replay logged once, a cached entry dropping a later valid copy
+  unchecked, and a flag-flipped forgery leaving the genuine announce
+  accepted).
+- The stamp fixture generator adds the Python 1.6.2 `ratcheted-stamped`
+  announce case with each case's ratchet
+  public key (`null` without one). Pinned by
+  `rns_1_6_2_stamps_parts/announce_receive.rs` (the ratchet parsed before
+  the stamp block, which is stripped, and the stamp valid at the fixture
+  cost).
 
 ### Changed
 
+- `Transport::remote_link_cost` and `set_destination_announce_app_data`
+  document what they keep. An accepted announce registers an output
+  destination that only `deregister_destination` removes, so an announced
+  link cost lasts until `deregister_destination` unless a later announce
+  clears it, and the costs held never outnumber the destinations with a
+  path or an output destination. Announce app data is stored as given, as
+  Python's `Destination.set_default_app_data` does
+  (`RNS/Destination.py:794-802`), and the size budget is checked when the
+  announce is built, so oversize app data fails `try_send_announce` with
+  `AnnounceTooLarge` and leaves a local path response unanswered, logged
+  at warn. Pinned by `transport/tests_parts/remote_link_cost_retention.rs`
+  (the forget branch reached through `deregister_destination` and a
+  refused replay, and 64 announced costs held through `handle_cleanup`
+  until their destinations are deregistered),
+  `transport/tests_parts/remote_link_cost_retention_sites.rs` and
+  `transport/tests_parts/announce_app_data_budget.rs`.
+- App-side only, no library change: the `reticulumd` announce sites (the
+  delivery, propagation, control, probe, service identity, startup,
+  scheduled and discovery announces) go through one helper, the daemon's
+  `announce_send` module, that waits at most 5 s for `try_send_announce`,
+  treats a deferred `Ok(())` as queued, logs `AnnounceThrottled` and a wait
+  still pending on its stamp at debug and any other error at warn; the
+  wait ending cancels neither the grind nor the announce. The rns-tools
+  interop node's `announce` call waits at most 5 s too and replies
+  `{"announced": true, "status": "queued"}`, `{"announced": false,
+  "status": "throttled"}` or `{"announced": false, "status": "pending"}`,
+  any other error failing the call as before. Pinned by
+  `independent_interop_node/announce.rs`.
+- Test-only, no library change: the transport connect-cancel test points
+  its client at a loopback endpoint that never answers, a listener whose
+  accept queue is full, or `127.0.0.2` where the kernel refuses a full
+  queue at once, probed before use, instead of `192.0.2.1`, which a
+  sandbox may route. Pinned by `transport/tests_parts/tcp_connect_cancel.rs`.
 - No behaviour change: `transport/announce.rs` is split, the relayed
   announce copies for local clients and waiting discovery requesters into
   `transport/announce_parts/relay_copies.rs`, which builds both from one

@@ -1869,6 +1869,13 @@ parity ledger; the `docs/status/*` matrices are not updated per fork task.
   left unanswered, and the requester has to ask again. Python queues the
   path response and sends it once the stamp is ready
   (`RNS/Transport.py:1530-1531`, at RNS 1.6.2, commit `88bbf939`).
+- A shared-instance client's registration announce, and its re-announce of
+  every destination, skip a destination that is no longer registered once
+  its stamp is ready, and the re-announce sends the destinations that need
+  no grind before it waits on any. Python's registration thread announces
+  after its 0.25 s sleep whatever the registration state, and its single
+  stamper sends queued announces in queue order (`RNS/Transport.py:3405-3406`,
+  `:1551-1563`, at RNS 1.6.2, commit `88bbf939`).
 - Announce stamps are held in memory only, so every process start grinds
   them again. Python stores a ground stamp and loads it before grinding
   (`RNS/Destination.py:271`, at RNS 1.6.2, commit `88bbf939`).

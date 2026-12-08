@@ -69,6 +69,88 @@ async fn registration_announce_waits_for_the_stamp_then_reaches_the_shared_insta
 
 #[tokio::test]
 #[deny(clippy::await_holding_invalid_type)]
+async fn registration_announce_skips_a_destination_deregistered_during_its_stamp_wait() {
+    install_test_logger();
+    let name = "stamped-deregistered";
+    let server = stamping_shared_instance_server().await;
+    let mut server_announces = server.transport.recv_announces().await;
+    let gate = GatedGrind::default();
+    let client = stamping_shared_instance_client(name, &server, gate.grind()).await;
+
+    let destination = client.transport.register_destination(emit_fixture_destination()).await;
+    let address = destination.lock().await.desc.address_hash;
+    gate.wait_for_calls(1).await;
+    tokio::time::sleep(super::links::SHARED_INSTANCE_REGISTRATION_ANNOUNCE_DELAY.saturating_mul(2))
+        .await;
+    assert!(client.transport.deregister_destination(&address).await);
+    gate.release();
+
+    let skipped = || {
+        shared_instance_records_for(name)
+            .into_iter()
+            .filter(|(_, record)| record.contains("skipped, no longer registered"))
+            .collect::<Vec<_>>()
+    };
+    timeout(EMIT_WAIT, async {
+        while skipped().is_empty() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the registration announce logs the skip");
+    let records = skipped();
+    assert_eq!(records.len(), 1, "{records:?}");
+    assert_eq!(records[0].0, log::Level::Debug, "{records:?}");
+    assert!(
+        timeout(Duration::from_millis(500), server_announces.recv()).await.is_err(),
+        "the deregistered destination is not announced"
+    );
+
+    timeout(STOP_TIMEOUT, client.transport.stop()).await.expect("client stop completes");
+    timeout(STOP_TIMEOUT, server.transport.stop()).await.expect("shared instance stop completes");
+}
+
+#[tokio::test]
+#[deny(clippy::await_holding_invalid_type)]
+async fn reannounce_sends_stamped_destinations_before_waiting_on_a_grind() {
+    const GATED_DESTINATIONS: usize = 8;
+    let gate = GatedGrind::default();
+    let transport =
+        emitting_transport("stamped-reannounce-order", StampPolicy::python_1_6_2(), gate.grind());
+    let mut channel = capture_iface(&transport).await;
+    for _ in 0..GATED_DESTINATIONS {
+        transport
+            .add_destination(
+                PrivateIdentity::new_from_rand(OsRng),
+                DestinationName::new("emit", "gated"),
+            )
+            .await;
+    }
+    let mut stamped = emit_fixture_destination();
+    stamped.set_stamp(emit_fixture_stamp()).expect("fixture stamp");
+    let stamped = transport.register_destination(stamped).await;
+    let stamped_address = stamped.lock().await.desc.address_hash;
+    gate.wait_for_calls(1).await;
+
+    let reannounce = transport.announce_destinations_to_shared_instance();
+    tokio::pin!(reannounce);
+    let early = tokio::select! {
+        biased;
+        packet = next_announce_of(&mut channel, stamped_address, EMIT_WAIT) => packet,
+        announced = &mut reannounce => panic!("the re-announce returned {announced} with the grind gated"),
+    };
+    let packet = early.expect("the stamped destination is announced while a grind is gated");
+    assert_eq!(packet.context, PacketContext::PathResponse);
+    assert_eq!(gate.calls(), 1, "the gated grind still holds the permit");
+
+    gate.release();
+    let announced = timeout(EMIT_WAIT, reannounce).await.expect("the re-announce returns");
+    assert_eq!(announced, 1, "the gated destinations get no valid stamp from the fixture grind");
+    transport.stop().await;
+}
+
+#[tokio::test]
+#[deny(clippy::await_holding_invalid_type)]
 async fn reconnect_reannounce_waits_for_the_stamp() {
     let server = stamping_shared_instance_server().await;
     let gate = GatedGrind::default();

@@ -1,4 +1,4 @@
-use super::announce_emit::AnnounceEmitter;
+use super::announce_emit::{AnnounceEmitter, StampWait};
 
 pub(super) const SHARED_INSTANCE_REGISTRATION_ANNOUNCE_DELAY: Duration = Duration::from_millis(250);
 
@@ -6,9 +6,10 @@ impl Transport {
     /// Announces every registered single destination to the shared instance
     /// as a path response, each with its registered app data, the way a
     /// Python client re-announces when its shared instance reappears
-    /// (`RNS/Transport.py:3705-3709`). A destination still waiting for its
-    /// stamp is announced once the stamp is ready, so this returns after the
-    /// grinds it waits on. Returns the number of announces handed to the
+    /// (`RNS/Transport.py:3705-3709`). Destinations that already hold what the
+    /// policy needs are announced first; one still waiting for its stamp is
+    /// announced once the stamp is ready, so this returns after the grinds it
+    /// waits on. Returns the number of announces handed to the
     /// transport; a destination whose packet fails to build is logged and
     /// skipped. The caller decides whether the transport is attached; this
     /// method announces regardless.
@@ -21,8 +22,9 @@ impl Transport {
     /// a thread that sleeps 0.25 s after the registration when the node is a
     /// shared-instance client (`RNS/Transport.py:2911-2916`), and its stamper
     /// sends it once the stamp is ready (`RNS/Destination.py:313-317`). The
-    /// task ends with [`Self::stop`], which joins it; a destination
-    /// deregistered before the delay elapses is still announced, as in Python.
+    /// task ends with [`Self::stop`], which joins it. A destination
+    /// deregistered before the delay elapses is still announced, as in Python,
+    /// unless it is gone once its stamp is ready.
     #[deny(clippy::await_holding_invalid_type)]
     fn spawn_shared_instance_registration_announce(
         &self,
@@ -88,9 +90,10 @@ fn log_shared_instance_announce_unsent(
 /// waits for the stamp the transport's policy needs, then builds the packet
 /// under the destination guard alone and hands it to the handler afterwards.
 /// Path responses skip the same-second throttle. `Ok(())` means the packet was
-/// built and handed to the transport, not that an interface accepted it; a
-/// transport that stops during the stamp wait sends nothing and returns
-/// [`RnsError::StampUnavailable`].
+/// built and handed to the transport, not that an interface accepted it, or that
+/// the destination was no longer registered once its stamp was ready, which is
+/// logged at debug and sends nothing. A transport that stops during the stamp
+/// wait sends nothing and returns [`RnsError::StampUnavailable`].
 #[deny(clippy::await_holding_invalid_type)]
 pub(crate) async fn announce_destination_as_path_response(
     emitter: &Arc<AnnounceEmitter>,
@@ -100,9 +103,31 @@ pub(crate) async fn announce_destination_as_path_response(
     if !wait_for_stamp(emitter, destination, address_hash).await {
         return Err(RnsError::StampUnavailable);
     }
-    let app_data =
-        emitter.handler.lock().await.single_in_destination_app_data.get(&address_hash).cloned();
+    let Some(app_data) = registered_app_data(emitter, address_hash, destination).await else {
+        log::debug!(
+            "tp({}): shared instance path-response announce dst={} skipped, no longer registered",
+            emitter.name,
+            address_hash.short()
+        );
+        return Ok(());
+    };
     send_path_response(emitter, destination, address_hash, app_data).await
+}
+
+/// The app data registered for `address_hash`, or `None` when `destination` is no
+/// longer the handle registered there.
+#[deny(clippy::await_holding_invalid_type)]
+async fn registered_app_data(
+    emitter: &Arc<AnnounceEmitter>,
+    address_hash: AddressHash,
+    destination: &Arc<Mutex<SingleInputDestination>>,
+) -> Option<Option<Vec<u8>>> {
+    let handler = emitter.handler.lock().await;
+    handler
+        .single_in_destinations
+        .get(&address_hash)
+        .filter(|current| Arc::ptr_eq(current, destination))
+        .map(|_| handler.single_in_destination_app_data.get(&address_hash).cloned())
 }
 
 /// Waits for the stamp the policy needs, returning `false` when the transport
@@ -113,15 +138,27 @@ async fn wait_for_stamp(
     destination: &Arc<Mutex<SingleInputDestination>>,
     address_hash: AddressHash,
 ) -> bool {
-    let Some(wait) = emitter.stamp_wait(destination).await else {
-        return true;
-    };
+    match logged_stamp_wait(emitter, destination, address_hash).await {
+        Some(wait) => wait.finished().await,
+        None => true,
+    }
+}
+
+/// The grind `destination` has to wait for, logged, or `None` when it already has
+/// what the policy needs.
+#[deny(clippy::await_holding_invalid_type)]
+async fn logged_stamp_wait(
+    emitter: &Arc<AnnounceEmitter>,
+    destination: &Arc<Mutex<SingleInputDestination>>,
+    address_hash: AddressHash,
+) -> Option<StampWait> {
+    let wait = emitter.stamp_wait(destination).await?;
     log::debug!(
         "tp({}): shared instance announce waits for the stamp dst={}",
         emitter.name,
         address_hash.short()
     );
-    wait.finished().await
+    Some(wait)
 }
 
 #[deny(clippy::await_holding_invalid_type)]
@@ -149,8 +186,10 @@ async fn send_path_response(
 /// transport's, for the line a packet that fails to build leaves. The
 /// entries are copied out under one short handler lock, so a destination
 /// registered while the loop runs is left to its own registration announce,
-/// and one deregistered while its stamp grinds is skipped. A transport stop
-/// during a stamp wait ends the loop.
+/// and one deregistered while its stamp grinds is skipped. Destinations that
+/// need no grind are sent at once; the stamp waits of the others run together
+/// and each is sent as its wait ends, so one grind delays only its own
+/// destination. A transport stop during a stamp wait ends the loop.
 #[deny(clippy::await_holding_invalid_type)]
 pub(crate) async fn announce_all_destinations_as_path_response(
     emitter: &Arc<AnnounceEmitter>,
@@ -165,37 +204,62 @@ pub(crate) async fn announce_all_destinations_as_path_response(
             .collect::<Vec<_>>()
     };
     let mut announced = 0;
+    let mut waits = JoinSet::new();
     for (address_hash, destination) in destinations {
-        if !wait_for_stamp(emitter, &destination, address_hash).await {
-            break;
+        match logged_stamp_wait(emitter, &destination, address_hash).await {
+            None => {
+                announced +=
+                    usize::from(send_registered_path_response(emitter, name, address_hash, &destination).await);
+            }
+            Some(wait) => {
+                waits.spawn(async move { (address_hash, destination, wait.finished().await) });
+            }
         }
-        let registered = {
-            let handler = emitter.handler.lock().await;
-            handler
-                .single_in_destinations
-                .get(&address_hash)
-                .filter(|current| Arc::ptr_eq(current, &destination))
-                .map(|_| handler.single_in_destination_app_data.get(&address_hash).cloned())
-        };
-        let Some(app_data) = registered else {
-            log::debug!(
-                "tp({}): path-response announce dst={} skipped, no longer registered",
-                name,
-                address_hash.short()
-            );
-            continue;
-        };
-        match send_path_response(emitter, &destination, address_hash, app_data).await {
-            Ok(()) => announced += 1,
-            Err(error) => log_shared_instance_announce_unsent(
+    }
+    while let Some(joined) = waits.join_next().await {
+        match joined {
+            Ok((_, _, false)) => return announced,
+            Ok((address_hash, destination, true)) => {
+                announced +=
+                    usize::from(send_registered_path_response(emitter, name, address_hash, &destination).await);
+            }
+            Err(error) => {
+                log::warn!("tp({}): path-response stamp wait did not finish cleanly: {error}", name);
+            }
+        }
+    }
+    announced
+}
+
+/// Sends `destination`'s path response when it is still the registered handle for
+/// `address_hash`, returning whether a packet was handed to the transport.
+#[deny(clippy::await_holding_invalid_type)]
+async fn send_registered_path_response(
+    emitter: &Arc<AnnounceEmitter>,
+    name: &str,
+    address_hash: AddressHash,
+    destination: &Arc<Mutex<SingleInputDestination>>,
+) -> bool {
+    let Some(app_data) = registered_app_data(emitter, address_hash, destination).await else {
+        log::debug!(
+            "tp({}): path-response announce dst={} skipped, no longer registered",
+            name,
+            address_hash.short()
+        );
+        return false;
+    };
+    match send_path_response(emitter, destination, address_hash, app_data).await {
+        Ok(()) => true,
+        Err(error) => {
+            log_shared_instance_announce_unsent(
                 name,
                 "path-response announce",
                 address_hash,
                 &error,
-            ),
+            );
+            false
         }
     }
-    announced
 }
 
 /// Holds the handler guard across the dispatch like `Transport::send_packet`

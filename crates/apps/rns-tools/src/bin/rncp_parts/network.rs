@@ -1,6 +1,7 @@
 use super::{client, identity, protocol, server};
 use crate::Cli;
 use rns_transport::destination::{DestinationName, SingleInputDestination};
+use rns_transport::error::RnsError;
 use rns_transport::hash::AddressHash;
 use rns_transport::identity::PrivateIdentity;
 use rns_transport::iface::tcp_client::{TcpClient, TcpRuntimeStatusHandle};
@@ -181,10 +182,15 @@ pub(crate) async fn operation_timeout(runtime: &Runtime) -> Duration {
 }
 
 pub(crate) async fn announce(runtime: &Runtime) {
-    if let Err(error) = runtime.transport.try_send_announce(&runtime.destination, None).await {
-        if !runtime.silent {
-            eprintln!("rncp: announce not sent: {error}");
+    match runtime.transport.try_send_announce(&runtime.destination, None).await {
+        Ok(()) => {}
+        Err(RnsError::AnnounceThrottled) => {
+            log::debug!(
+                "rncp: announce not sent: an announce of the destination is already deferred"
+            );
         }
+        Err(error) if !runtime.silent => eprintln!("rncp: announce not sent: {error}"),
+        Err(_) => {}
     }
 }
 

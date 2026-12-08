@@ -165,8 +165,15 @@ async fn serve_with_intervals(
                 let announced = [("page", &runtime.destination), ("git", &runtime.git_destination)];
                 for (role, destination) in announced {
                     let sent = runtime.transport.try_send_announce(destination, app_data).await;
-                    if let (Err(error), false) = (sent, runtime.silent) {
-                        eprintln!("rngit: {role} announce not sent: {error}");
+                    match sent {
+                        Ok(()) => {}
+                        Err(RnsError::AnnounceThrottled) => log::debug!(
+                            "rngit: {role} announce not sent: an announce of the destination is already deferred"
+                        ),
+                        Err(error) if !runtime.silent => {
+                            eprintln!("rngit: {role} announce not sent: {error}");
+                        }
+                        Err(_) => {}
                     }
                 }
             }

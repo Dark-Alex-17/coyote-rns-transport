@@ -2,6 +2,7 @@ use crate::rnsh_parts::protocol::ErrorMessage;
 use crate::rnsh_parts::{identity, session};
 use crate::Cli;
 use rns_transport::destination::{DestinationDesc, DestinationName, SingleInputDestination};
+use rns_transport::error::RnsError;
 use rns_transport::hash::AddressHash;
 use rns_transport::identity::{Identity, PrivateIdentity};
 use rns_transport::iface::tcp_client::{TcpClient, TcpRuntimeStatusHandle};
@@ -287,8 +288,14 @@ async fn close_inbound_link(transport: &Transport, link_id: AddressHash) {
 }
 
 async fn announce(runtime: &Runtime) {
-    if let Err(error) = runtime.transport.try_send_announce(&runtime.destination, None).await {
-        log::warn!("rnsh announce not sent: {error}");
+    match runtime.transport.try_send_announce(&runtime.destination, None).await {
+        Ok(()) => {}
+        Err(RnsError::AnnounceThrottled) => {
+            log::debug!(
+                "rnsh announce not sent: an announce of the destination is already deferred"
+            );
+        }
+        Err(error) => log::warn!("rnsh announce not sent: {error}"),
     }
 }
 

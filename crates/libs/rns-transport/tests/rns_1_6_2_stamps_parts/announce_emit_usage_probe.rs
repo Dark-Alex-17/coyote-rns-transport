@@ -67,7 +67,7 @@ fn data(packet: &Packet) -> &[u8] {
 }
 
 fn too_large(result: Result<Packet, RnsError>, size: usize) -> bool {
-    matches!(result, Err(RnsError::AnnounceTooLarge { size: s, max }) if s == size && max == MTU)
+    matches!(result, Err(RnsError::AnnounceTooLarge { size: s, max, .. }) if s == size && max == MTU)
 }
 
 #[test]

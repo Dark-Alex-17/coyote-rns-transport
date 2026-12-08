@@ -1409,9 +1409,11 @@ Reticulum repository at RNS 1.6.2, commit `88bbf939`.
 
 `StampPolicy::disabled()` emits no stamps and requires none; its costs keep the
 values above. `.enforce(false)` is the compatibility toggle: it stops requiring
-stamps on received announces, path requests and link requests, and leaves
-emission on, so the transport still stamps its own traffic for peers that
-require it. `with_enforce_link_requests` and `with_emit` change one flag each.
+stamps on received announces, path requests and link requests, and leaves the
+emit flags as they were. The transport emits no stamp itself: the emit flags
+are stored, and a destination stamps its announces only once the application
+calls `set_stamp` and `set_emit_stamp(true)` (see Emitted announces).
+`with_enforce_link_requests` and `with_emit` change one flag each.
 
 The cost setters validate when the policy is built. `with_destination_cost`,
 `with_destination_value`, `with_pr_cost` and `with_pr_value` return
@@ -1782,6 +1784,11 @@ parity ledger; the `docs/status/*` matrices are not updated per fork task.
   size check. Python stamps every announce while `STAMP_DESTINATIONS` is on
   and refuses an oversize one (`RNS/Destination.py:366-375`,
   `RNS/Packet.py:240-243`, at RNS 1.6.2, commit `88bbf939`).
+- This crate emits no announce stamp unless the application sets one with
+  `set_stamp` and turns on `set_emit_stamp(true)`; nothing grinds a stamp for
+  a destination. Python grinds one per destination while
+  `STAMP_DESTINATIONS` is on and cancels the announce if the grind fails
+  (`RNS/Destination.py:366-369`, at RNS 1.6.2, commit `88bbf939`).
 
 Not divergences:
 

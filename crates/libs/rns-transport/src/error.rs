@@ -41,9 +41,10 @@ pub enum RnsError {
     /// (`RNS/Interfaces/LocalInterface.py:159-167`).
     #[error("shared instance did not connect before the first-connect wait ended")]
     SharedInstanceConnectTimeout,
-    /// An announce was built with `Destination::set_emit_stamp(true)` before the
-    /// destination held a stamp. Python grinds one first and cancels the announce when
-    /// that fails (`RNS/Destination.py:366-369`); here the stamp comes from
+    /// An announce, or a path response not answered from the destination's tag cache,
+    /// was built with `Destination::set_emit_stamp(true)` before the destination held a
+    /// stamp. Python grinds one first and cancels the announce when that fails
+    /// (`RNS/Destination.py:366-369`); here the stamp comes from
     /// `Destination::set_stamp`.
     #[error("announce stamp unavailable")]
     StampUnavailable,
@@ -54,9 +55,10 @@ pub enum RnsError {
     #[error("announce stamp is not valid at the destination's target value")]
     InvalidStamp,
     /// An announce whose packet, once a transport inserts its 16-byte id, would be
-    /// `size` bytes, over `max`. Python refuses a HEADER_1 announce above the 500-byte
-    /// MTU the same way (`RNS/Packet.py:240-243`).
+    /// `size` bytes, over `max`. Python refuses a HEADER_1 announce whose length plus
+    /// the 16-byte transport id exceeds the 500-byte MTU (`RNS/Packet.py:240-243`).
     #[error("announce packet of {size} bytes with a transport id exceeds {max} bytes")]
+    #[non_exhaustive]
     AnnounceTooLarge {
         /// The packet length with a transport id inserted.
         size: usize,

@@ -430,7 +430,11 @@ Removed) bullet of its own, marked as such.
   `stamp_parts/announce_ext_tests.rs` and the ignored
   `rns_1_6_2_stamps_parts/announce_emit_python.rs`, which has the pinned
   Python 1.6.2 `Identity.validate_announce` accept Rust announces through
-  the generator's new `--verify` kind `announce`.
+  the generator's new `--verify` kind `announce`, and the ignored
+  `rns_1_6_2_stamps_parts/announce_emit_python_rebuild.rs`, which has the
+  pinned Python 1.6.2 `Destination._announce` rebuild live Rust announces
+  byte for byte (`rns_1_6_2_stamps_parts/python_rebuild_announce.py`), emit
+  off and on.
 
 ### Changed
 

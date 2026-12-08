@@ -138,10 +138,12 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/tests/resolve_destination_deadline_api.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps.rs` | stamp math, stamp grinder, stamp policy, announce receive, announce emit |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_python.rs` | announce emit |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_python_rebuild.rs` | announce emit |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_usage_probe.rs` | announce emit |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_receive.rs` | announce receive, announce emit |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/grinder.rs` | stamp grinder |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/policy_default.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/python_rebuild_announce.py` | announce emit |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/python_verify.rs` | stamp math, stamp grinder, announce emit |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/usage_probe.rs` | stamp grinder |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/usage_probe_isolation.rs` | stamp grinder |
@@ -484,9 +486,10 @@ order-dependent clamp; a set link cost is stored on the fixed-point grid the
 block carries. The stamp material is one function shared with the
 receive check. `stamp::AnnounceStampExt` gains the `new` and `to_bytes`
 encoder, and `stamp` exports `DESTINATION_VALUE` and `DEFAULT_LINK_COST`.
-With `emit_stamp` on and no stamp, `announce`, `announce_with_context` and
-a `path_response_with_tag` not answered from its tag cache return the new
-`RnsError::StampUnavailable`; nothing grinds or emits stamps yet, the
+With `emit_stamp` on and no stamp, `announce`, `announce_with_context`,
+`path_response` and a `path_response_with_tag` not answered from its tag
+cache return the new `RnsError::StampUnavailable`; nothing grinds or emits
+stamps yet, the
 transport keeps `emit_stamp` off. Every announce is held to the HEADER_1
 size check of `RNS/Packet.py:240-243` before drawing randomness or rotating
 a ratchet, refused with the new
@@ -526,7 +529,13 @@ defaults, `StampUnavailable` on every constructor, the stamp material read
 back from the announce, the block bytes, the clamps and the size boundary
 unstamped, stamped and with a ratchet, plus an ignored pinned Python test of
 path responses, ratchet announces, clamped link costs and the largest
-stamped announce. The emit lives in this crate only: the `rns-core` twin
+stamped announce. The ignored
+`tests/rns_1_6_2_stamps_parts/announce_emit_python_rebuild.rs` has the pinned
+Python 1.6.2 `Destination._announce`, driven by
+`tests/rns_1_6_2_stamps_parts/python_rebuild_announce.py`, rebuild live Rust
+announces from the same identity, random bytes and timebase and requires
+them byte for byte, emit off and on, path responses included.
+The emit lives in this crate only: the `rns-core` twin
 builder of `announce` (`crates/libs/rns-core/src/destination_parts/module_core.rs`),
 which `rns-embedded-mininode` uses, has neither the stamp block nor the size
 check, so an announce built there is never stamped and an oversize one is

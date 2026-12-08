@@ -10,7 +10,10 @@ async fn stamped_destination_with_cost(keep_output: bool) -> (Transport, Address
     feed_stamped_fixture(&transport, iface, &packet).await;
     assert_eq!(transport.remote_link_cost(&destination).await, Some(stamp_fixture_lr_cost()));
     if !keep_output {
-        assert!(transport.deregister_destination(&destination).await, "the accepted announce registered an output");
+        assert!(
+            transport.deregister_destination(&destination).await,
+            "the accepted announce registered an output"
+        );
         assert_eq!(transport.remote_link_cost(&destination).await, None);
         assert!(transport.has_path(&destination).await, "deregistering leaves the path");
 
@@ -37,8 +40,14 @@ async fn expiring_the_path_keeps_the_link_cost_only_for_an_output_destination() 
 async fn expiring_paths_via_a_transport_keeps_the_link_cost_only_for_an_output_destination() {
     for keep_output in [true, false] {
         let (transport, _, destination) = stamped_destination_with_cost(keep_output).await;
-        let via =
-            transport.get_handler().lock().await.path_table.get(&destination).expect("path").received_from;
+        let via = transport
+            .get_handler()
+            .lock()
+            .await
+            .path_table
+            .get(&destination)
+            .expect("path")
+            .received_from;
 
         assert_eq!(transport.expire_paths_via(&AddressHash::new_from_rand(OsRng)).await, 0);
         assert_eq!(
@@ -146,7 +155,11 @@ async fn announced_link_costs_stay_bounded_by_known_destinations_across_cleanup(
     assert!(transport.iface_manager().lock().await.stop_interface(iface));
     super::jobs::handle_cleanup(transport.get_handler().lock().await).await;
     assert!(!transport.has_path(&destinations[0]).await, "cleanup removed the paths");
-    assert_eq!(checked_link_cost_count(&transport).await, ANNOUNCERS, "the output destinations remain");
+    assert_eq!(
+        checked_link_cost_count(&transport).await,
+        ANNOUNCERS,
+        "the output destinations remain"
+    );
 
     let (first, rest) = destinations.split_at(ANNOUNCERS / 2);
     for destination in first {

@@ -147,7 +147,9 @@ async fn reannounce_sends_stamped_destinations_before_waiting_on_a_grind() {
     let early = tokio::select! {
         biased;
         packet = next_announce_of(&mut channel, stamped_address, EMIT_WAIT) => packet,
-        announced = &mut reannounce => panic!("the re-announce returned {announced} with the grind gated"),
+        announced = &mut reannounce => {
+            panic!("the re-announce returned {announced} with the grind gated")
+        }
     };
     let packet = early.expect("the stamped destination is announced while a grind is gated");
     assert_eq!(packet.context, PacketContext::PathResponse);

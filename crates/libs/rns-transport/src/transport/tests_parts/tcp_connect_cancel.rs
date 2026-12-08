@@ -33,20 +33,13 @@ async fn unanswered_loopback_endpoint() -> UnansweredEndpoint {
             }
             Ok(Err(err)) => panic!("filler connect to {address} failed: {err}"),
             Err(_) => {
-                return UnansweredEndpoint {
-                    address,
-                    _listener: Some(listener),
-                    _fillers: fillers,
-                }
+                return UnansweredEndpoint { address, _listener: Some(listener), _fillers: fillers }
             }
         }
     }
     let unconfigured = std::net::SocketAddr::from(([127, 0, 0, 2], address.port()));
     let probe = timeout(UNANSWERED_PROBE, tokio::net::TcpStream::connect(unconfigured)).await;
-    assert!(
-        probe.is_err(),
-        "accept queue never filled and {unconfigured} answered: {probe:?}"
-    );
+    assert!(probe.is_err(), "accept queue never filled and {unconfigured} answered: {probe:?}");
     UnansweredEndpoint { address: unconfigured, _listener: None, _fillers: Vec::new() }
 }
 
@@ -59,8 +52,8 @@ async fn transport_stop_cancels_a_client_connect_still_in_flight() {
     let endpoint = unanswered_loopback_endpoint().await;
     let identity = PrivateIdentity::new_from_rand(OsRng);
     let transport = Transport::new(TransportConfig::new("black-hole-connect", &identity, false));
-    let client = TcpClient::new(endpoint.address.to_string())
-        .with_connect_timeout(Duration::from_secs(30));
+    let client =
+        TcpClient::new(endpoint.address.to_string()).with_connect_timeout(Duration::from_secs(30));
     let status = client.runtime_status_handle();
     transport.iface_manager().lock().await.spawn(client, TcpClient::spawn);
 

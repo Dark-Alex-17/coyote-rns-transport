@@ -145,7 +145,10 @@ async fn an_unstamped_announce_clears_the_link_cost_of_a_stamped_one() {
     assert_eq!(stamped.destination, unstamped.destination);
 
     feed_stamped_fixture(&transport, iface, &stamped).await;
-    assert_eq!(transport.remote_link_cost(&stamped.destination).await, Some(stamp_fixture_lr_cost()));
+    assert_eq!(
+        transport.remote_link_cost(&stamped.destination).await,
+        Some(stamp_fixture_lr_cost())
+    );
     feed_stamped_fixture(&transport, iface, &unstamped).await;
     assert_eq!(transport.remote_link_cost(&unstamped.destination).await, None);
 }
@@ -169,7 +172,10 @@ async fn enforcing_policy_accepts_a_valid_stamp_and_strips_it() {
     let event = announce_rx.try_recv().expect("stamped announce is accepted");
     assert_eq!(event.app_data.as_slice(), stamp_fixture_hex(&case["app_data"]));
     assert!(transport.has_path(&packet.destination).await);
-    assert_eq!(transport.remote_link_cost(&packet.destination).await, Some(stamp_fixture_lr_cost()));
+    assert_eq!(
+        transport.remote_link_cost(&packet.destination).await,
+        Some(stamp_fixture_lr_cost())
+    );
 }
 
 #[tokio::test]
@@ -183,7 +189,10 @@ async fn compatibility_toggle_keeps_unstamped_app_data_unchanged() {
 
     let event = announce_rx.try_recv().expect("unstamped announce is accepted");
     assert_eq!(event.app_data.as_slice(), stamp_fixture_hex(&case["app_data"]));
-    assert_eq!(event.app_data.as_slice(), stamp_fixture_hex(&case["python_unenforced"]["app_data"]));
+    assert_eq!(
+        event.app_data.as_slice(),
+        stamp_fixture_hex(&case["python_unenforced"]["app_data"])
+    );
     assert_eq!(transport.remote_link_cost(&packet.destination).await, None);
 }
 
@@ -197,7 +206,10 @@ async fn compatibility_toggle_keeps_an_insufficient_stamp_in_the_app_data() {
     feed_stamped_fixture(&transport, iface, &packet).await;
 
     let event = announce_rx.try_recv().expect("understamped announce is accepted");
-    assert_eq!(event.app_data.as_slice(), stamp_fixture_hex(&case["python_unenforced"]["app_data"]));
+    assert_eq!(
+        event.app_data.as_slice(),
+        stamp_fixture_hex(&case["python_unenforced"]["app_data"])
+    );
     assert_eq!(transport.remote_link_cost(&packet.destination).await, None);
 }
 
@@ -212,7 +224,10 @@ async fn disabled_policy_still_strips_a_valid_stamp() {
     let event = announce_rx.try_recv().expect("stamped announce is accepted");
     assert!(case["app_data"].is_null());
     assert!(event.app_data.as_slice().is_empty());
-    assert_eq!(transport.remote_link_cost(&packet.destination).await, Some(stamp_fixture_lr_cost()));
+    assert_eq!(
+        transport.remote_link_cost(&packet.destination).await,
+        Some(stamp_fixture_lr_cost())
+    );
 }
 
 #[tokio::test]
@@ -347,12 +362,21 @@ async fn a_refused_announce_for_an_unknown_destination_records_no_link_cost() {
     // destination, whose announce here carries a hand-built block instead.
     let (transport, iface) = stamp_policy_transport(cost_zero_policy().with_emit(false)).await;
     let local = transport
-        .add_destination(PrivateIdentity::new_from_rand(OsRng), DestinationName::new("probe", "local"))
+        .add_destination(
+            PrivateIdentity::new_from_rand(OsRng),
+            DestinationName::new("probe", "local"),
+        )
         .await;
-    let packet =
-        local.lock().await.announce(OsRng, Some(&cost_zero_stamped_app_data(b"own"))).expect("announce");
+    let packet = local
+        .lock()
+        .await
+        .announce(OsRng, Some(&cost_zero_stamped_app_data(b"own")))
+        .expect("announce");
     feed_stamped_fixture(&transport, iface, &packet).await;
-    assert!(!transport.has_path(&packet.destination).await, "a local destination's path is refused");
+    assert!(
+        !transport.has_path(&packet.destination).await,
+        "a local destination's path is refused"
+    );
     assert_eq!(transport.remote_link_cost(&packet.destination).await, None);
     assert!(transport.get_handler().lock().await.remote_link_costs.is_empty());
 
@@ -360,7 +384,8 @@ async fn a_refused_announce_for_an_unknown_destination_records_no_link_cost() {
         PrivateIdentity::new_from_rand(OsRng),
         DestinationName::new("probe", "remote"),
     );
-    let packet = remote.announce(OsRng, Some(&cost_zero_stamped_app_data(b"remote"))).expect("announce");
+    let packet =
+        remote.announce(OsRng, Some(&cost_zero_stamped_app_data(b"remote"))).expect("announce");
     feed_stamped_fixture(&transport, iface, &packet).await;
     assert_eq!(transport.remote_link_cost(&packet.destination).await, Some(12.5), "control");
 }

@@ -57,15 +57,16 @@ impl Transport {
     }
 }
 
-/// A missing stamp is expected while a grind runs or after a stop, so it is logged at
-/// debug; anything else at warn.
+/// A missing stamp is expected while a grind runs or after a stop, and the throttle when
+/// announces come faster than one a second, so both are logged at debug; anything else
+/// at warn.
 fn log_shared_instance_announce_unsent(
     name: &str,
     what: &str,
     address_hash: AddressHash,
     error: &RnsError,
 ) {
-    if matches!(error, RnsError::StampUnavailable) {
+    if matches!(error, RnsError::StampUnavailable | RnsError::AnnounceThrottled) {
         log::debug!(
             "tp({}): {} to shared instance not sent: packet build failed dst={} error={:?}",
             name,
@@ -208,8 +209,9 @@ pub(crate) async fn announce_all_destinations_as_path_response(
     for (address_hash, destination) in destinations {
         match logged_stamp_wait(emitter, &destination, address_hash).await {
             None => {
-                announced +=
-                    usize::from(send_registered_path_response(emitter, name, address_hash, &destination).await);
+                announced += usize::from(
+                    send_registered_path_response(emitter, name, address_hash, &destination).await,
+                );
             }
             Some(wait) => {
                 waits.spawn(async move { (address_hash, destination, wait.finished().await) });
@@ -220,11 +222,15 @@ pub(crate) async fn announce_all_destinations_as_path_response(
         match joined {
             Ok((_, _, false)) => return announced,
             Ok((address_hash, destination, true)) => {
-                announced +=
-                    usize::from(send_registered_path_response(emitter, name, address_hash, &destination).await);
+                announced += usize::from(
+                    send_registered_path_response(emitter, name, address_hash, &destination).await,
+                );
             }
             Err(error) => {
-                log::warn!("tp({}): path-response stamp wait did not finish cleanly: {error}", name);
+                log::warn!(
+                    "tp({}): path-response stamp wait did not finish cleanly: {error}",
+                    name
+                );
             }
         }
     }

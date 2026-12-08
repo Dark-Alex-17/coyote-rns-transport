@@ -60,7 +60,10 @@ async fn a_grind_holding_the_permit_past_the_wait_fails_the_next_destinations_fi
     let gate = GatedGrind::default();
     let transport = emitting_transport_with_permit_wait(name, gate.grind(), permit_wait);
     let held = transport
-        .add_destination(PrivateIdentity::new_from_rand(OsRng), DestinationName::new("emit", "held"))
+        .add_destination(
+            PrivateIdentity::new_from_rand(OsRng),
+            DestinationName::new("emit", "held"),
+        )
         .await;
     gate.wait_for_calls(1).await;
     let destination = Arc::new(Mutex::new(emit_fixture_destination()));

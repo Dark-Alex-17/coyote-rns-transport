@@ -1566,12 +1566,15 @@ announce is still sent, and a pending grind still sets its stamp on the
 destination. Of several announces waiting on one
 grind only the latest is sent, and the others return `Ok(())`.
 `try_send_announce` returns `StampUnavailable` when the grind ended without a
-stamp or the transport stopped first. The first announce of a destination
+stamp or the transport stopped before its result arrived. The first announce
+of a destination
 therefore waits for its grind. Two transports of this crate at their defaults,
 and enforcing
 Python 1.6.2 peers, hear each other's announces. To keep the unstamped 0.18.5
 bytes, use `StampPolicy::python_1_6_2().with_emit(false)`, which still
-enforces received stamps, or `StampPolicy::disabled()`, which turns off both.
+enforces received stamps, or `StampPolicy::disabled()`, which turns off both;
+a valid stamp block is still stripped from received app data under every
+policy.
 
 `send_announce` and `try_send_announce` apply Python's same-second throttle
 (`RNS/Destination.py:299-311`) to announces that are not path responses,
@@ -1878,9 +1881,12 @@ parity ledger; the `docs/status/*` matrices are not updated per fork task.
   path response and sends it once the stamp is ready
   (`RNS/Transport.py:1530-1531`, at RNS 1.6.2, commit `88bbf939`).
 - A shared-instance client's registration announce, and its re-announce of
-  every destination, skip a destination that is no longer registered once
-  its stamp is ready, and the re-announce sends the destinations that need
-  no grind before it waits on any. Python's registration thread announces
+  every destination, skip a destination that is no longer registered at the
+  time the announce is built, after any stamp wait and, for the registration
+  announce, its 0.25 s delay. The re-announce sends the destinations that
+  need no grind before it waits on any, so a grind no longer holds back
+  destinations that are already stamped; the grinds themselves still run one
+  at a time. Python's registration thread announces
   after its 0.25 s sleep whatever the registration state, and its single
   stamper sends queued announces in queue order (`RNS/Transport.py:3405-3406`,
   `:1551-1563`, at RNS 1.6.2, commit `88bbf939`).

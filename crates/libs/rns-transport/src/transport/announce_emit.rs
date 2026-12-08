@@ -196,8 +196,9 @@ impl AnnounceEmitter {
     /// grind still running, so a caller that stops waiting does not cancel it; a later
     /// announce of the same destination replaces one still waiting for its grind, which
     /// then returns `Ok(())`. A caller still waiting when the transport stops gets
-    /// [`RnsError::StampUnavailable`] unless its announce already went out, and one that
-    /// announces after the stop gets it without anything spawned or sent.
+    /// [`RnsError::StampUnavailable`] unless its result had already arrived, so a send
+    /// whose result is still in flight is reported as unsent; one that announces after
+    /// the stop gets it without anything spawned or sent.
     #[deny(clippy::await_holding_invalid_type)]
     pub(crate) async fn announce(
         self: &Arc<Self>,

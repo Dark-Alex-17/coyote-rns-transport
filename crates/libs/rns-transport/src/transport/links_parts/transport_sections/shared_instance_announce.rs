@@ -20,11 +20,12 @@ impl Transport {
 
     /// Python announces a single destination with `path_response=True` from
     /// a thread that sleeps 0.25 s after the registration when the node is a
-    /// shared-instance client (`RNS/Transport.py:2911-2916`), and its stamper
-    /// sends it once the stamp is ready (`RNS/Destination.py:313-317`). The
-    /// task ends with [`Self::stop`], which joins it. A destination
-    /// deregistered before the delay elapses is still announced, as in Python,
-    /// unless it is gone once its stamp is ready.
+    /// shared-instance client (`RNS/Transport.py:3403-3407`, at RNS 1.6.2), and
+    /// its stamper sends it once the stamp is ready (`RNS/Destination.py:313-317`). The
+    /// task ends with [`Self::stop`], which joins it. The announce is skipped
+    /// when the destination is no longer registered at the time it is built,
+    /// after the 0.25 s delay and any stamp wait; Python's thread announces
+    /// whatever the registration state.
     #[deny(clippy::await_holding_invalid_type)]
     fn spawn_shared_instance_registration_announce(
         &self,
@@ -86,13 +87,15 @@ fn log_shared_instance_announce_unsent(
 
 /// Announces `destination` with the path-response context and the app data
 /// registered for it, the announce a shared-instance client sends for a
-/// destination it has just registered (`RNS/Transport.py:2911-2916`). It first
+/// destination it has just registered (`RNS/Transport.py:3403-3407`, at RNS
+/// 1.6.2). It first
 /// waits for the stamp the transport's policy needs, then builds the packet
 /// under the destination guard alone and hands it to the handler afterwards.
 /// Path responses skip the same-second throttle. `Ok(())` means the packet was
 /// built and handed to the transport; it does not mean an interface accepted it.
 /// `Ok(())` is also returned, with nothing sent and a debug log, when the
-/// destination was no longer registered once its stamp was ready. A transport
+/// destination is no longer registered when the announce is built, after any
+/// stamp wait. A transport
 /// that stops during the stamp wait sends nothing and returns
 /// [`RnsError::StampUnavailable`].
 #[deny(clippy::await_holding_invalid_type)]
@@ -187,10 +190,11 @@ async fn send_path_response(
 /// transport's, for the line a packet that fails to build leaves. The
 /// entries are copied out under one short handler lock, so a destination
 /// registered while the loop runs is left to its own registration announce,
-/// and one deregistered while its stamp grinds is skipped. Destinations that
-/// need no grind are sent at once; the stamp waits of the others run together
-/// and each is sent as its wait ends, so one grind delays only its own
-/// destination. A transport stop during a stamp wait ends the loop.
+/// and one no longer registered when its announce is built is skipped.
+/// Destinations that need no grind are sent at once and the others are each
+/// sent as their stamp wait ends, so a grind no longer holds back
+/// destinations that are already stamped; the grinds themselves still run one
+/// at a time. A transport stop during a stamp wait ends the loop.
 #[deny(clippy::await_holding_invalid_type)]
 pub(crate) async fn announce_all_destinations_as_path_response(
     emitter: &Arc<AnnounceEmitter>,

@@ -47,8 +47,8 @@ const FIND_WORKERS: usize = 4;
 /// precondition fails the test instead of hanging it.
 const SAFETY_DEADLINE: Duration = Duration::from_secs(30);
 
-/// Serializes the tests that time a grind's stop, so they do not slow each other past
-/// `STOP_WITHIN`.
+/// Serializes the tests that time a grind's stop and the long grinds that would slow
+/// them, so none is pushed past `STOP_WITHIN`.
 static TIMING: Mutex<()> = Mutex::new(());
 
 /// Holds the timing lock; a test that panicked while holding it does not fail the rest.

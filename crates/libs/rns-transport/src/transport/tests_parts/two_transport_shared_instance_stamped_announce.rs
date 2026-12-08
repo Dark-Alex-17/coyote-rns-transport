@@ -50,7 +50,8 @@ async fn registration_announce_waits_for_the_stamp_then_reaches_the_shared_insta
     let server = stamping_shared_instance_server().await;
     let mut server_announces = server.transport.recv_announces().await;
     let gate = GatedGrind::default();
-    let client = stamping_shared_instance_client("stamped-registration", &server, gate.grind()).await;
+    let client =
+        stamping_shared_instance_client("stamped-registration", &server, gate.grind()).await;
 
     let destination = client.transport.register_destination(emit_fixture_destination()).await;
     let address = destination.lock().await.desc.address_hash;
@@ -94,7 +95,8 @@ async fn shared_instance_announce_logs_stamp_unavailable_at_debug() {
     install_test_logger();
     let name = "stamped-unavailable";
     let server = stamping_shared_instance_server().await;
-    let failing: AnnounceGrind = Arc::new(|_material, _value, _options| Ok(GrindOutcome::Cancelled));
+    let failing: AnnounceGrind =
+        Arc::new(|_material, _value, _options| Ok(GrindOutcome::Cancelled));
     let client = stamping_shared_instance_client(name, &server, failing).await;
     client.transport.register_destination(emit_fixture_destination()).await;
 
@@ -104,8 +106,10 @@ async fn shared_instance_announce_logs_stamp_unavailable_at_debug() {
 
     let records = shared_instance_records_for(name);
     assert!(
-        records.iter().any(|(level, record)| *level == log::Level::Debug
-            && record.contains("waits for the stamp")),
+        records
+            .iter()
+            .any(|(level, record)| *level == log::Level::Debug
+                && record.contains("waits for the stamp")),
         "{records:?}"
     );
     let unavailable = records
@@ -113,10 +117,7 @@ async fn shared_instance_announce_logs_stamp_unavailable_at_debug() {
         .filter(|(_, record)| record.contains("StampUnavailable"))
         .collect::<Vec<_>>();
     assert!(unavailable.len() >= 2, "both emitters log the missing stamp: {records:?}");
-    assert!(
-        unavailable.iter().all(|(level, _)| *level == log::Level::Debug),
-        "{records:?}"
-    );
+    assert!(unavailable.iter().all(|(level, _)| *level == log::Level::Debug), "{records:?}");
     assert!(records.iter().all(|(level, _)| *level > log::Level::Warn), "{records:?}");
 
     timeout(STOP_TIMEOUT, client.transport.stop()).await.expect("client stop completes");

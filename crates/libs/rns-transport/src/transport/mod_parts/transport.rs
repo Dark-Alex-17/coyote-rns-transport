@@ -20,5 +20,7 @@ pub struct Transport {
     /// announce on a stopped transport. Shared with the consumers, which
     /// spawn their re-announces through it.
     shared_instance_tasks: Arc<std::sync::Mutex<tokio::task::JoinSet<()>>>,
+    /// Grinds announce stamps under the stamp policy and holds announces until theirs is
+    /// ready; shared with the shared-instance consumers, whose announces wait on it too.
     announce_emitter: Arc<announce_emit::AnnounceEmitter>,
 }

@@ -222,6 +222,8 @@ impl AnnounceEmitter {
                 None
             }
             Ok(Ok(GrindOutcome::DeadlineExpired)) => {
+                // Announce grinds set no deadline, as Python's have no timeout
+                // (`RNS/Destination.py:268-286`); this arm is defensive.
                 log::warn!(
                     "tp({}): stamp generation dst={} passed its deadline, announce not sent",
                     self.name,
@@ -255,7 +257,7 @@ impl AnnounceEmitter {
         if let Some(stamp) = stamp {
             adopt_stamp(&pending.destination, stamp).await;
         }
-        let stamped = !needs_stamp(&*pending.destination.lock().await);
+        let stamped = !self.needs_grind(&*pending.destination.lock().await);
         let result = if stamped {
             self.emit(&pending.destination, pending.app_data.as_deref()).await
         } else {

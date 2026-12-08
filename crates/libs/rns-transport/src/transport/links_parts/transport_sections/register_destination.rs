@@ -13,8 +13,16 @@ impl Transport {
     /// Registers `destination` as an input destination. When the transport's
     /// [`StampPolicy::emits`], its stamping is turned on, its target value raised to the
     /// policy's, and a missing stamp is ground in the background, one grind at a time and
-    /// off the async workers, until it is found or the transport stops. Deregistering the
-    /// destination does not cancel that grind.
+    /// off the async workers. Raising the target value drops a stamp the caller set below
+    /// the policy's value; at the default policy value of 25, the floor, nothing is
+    /// dropped. Under a policy that does not emit nothing is ground.
+    ///
+    /// The grind ends when a stamp is set, when the transport stops or is dropped, or
+    /// without a stamp when the grind fails, its task fails, it returns a stamp of the
+    /// wrong length, or the stamp no longer reaches a target value changed meanwhile. A
+    /// grind that ends without a stamp is not retried: the destination announces nothing
+    /// until a later `send_announce`, `try_send_announce` or shared-instance announce
+    /// starts a new one. Deregistering the destination does not cancel the grind.
     pub async fn register_destination(
         &self,
         mut destination: SingleInputDestination,

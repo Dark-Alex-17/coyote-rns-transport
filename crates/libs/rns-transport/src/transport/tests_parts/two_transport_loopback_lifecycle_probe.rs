@@ -216,10 +216,12 @@ async fn two_transport_loopback_stop_returns_within_budget_under_inbound_flood()
     let state = listener.status.to_json();
     assert_eq!(state["listener_state"].as_str(), Some("closed"), "server worker exited: {state}");
 
-    // The flooding side still answers after its peer vanished mid-stream.
-    timeout(PROBE_STOP_TIMEOUT, connector.transport.send_announce(&destination, Some(b"late")))
+    // The flooding side still answers after its peer vanished mid-stream. Built and sent
+    // directly for the reason the flood is: `send_announce` would defer this one.
+    let late = destination.lock().await.announce(OsRng, Some(b"late")).expect("late announce");
+    timeout(PROBE_STOP_TIMEOUT, connector.transport.send_packet(late))
         .await
-        .expect("send_announce toward a stopped peer returns");
+        .expect("an announce toward a stopped peer is sent");
     timeout(PROBE_STOP_TIMEOUT, connector.transport.stop()).await.expect("connector stop");
 }
 

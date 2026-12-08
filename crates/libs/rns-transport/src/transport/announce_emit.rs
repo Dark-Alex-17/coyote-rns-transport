@@ -63,18 +63,10 @@ fn apply_stamp_policy(destination: &mut SingleInputDestination, policy: &StampPo
     }
     destination.set_emit_stamp(true);
     if policy.destination_value() > destination.target_value() {
-        if let Err(error) = destination.set_target_value(policy.destination_value()) {
-            log::warn!(
-                "destination({}): stamp policy value {} not applied: {error:?}",
-                destination.desc.address_hash.short(),
-                policy.destination_value()
-            );
-        }
+        // `set_target_value` refuses only NaN, which the policy never holds.
+        let raised = destination.set_target_value(policy.destination_value());
+        debug_assert!(raised.is_ok());
     }
-}
-
-fn needs_stamp(destination: &SingleInputDestination) -> bool {
-    destination.emit_stamp() && destination.stamp().is_none()
 }
 
 /// A stamp grind the caller waits on before it sends a path response.
@@ -147,7 +139,14 @@ impl AnnounceEmitter {
     /// needs a stamp ground.
     pub(super) fn prepare(&self, destination: &mut SingleInputDestination) -> bool {
         apply_stamp_policy(destination, &self.policy);
-        needs_stamp(destination)
+        self.needs_grind(destination)
+    }
+
+    /// Whether `destination` waits on a grind before it announces. Under a policy that
+    /// does not emit nothing is ground, so a destination the caller set to stamp without
+    /// a stamp fails to build with [`RnsError::StampUnavailable`].
+    fn needs_grind(&self, destination: &SingleInputDestination) -> bool {
+        self.policy.emits() && destination.emit_stamp() && destination.stamp().is_none()
     }
 
     /// Starts grinding a registered destination's stamp in the background. Python loads a
@@ -171,7 +170,7 @@ impl AnnounceEmitter {
         let address = {
             let mut guard = destination.lock().await;
             apply_stamp_policy(&mut guard, &self.policy);
-            if !needs_stamp(&guard) {
+            if !self.needs_grind(&guard) {
                 return None;
             }
             guard.desc.address_hash
@@ -193,7 +192,7 @@ impl AnnounceEmitter {
         let (address, needs) = {
             let mut guard = destination.lock().await;
             apply_stamp_policy(&mut guard, &self.policy);
-            (guard.desc.address_hash, needs_stamp(&guard))
+            (guard.desc.address_hash, self.needs_grind(&guard))
         };
         if !needs {
             return self.emit(destination, app_data).await;

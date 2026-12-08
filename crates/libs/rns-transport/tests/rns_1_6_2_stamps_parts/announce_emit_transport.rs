@@ -2,7 +2,8 @@
 //! registering a destination grinds its announce stamp for real in the background,
 //! `try_send_announce` waits for it, and the enforcing peer accepts the stamped announce
 //! with the stamp block stripped from its app data. The only test that runs a real
-//! 25-bit announce grind; the crate's unit tests inject the grind instead.
+//! 25-bit announce grind; the crate's unit tests inject the grind instead. It holds the
+//! [`timing`] lock, so its all-core grind does not slow the grinder's timed stop tests.
 
 use std::time::{Duration, Instant};
 
@@ -11,12 +12,13 @@ use rns_transport::identity::PrivateIdentity;
 use rns_transport::iface::tcp_client::TcpClient;
 use rns_transport::iface::tcp_server::TcpServer;
 use rns_transport::rand_core::OsRng;
-use rns_transport::stamp::StampPolicy;
+use rns_transport::stamp::{self, StampPolicy};
 use rns_transport::transport::{Transport, TransportConfig};
 use tokio::time::timeout;
 
 use super::free_loopback_port::free_loopback_port;
 use super::learn_announce::learn_announce;
+use super::timing;
 
 const CONNECT_WAIT: Duration = Duration::from_secs(15);
 /// Generous: the grind's run time is random and the host may be loaded.
@@ -39,9 +41,19 @@ async fn wait_until(what: &str, mut condition: impl FnMut() -> bool) {
     }
 }
 
-#[tokio::test]
+#[test]
+fn python_1_6_2_transports_hear_each_other_after_a_real_grind() {
+    let _timing = timing();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("current_thread runtime");
+    runtime.block_on(hear_each_other_after_a_real_grind());
+}
+
 #[deny(clippy::await_holding_invalid_type)]
-async fn default_policy_transports_hear_each_other_after_a_real_grind() {
+async fn hear_each_other_after_a_real_grind() {
+    assert!(StampPolicy::python_1_6_2().enforces(), "the receiving peer validates announce stamps");
     let listener = python_policy_transport("real-grind-listener");
     let port = free_loopback_port().await;
     let server = TcpServer::new(format!("127.0.0.1:{port}"), listener.iface_manager());
@@ -80,10 +92,19 @@ async fn default_policy_transports_hear_each_other_after_a_real_grind() {
         .await
         .expect("the grind finishes")
         .expect("the stamped announce is sent");
-    assert!(destination.lock().await.stamp().is_some(), "the ground stamp is kept");
+    let (stamp, material, value) = {
+        let destination = destination.lock().await;
+        let stamp = *destination.stamp().expect("the ground stamp is kept");
+        (stamp, destination.stamp_material(), destination.target_value())
+    };
+    assert!(stamp::stamp_valid(&stamp, value, &material), "the ground stamp reaches its value");
 
     let event = learn_announce("stamped announce", &mut announces, &address, GRIND_WAIT).await;
-    assert_eq!(event.app_data.as_slice(), b"real grind", "the stamp block is stripped");
+    assert_eq!(
+        event.app_data.as_slice(),
+        b"real grind",
+        "the enforcing peer accepted the stamp and stripped the stamp block"
+    );
 
     timeout(STOP_WAIT, connector.stop()).await.expect("connector stop");
     timeout(STOP_WAIT, listener.stop()).await.expect("listener stop");

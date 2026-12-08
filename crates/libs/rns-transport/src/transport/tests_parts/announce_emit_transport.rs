@@ -8,6 +8,9 @@ use super::announce_emit::{timebase_gate, AnnounceGrind, TimebaseGate};
 use crate::stamp::GrindOutcome;
 
 const EMIT_WAIT: Duration = Duration::from_secs(10);
+/// How often a throttle test retries a call sequence that a stalled host spread over two
+/// seconds.
+const SAME_SECOND_ATTEMPTS: usize = 5;
 
 fn emit_fixture_destination() -> SingleInputDestination {
     let announce = stamp_fixture()["announce"].clone();
@@ -80,10 +83,31 @@ async fn capture_iface(transport: &Transport) -> crate::iface::InterfaceChannel 
     channel
 }
 
-async fn next_announce(channel: &mut crate::iface::InterfaceChannel, within: Duration) -> Option<Packet> {
+async fn next_announce(
+    channel: &mut crate::iface::InterfaceChannel,
+    within: Duration,
+) -> Option<Packet> {
+    next_announce_where(channel, within, |_| true).await
+}
+
+/// The next announce of `address`, skipping those of destinations an earlier attempt left.
+async fn next_announce_of(
+    channel: &mut crate::iface::InterfaceChannel,
+    address: AddressHash,
+    within: Duration,
+) -> Option<Packet> {
+    next_announce_where(channel, within, |packet| packet.destination == address).await
+}
+
+async fn next_announce_where(
+    channel: &mut crate::iface::InterfaceChannel,
+    within: Duration,
+    wanted: impl Fn(&Packet) -> bool,
+) -> Option<Packet> {
     timeout(within, async {
         while let Some(message) = channel.tx_channel.recv().await {
-            if message.packet.header.packet_type == PacketType::Announce {
+            if message.packet.header.packet_type == PacketType::Announce && wanted(&message.packet)
+            {
                 return Some(message.packet);
             }
         }
@@ -183,34 +207,44 @@ async fn two_announces_in_one_second_get_distinct_timebases() {
     let transport =
         emitting_transport("emit-timebase", StampPolicy::disabled(), GatedGrind::default().grind());
     let mut channel = capture_iface(&transport).await;
-    let destination = transport
-        .add_destination(PrivateIdentity::new_from_rand(OsRng), DestinationName::new("emit", "timebase"))
-        .await;
 
-    start_of_next_second().await;
-    let started = now_secs().floor();
-    let first = transport.try_send_announce(&destination, None).await;
-    let second = transport.try_send_announce(&destination, None).await;
-    let third = transport.try_send_announce(&destination, None).await;
-    let one_second = now_secs().floor() == started;
-    assert!(first.is_ok() && second.is_ok(), "{first:?} {second:?}");
-    if one_second {
-        assert!(matches!(third, Err(RnsError::AnnounceThrottled)), "{third:?}");
+    let mut same_second = None;
+    for _ in 0..SAME_SECOND_ATTEMPTS {
+        let destination = transport
+            .add_destination(
+                PrivateIdentity::new_from_rand(OsRng),
+                DestinationName::new("emit", "timebase"),
+            )
+            .await;
+        start_of_next_second().await;
+        let started = now_secs().floor();
+        let first = transport.try_send_announce(&destination, None).await;
+        let second = transport.try_send_announce(&destination, None).await;
+        let third = transport.try_send_announce(&destination, None).await;
+        if now_secs().floor() == started {
+            same_second = Some((destination, first, second, third));
+            break;
+        }
     }
+    let (destination, first, second, third) =
+        same_second.expect("three announce calls share a second within the attempts");
+    let address = destination.lock().await.desc.address_hash;
+    assert!(first.is_ok() && second.is_ok(), "{first:?} {second:?}");
+    assert!(matches!(third, Err(RnsError::AnnounceThrottled)), "{third:?}");
 
-    let first_packet = next_announce(&mut channel, EMIT_WAIT).await.expect("the first announce");
+    let first_packet =
+        next_announce_of(&mut channel, address, EMIT_WAIT).await.expect("the first announce");
     let second_packet =
-        next_announce(&mut channel, EMIT_WAIT).await.expect("the deferred announce");
+        next_announce_of(&mut channel, address, EMIT_WAIT).await.expect("the deferred announce");
     assert!(
         emitted_second(&second_packet) > emitted_second(&first_packet),
         "a deferred announce carries a later emission second"
     );
-    if one_second {
-        assert!(
-            next_announce(&mut channel, Duration::from_secs(3)).await.is_none(),
-            "the dropped announce is never sent"
-        );
-    }
+    assert!(
+        next_announce_of(&mut channel, address, Duration::from_secs(3)).await.is_none(),
+        "the dropped announce is never sent"
+    );
+    transport.stop().await;
 }
 
 #[tokio::test]
@@ -221,33 +255,50 @@ async fn path_response_updates_the_timebase_and_is_not_throttled() {
         GatedGrind::default().grind(),
     );
     let mut channel = capture_iface(&transport).await;
-    let destination = transport
-        .add_destination(PrivateIdentity::new_from_rand(OsRng), DestinationName::new("emit", "pr"))
-        .await;
-    assert_eq!(destination.lock().await.announce_timebase(), 0);
 
-    start_of_next_second().await;
-    let started = now_secs().floor();
-    for _ in 0..2 {
-        super::links::announce_destination_as_path_response(&transport.announce_emitter, &destination)
+    let mut same_second = None;
+    for _ in 0..SAME_SECOND_ATTEMPTS {
+        let destination = transport
+            .add_destination(
+                PrivateIdentity::new_from_rand(OsRng),
+                DestinationName::new("emit", "pr"),
+            )
+            .await;
+        let address = destination.lock().await.desc.address_hash;
+        assert_eq!(destination.lock().await.announce_timebase(), 0);
+
+        start_of_next_second().await;
+        let started = now_secs().floor();
+        for _ in 0..2 {
+            super::links::announce_destination_as_path_response(
+                &transport.announce_emitter,
+                &destination,
+            )
             .await
             .expect("a path response is sent");
-        let packet = next_announce(&mut channel, EMIT_WAIT).await.expect("the path response");
-        assert_eq!(packet.context, PacketContext::PathResponse);
-    }
-    assert!(destination.lock().await.announce_timebase() >= started as u64);
+            let packet = next_announce_of(&mut channel, address, EMIT_WAIT)
+                .await
+                .expect("the path response");
+            assert_eq!(packet.context, PacketContext::PathResponse);
+        }
+        assert!(destination.lock().await.announce_timebase() >= started as u64);
 
-    let sent = transport.try_send_announce(&destination, None).await;
-    let one_second = now_secs().floor() == started;
-    assert!(sent.is_ok(), "{sent:?}");
-    if one_second {
-        assert!(
-            next_announce(&mut channel, Duration::from_millis(500)).await.is_none(),
-            "an announce in the path response's second is deferred"
-        );
+        let sent = transport.try_send_announce(&destination, None).await;
+        assert!(sent.is_ok(), "{sent:?}");
+        if now_secs().floor() == started {
+            same_second = Some(address);
+            break;
+        }
     }
-    let packet = next_announce(&mut channel, EMIT_WAIT).await.expect("the announce");
+    let address = same_second
+        .expect("the path responses and the announce share a second within the attempts");
+    assert!(
+        next_announce_of(&mut channel, address, Duration::from_millis(500)).await.is_none(),
+        "an announce in the path response's second is deferred"
+    );
+    let packet = next_announce_of(&mut channel, address, EMIT_WAIT).await.expect("the announce");
     assert_eq!(packet.context, PacketContext::None);
+    transport.stop().await;
 }
 
 #[tokio::test]
@@ -258,8 +309,13 @@ async fn path_request_before_the_stamp_is_skipped_then_answered() {
     let address = destination.lock().await.desc.address_hash;
     let mut channel = transport.iface_manager().lock().await.new_channel(16);
     let iface = *channel.address();
-    let mut sender =
-        super::path_requests::PathRequests::new("", Some(AddressHash::new_from_rand(OsRng)), 16, 16, 30);
+    let mut sender = super::path_requests::PathRequests::new(
+        "",
+        Some(AddressHash::new_from_rand(OsRng)),
+        16,
+        16,
+        30,
+    );
 
     let early = sender.generate(&address, Some(vec![0x5a; crate::hash::ADDRESS_HASH_SIZE]));
     handle_path_request(&early, &mut transport.get_handler().lock().await, iface).await;
@@ -298,6 +354,57 @@ async fn register_turns_on_emit_stamp_only_when_the_policy_emits() {
     assert!(manual.lock().await.emit_stamp(), "nor does it turn a caller's stamping off");
     disabled.try_send_announce(&manual, None).await.expect("a manually stamped announce");
     assert_eq!(idle.calls(), 0, "nothing is ground under a policy that does not emit");
+    emitting.stop().await;
+    disabled.stop().await;
+}
+
+#[tokio::test]
+async fn disabled_policy_grinds_nothing_for_a_stampless_destination() {
+    let idle = GatedGrind::default();
+    let transport = emitting_transport("emit-off-stampless", StampPolicy::disabled(), idle.grind());
+    let mut registered = emit_fixture_destination();
+    registered.set_emit_stamp(true);
+    let registered = transport.register_destination(registered).await;
+    let unregistered = Arc::new(Mutex::new(emit_fixture_destination()));
+    unregistered.lock().await.set_emit_stamp(true);
+
+    for destination in [&registered, &unregistered] {
+        let sent = timeout(EMIT_WAIT, transport.try_send_announce(destination, None))
+            .await
+            .expect("the announce fails at once");
+        assert!(matches!(sent, Err(RnsError::StampUnavailable)), "{sent:?}");
+    }
+    assert!(
+        transport.announce_emitter.stamp_wait(&registered).await.is_none(),
+        "a shared-instance announce does not wait on a grind"
+    );
+    assert_eq!(idle.calls(), 0, "nothing is ground under a policy that does not emit");
+    transport.stop().await;
+}
+
+#[tokio::test]
+async fn one_grind_runs_at_a_time_across_destinations() {
+    let gate = GatedGrind::default();
+    let transport = emitting_transport("emit-permit", StampPolicy::python_1_6_2(), gate.grind());
+    let first = transport.register_destination(emit_fixture_destination()).await;
+    let second = transport
+        .add_destination(PrivateIdentity::new_from_rand(OsRng), DestinationName::new("emit", "two"))
+        .await;
+    assert!(second.lock().await.emit_stamp());
+
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(gate.calls(), 1, "the second grind waits for the first one's permit");
+
+    gate.release();
+    wait_for_stamp(&first).await;
+    timeout(EMIT_WAIT, async {
+        while gate.calls() < 2 {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the second grind runs once the first is done");
+    transport.stop().await;
 }
 
 #[tokio::test]
@@ -311,17 +418,20 @@ async fn register_seeds_a_higher_policy_destination_value() {
     own.set_target_value(40.0).expect("value 40");
     let own = transport.register_destination(own).await;
     assert_eq!(own.lock().await.target_value(), 40.0, "a higher own value is kept");
+    transport.stop().await;
 
     let lower = StampPolicy::python_1_6_2().with_destination_value(10.0).expect("value 10");
     let transport = emitting_transport("emit-value-low", lower, gate.grind());
     let destination = transport.register_destination(emit_fixture_destination()).await;
     assert_eq!(destination.lock().await.target_value(), crate::stamp::DESTINATION_VALUE);
+    transport.stop().await;
 }
 
 #[tokio::test]
 async fn send_announce_grinds_for_an_unregistered_destination() {
     let gate = GatedGrind::default();
-    let transport = emitting_transport("emit-unregistered", StampPolicy::python_1_6_2(), gate.grind());
+    let transport =
+        emitting_transport("emit-unregistered", StampPolicy::python_1_6_2(), gate.grind());
     let destination = Arc::new(Mutex::new(emit_fixture_destination()));
 
     let (sent, ()) = tokio::join!(transport.try_send_announce(&destination, None), async {
@@ -353,7 +463,10 @@ async fn stop_cancels_an_inflight_grind_within_the_budget() {
         "the grind stops well inside the 5 s stop budget, took {stopped_in:?}"
     );
     assert!(
-        matches!(transport.try_send_announce(&destination, None).await, Err(RnsError::StampUnavailable)),
+        matches!(
+            transport.try_send_announce(&destination, None).await,
+            Err(RnsError::StampUnavailable)
+        ),
         "no grind starts on a stopped transport"
     );
 }

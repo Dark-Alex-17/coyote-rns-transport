@@ -367,6 +367,12 @@ impl Transport {
     /// for the transport to grind one, off the async workers and one grind at a time.
     /// Dropping the future does not cancel that: the stamp is still set on the destination
     /// and the announce still sent. The destination need not be registered.
+    /// Raising the target value drops a stamp the caller set below the policy's value, and
+    /// a new one is ground; at the default policy value of 25, the floor, nothing is
+    /// dropped. Of several announces waiting on one grind only the latest is sent, and the
+    /// others return `Ok(())`. A grind that ends without a stamp is not retried: the
+    /// waiting announce fails, and the next announce starts a new grind. Under a policy
+    /// that does not emit nothing is ground.
     ///
     /// An announce built in the same second as the destination's last announce or path
     /// response is deferred by 2.5 s and returns `Ok(())`; a deferred announce that later
@@ -375,8 +381,9 @@ impl Transport {
     /// # Errors
     ///
     /// [`RnsError::AnnounceThrottled`] while an announce of the destination is already
-    /// deferred; [`RnsError::StampUnavailable`] when the grind failed or the transport
-    /// stopped first; [`RnsError::AnnounceTooLarge`] when the packet would not fit.
+    /// deferred; [`RnsError::StampUnavailable`] when the grind ended without a stamp, the
+    /// transport stopped first, or the destination stamps without a stamp under a policy
+    /// that does not emit; [`RnsError::AnnounceTooLarge`] when the packet would not fit.
     #[deny(clippy::await_holding_invalid_type)]
     pub async fn try_send_announce(
         &self,

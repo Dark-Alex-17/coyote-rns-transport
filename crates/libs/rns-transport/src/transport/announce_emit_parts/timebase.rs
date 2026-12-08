@@ -30,13 +30,14 @@ pub(in crate::transport) fn timebase_gate(
 }
 
 /// Clears a destination's deferred mark when its deferred announce ends, however it ends,
-/// as Python's `finally` does (`RNS/Destination.py:308`).
-struct DeferredMark<'a> {
-    emitter: &'a AnnounceEmitter,
+/// as Python's `finally` does (`RNS/Destination.py:308`). It is made with the mark, before
+/// the task is spawned, so a task dropped before its first poll still clears it.
+struct DeferredMark {
+    emitter: Arc<AnnounceEmitter>,
     address: AddressHash,
 }
 
-impl Drop for DeferredMark<'_> {
+impl Drop for DeferredMark {
     fn drop(&mut self) {
         let mut deferred = self.emitter.deferred.lock().unwrap_or_else(PoisonError::into_inner);
         deferred.remove(&self.address);
@@ -80,8 +81,9 @@ impl AnnounceEmitter {
                     guard.announce(OsRng, app_data)?
                 }
                 TimebaseGate::Defer => {
+                    let mark = DeferredMark { emitter: Arc::clone(self), address };
                     drop(guard);
-                    self.defer(destination.clone(), address, app_data);
+                    self.defer(destination.clone(), mark, app_data);
                     return Ok(());
                 }
                 TimebaseGate::Drop => return Err(RnsError::AnnounceThrottled),
@@ -94,9 +96,10 @@ impl AnnounceEmitter {
     fn defer(
         self: &Arc<Self>,
         destination: Arc<Mutex<SingleInputDestination>>,
-        address: AddressHash,
+        mark: DeferredMark,
         app_data: Option<&[u8]>,
     ) {
+        let address = mark.address;
         log::debug!(
             "tp({}): timebase-equivalent announce dst={}, deferring",
             self.name,
@@ -105,7 +108,7 @@ impl AnnounceEmitter {
         let emitter = Arc::clone(self);
         let app_data = app_data.map(<[u8]>::to_vec);
         self.spawn_task(async move {
-            let _mark = DeferredMark { emitter: &emitter, address };
+            let _mark = mark;
             tokio::select! {
                 biased;
                 _ = emitter.cancel.cancelled() => return,

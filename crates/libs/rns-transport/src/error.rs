@@ -46,7 +46,8 @@ pub enum RnsError {
     /// stamp. Python grinds one first and cancels the announce when that fails
     /// (`RNS/Destination.py:366-369`). `Transport::send_announce` and
     /// `Transport::try_send_announce` wait for the transport's grind instead and return
-    /// this only when it failed or the transport stopped first; a destination announced
+    /// this only when it ended without a stamp, the transport stopped first, or the
+    /// transport's policy does not emit and so grinds nothing; a destination announced
     /// without a transport gets its stamp from `Destination::set_stamp`.
     #[error("announce stamp unavailable")]
     StampUnavailable,
@@ -67,7 +68,7 @@ pub enum RnsError {
         /// The largest such length this crate builds.
         max: usize,
     },
-    /// An announce of a destination built in the same second as its last one, while an
+    /// An announce of a destination requested in the same second as its last one, while an
     /// earlier such announce is already deferred, is dropped (`RNS/Destination.py:299-300`).
     #[error("timebase-equivalent announce dropped, one is already deferred")]
     AnnounceThrottled,

@@ -18,8 +18,16 @@ import sys
 import types
 
 REPO = Path(__file__).resolve().parents[5]
-sys.path.insert(0, str(REPO / "tools" / "scripts"))
-import generate_rns_1_6_2_stamp_vectors as reference_tools  # noqa: E402
+
+
+def reference_tools():
+    """The stamp vector generator, whose reference loader and patch helpers this reuses."""
+    scripts = str(REPO / "tools" / "scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    import generate_rns_1_6_2_stamp_vectors
+
+    return generate_rns_1_6_2_stamp_vectors
 
 
 def rebuild(record: dict, destinations: dict) -> bytes:
@@ -46,7 +54,7 @@ def rebuild(record: dict, destinations: dict) -> bytes:
     app_data = None if record["app_data"] is None else bytes.fromhex(record["app_data"])
     tag = None if record["tag"] is None else bytes.fromhex(record["tag"])
 
-    patched = reference_tools.patched
+    patched = reference_tools().patched
     with contextlib.ExitStack() as stack:
         stack.enter_context(patched(sys.modules["RNS.Destination"], "time",
                                     types.SimpleNamespace(time=lambda: float(timebase))))
@@ -65,8 +73,9 @@ def main() -> None:
     parser.add_argument("--reference", type=Path, required=True)
     parser.add_argument("records", type=Path)
     args = parser.parse_args()
-    reference_tools.load_reference(args.reference)
-    reference_tools.prepare_transport()
+    tools = reference_tools()
+    tools.load_reference(args.reference)
+    tools.prepare_transport()
     records = json.loads(args.records.read_text())
     destinations = {}
     for index, record in enumerate(records):

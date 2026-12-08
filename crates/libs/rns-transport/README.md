@@ -1388,9 +1388,9 @@ through rustc.
 `Transport` at RNS 1.6.2: which stamps a transport emits, which it requires,
 and the costs it uses. Set it with `TransportConfig::set_stamp_policy` and read
 it back with `TransportConfig::stamp_policy`. In this release the policy
-governs received announces only: the transport emits no stamp itself, and
-path requests and link requests are sent and admitted exactly as before. A
-destination can stamp its own announces, see Emitted announces below.
+governs received announces and the transport's own announces (see Emitted
+announces below); path requests and link requests are sent and admitted
+exactly as before.
 
 The `RNS/<file>.py:line` cites in this section resolve against the Python
 Reticulum repository at RNS 1.6.2, commit `88bbf939`.
@@ -1410,9 +1410,9 @@ Reticulum repository at RNS 1.6.2, commit `88bbf939`.
 `StampPolicy::disabled()` emits no stamps and requires none; its costs keep the
 values above. `.enforce(false)` is the compatibility toggle: it stops requiring
 stamps on received announces, path requests and link requests, and leaves the
-emit flags as they were. The transport emits no stamp itself: the emit flags
-are stored, and a destination stamps its announces only once the application
-calls `set_stamp` and `set_emit_stamp(true)` (see Emitted announces).
+emit flags as they were. Of what `emits()` covers, only announces are stamped
+so far (see Emitted announces); path requests and link requests go out
+unstamped.
 `with_enforce_link_requests` and `with_emit` change one flag each.
 
 The cost setters validate when the policy is built. `with_destination_cost`,
@@ -1519,21 +1519,48 @@ signed with the rest (`RNS/Destination.py:366-375`). The stamp comes from
 `stamp_material()` (`RNS/Destination.py:399-415`); the announced link cost is
 `link_cost()`, set with `set_link_cost` (`RNS/Destination.py:417-435`). With
 emit on and no stamp, building an announce fails with
-`RnsError::StampUnavailable`. The transport does not turn emit on and does
-not grind the stamp: the application grinds it with `stamp::generate_stamp`
-over `stamp_material()` and sets it. Emit is off by default, and the
-announce bytes are then the same as before. `StampPolicy::default()` is
-`python_1_6_2()` and enforces, so two transports of this crate left at their
-defaults drop each other's announces, and enforcing Python 1.6.2 peers drop
-them too. To be heard, grind the stamp, then call `set_stamp` and
-`set_emit_stamp(true)`, or have the receiving side run `.enforce(false)`.
-`target_value` and `link_cost` belong to the destination and are not seeded
-from the transport's `StampPolicy`. Every announce, emit on or off,
+`RnsError::StampUnavailable`. Emit is off on a new destination, and the
+announce bytes are then the same as before.
+
+A transport whose policy `emits()`, `python_1_6_2()` and so
+`StampPolicy::default()` included, turns emit on and raises `target_value()`
+to the policy's `destination_value()` when that is higher, on
+`register_destination`, `add_destination`, `send_announce` and
+`try_send_announce`. It never turns emit off or lowers the value, so a stamp
+the application set and enabled under a policy that does not emit is still
+announced. Registering starts grinding a missing stamp in the background, on
+the blocking thread pool and never on an async worker, one destination at a
+time with `max_workers()` threads, until a stamp is found or
+`Transport::stop` or dropping the transport cancels the grind. `send_announce`
+and `try_send_announce` wait for that grind, starting one for a destination
+that is not registered, and so do the shared-instance client's registration
+announce and `announce_destinations_to_shared_instance`. A caller that drops
+the future does not cancel the grind: the stamp is still set on the
+destination and the announce still sent. Of several announces waiting on one
+grind only the latest is sent, and the others return `Ok(())`.
+`try_send_announce` returns `StampUnavailable` when the grind failed or the
+transport stopped first. The first announce of a destination therefore waits
+for its grind. Two transports of this crate at their defaults, and enforcing
+Python 1.6.2 peers, hear each other's announces; `StampPolicy::disabled()`
+keeps the unstamped 0.18.5 bytes.
+
+Announces that are not path responses pass Python's same-second throttle
+(`RNS/Destination.py:299-311`) under every policy: one built in the same whole
+second as the destination's last announce or path response is deferred by
+2.5 s, and `try_send_announce` returns `Ok(())`; another while one is
+deferred is dropped, `try_send_announce` returns
+`RnsError::AnnounceThrottled` and `send_announce` logs it at warn. A deferred
+announce that later fails is logged. Path responses are never throttled but
+count as the destination's last announce.
+
+`link_cost` belongs to the destination and is not seeded from the transport's
+`StampPolicy`. Every announce, emit on or off,
 is refused with `RnsError::AnnounceTooLarge` when it would exceed 500 bytes
 once a relay inserts its 16-byte transport id, Python's own rule
 (`RNS/Packet.py:240-243`). A path request the transport answers for a local
-destination whose announce cannot be built is left unanswered and logged, at
-debug for `StampUnavailable` and at warn for any other error.
+destination whose announce cannot be built, as before its stamp is ground, is
+left unanswered and logged, at debug for `StampUnavailable` and at warn for any
+other error. The shared-instance emitters log a missing stamp at debug too.
 
 ## Known divergences from Python RNS
 
@@ -1784,11 +1811,28 @@ parity ledger; the `docs/status/*` matrices are not updated per fork task.
   size check. Python stamps every announce while `STAMP_DESTINATIONS` is on
   and refuses an oversize one (`RNS/Destination.py:366-375`,
   `RNS/Packet.py:240-243`, at RNS 1.6.2, commit `88bbf939`).
-- This crate emits no announce stamp unless the application sets one with
-  `set_stamp` and turns on `set_emit_stamp(true)`; nothing grinds a stamp for
-  a destination. Python grinds one per destination while
-  `STAMP_DESTINATIONS` is on and cancels the announce if the grind fails
-  (`RNS/Destination.py:366-369`, at RNS 1.6.2, commit `88bbf939`).
+- A transport whose policy emits starts grinding a destination's announce
+  stamp when the destination is registered. Python loads a stored stamp
+  when the destination is built and grinds only for its first announce
+  (`RNS/Destination.py:211-216`, `:313-317`, at RNS 1.6.2, commit
+  `88bbf939`).
+- The same-second announce throttle is checked once the stamp is ready,
+  when the announce is built. Python checks it before the announce is
+  queued for its stamp (`RNS/Destination.py:299`, at RNS 1.6.2, commit
+  `88bbf939`), so an announce that waited for a long grind can be deferred
+  here where Python would have sent it.
+- A destination's stamp value never drops below 25, `DESTINATION_VALUE`,
+  so a `StampPolicy::with_destination_value` below 25 leaves registered
+  destinations at 25. Python's floor is the configurable
+  `Transport.DESTINATION_VALUE` itself (`RNS/Destination.py:407`,
+  `RNS/Reticulum.py:559`, at RNS 1.6.2, commit `88bbf939`).
+- A path request for a local destination whose stamp is still grinding is
+  left unanswered, and the requester has to ask again. Python queues the
+  path response and sends it once the stamp is ready
+  (`RNS/Transport.py:1530-1531`, at RNS 1.6.2, commit `88bbf939`).
+- Announce stamps are held in memory only, so every process start grinds
+  them again. Python stores a ground stamp and loads it before grinding
+  (`RNS/Destination.py:271`, at RNS 1.6.2, commit `88bbf939`).
 
 Not divergences:
 

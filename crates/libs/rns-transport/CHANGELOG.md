@@ -59,8 +59,9 @@ Removed) bullet of its own, marked as such.
   over the 262,144-byte packet buffer failed, with `RnsError::OutOfMemory`,
   where now an announce fails above 317 bytes of app data, 285 with a
   ratchet, 299 with a stamp and 267 with both. `Transport::try_send_announce`
-  returns the new errors, `Transport::send_announce` logs them at warn and
-  sends nothing, and a local path response the transport cannot build,
+  returns the new errors, `Transport::send_announce` logs them, at warn and
+  `StampUnavailable` at debug, and sends nothing, and a local path response
+  the transport cannot build,
   for example from app data set with
   `Transport::set_destination_announce_app_data`, is logged at warn and not
   sent where the transport panicked before (at debug when the error is
@@ -69,16 +70,52 @@ Removed) bullet of its own, marked as such.
   announce app data within those limits; a match on `RnsError` already
   needs a wildcard arm (`#[non_exhaustive]`), so handle `AnnounceTooLarge`
   where `OutOfMemory` was handled and `StampUnavailable` where emit is
-  turned on. Because `StampPolicy::default()` is `python_1_6_2()` and
-  enforces while `emit_stamp` is off by default, two transports of this
-  crate left at their defaults drop each other's announces, and so do
-  enforcing Python 1.6.2 peers; to be heard, grind a stamp with
-  `stamp::generate_stamp` over `stamp_material()`, then call `set_stamp`
-  and `set_emit_stamp(true)`, or have the receiving side run
-  `.enforce(false)`. Pinned by `destination_parts/announce_emit_tests.rs`,
+  turned on. A transport whose policy emits turns `emit_stamp` on and
+  grinds the stamp itself (next entry). Pinned by
+  `destination_parts/announce_emit_tests.rs`,
   `transport/tests_parts/path_request_emit_refusal.rs`,
   `transport/tests_parts/two_transport_loopback_lifecycle.rs` and
   `rns_1_6_2_stamps_parts/announce_emit_usage_probe.rs`.
+- A transport whose `StampPolicy::emits()`, `python_1_6_2()` and so
+  `StampPolicy::default()` included outside test harnesses, now stamps its
+  own announces. `register_destination`, `add_destination`, `send_announce`
+  and `try_send_announce` turn the destination's `emit_stamp` on and raise
+  its `target_value()` to the policy's `destination_value()` when that is
+  higher; nothing turns it off or lowers it. Registering grinds a missing
+  stamp in the background (`RNS/Destination.py:268-286`), on the blocking
+  thread pool and never on an async worker, one destination at a time
+  (`RNS/Transport.py:1520-1526`, `:1550-1563`) with `max_workers()` threads,
+  until the stamp is found or `Transport::stop` or dropping the transport
+  cancels the grind; `stop` waits for it within its budget.
+  `send_announce`, `try_send_announce`, the shared-instance client's
+  registration announce and `announce_destinations_to_shared_instance` wait
+  for the stamp and then send (`RNS/Destination.py:313-317`); a dropped
+  `send_announce` or `try_send_announce` future still has its stamp set on
+  the destination and its announce sent, and of several announces waiting
+  on one grind only the latest is sent, the others returning `Ok(())`
+  (`RNS/Transport.py:1529-1531`). `try_send_announce` returns
+  `StampUnavailable` when the grind failed or the transport stopped first.
+  Announces that are not path responses pass the same-second throttle of
+  `RNS/Destination.py:299-311` under every policy: one built in the same
+  whole second as the destination's last announce or path response is
+  deferred by 2.5 s and returns `Ok(())`, another while one is deferred is
+  dropped with the new `RnsError::AnnounceThrottled`, and a deferred
+  announce that later fails is logged; path responses are never throttled
+  but count as the last announce. Two transports of this crate at their
+  defaults, and enforcing Python 1.6.2 peers, now hear each other's
+  announces. Migration: expect the first announce of a destination to wait
+  for its grind; space announces of one destination at least a second
+  apart and handle `AnnounceThrottled` (a `match` on `RnsError` already has
+  a wildcard arm); run `StampPolicy::disabled()` to keep the unstamped
+  0.18.5 announce bytes. Pinned by
+  `transport/tests_parts/announce_emit_transport.rs`,
+  `transport/tests_parts/two_transport_shared_instance_stamped_announce.rs`
+  and `rns_1_6_2_stamps_parts/announce_emit_transport.rs` (the one real
+  grind, between two transports on the Python 1.6.2 policy over TCP
+  loopback); `transport/tests_parts/announce_stamp_enforcement.rs` turns
+  emission off for the test that announces a hand-built block, and the
+  inbound flood of `transport/tests_parts/two_transport_loopback_lifecycle_probe.rs`
+  sends built announces directly, since the throttle would drop most of it.
 
 ### Added
 
@@ -435,9 +472,25 @@ Removed) bullet of its own, marked as such.
   pinned Python 1.6.2 `Destination._announce` rebuild live Rust announces
   byte for byte (`rns_1_6_2_stamps_parts/python_rebuild_announce.py`), emit
   off and on.
+- `RnsError::AnnounceThrottled`, returned by `Transport::try_send_announce`
+  for an announce built in the same second as the destination's last one
+  while an earlier such announce is already deferred
+  (`RNS/Destination.py:299-300`). Pinned by
+  `transport/tests_parts/announce_emit_transport.rs`.
 
 ### Changed
 
+- No behaviour change: `transport/announce.rs` is split, the relayed
+  announce copies for local clients and waiting discovery requesters into
+  `transport/announce_parts/relay_copies.rs`, which builds both from one
+  helper, and the retransmit tick into `transport/announce_parts/retransmit.rs`.
+- The shared-instance client logs a registration announce or
+  `announce_destinations_to_shared_instance` re-announce that fails for
+  `StampUnavailable` at debug instead of warn, since one is expected while
+  a stamp grinds or after a stop, and logs at debug when such an announce
+  waits for the stamp; the re-announce failure line now says
+  `path-response announce to shared instance not sent`. Pinned by
+  `transport/tests_parts/two_transport_shared_instance_stamped_announce.rs`.
 - CI only, no library change: the three macOS jobs run on
   `macos-15-intel` instead of `macos-latest`, the `macOS interface runtime
   software tests` job of `.github/workflows/ci.yml` and the two opt-in

@@ -543,7 +543,22 @@ def verify_announce(record: dict) -> bool:
     return result["lr_cost"] == float(params["lr_cost"])
 
 
-VALIDATORS = {"stamp": verify_stamp, "announce": verify_announce}
+def verify_dstamp(record: dict) -> bool:
+    """`Stamps.load_destination_stamp` on the file bytes, placed where Python looks for the
+    destination's stamp, which must load the stamp in `params`."""
+    import RNS
+
+    S = stamps_module()
+    params = record["params"]
+    destination_hash = bytes.fromhex(params["destination_hash"])
+    with tempfile.TemporaryDirectory() as storage, patched(RNS.Reticulum, "storagepath", storage):
+        Path(S.destination_stamp_file(destination_hash, create=True)).write_bytes(bytes.fromhex(record["hex"]))
+        loaded = S.load_destination_stamp(destination_hash, bytes.fromhex(params["material"]),
+                                          float(params["required"]))
+    return loaded is not None and loaded[0] == bytes.fromhex(params["stamp"])
+
+
+VALIDATORS = {"stamp": verify_stamp, "announce": verify_announce, "dstamp": verify_dstamp}
 
 
 def verify(reference: Path, path: Path) -> None:

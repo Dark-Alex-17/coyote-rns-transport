@@ -22,6 +22,8 @@ mod receipt_worker;
 mod rpc_loop;
 mod tcp_client_path_table;
 #[cfg(test)]
+mod test_log;
+#[cfg(test)]
 mod tests;
 #[cfg(feature = "zmq-pipeline-rpc")]
 mod zmq_rpc_loop;

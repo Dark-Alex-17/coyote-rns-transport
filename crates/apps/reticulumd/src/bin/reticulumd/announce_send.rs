@@ -1,6 +1,8 @@
 use rns_transport::destination::SingleInputDestination;
 use rns_transport::error::RnsError;
 use rns_transport::transport::Transport;
+use std::fmt;
+use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -36,6 +38,39 @@ impl AnnounceSendOutcome {
     }
 }
 
+impl fmt::Display for AnnounceSendOutcome {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Queued => write!(f, "queued"),
+            Self::Throttled => {
+                write!(f, "not sent: an announce of the destination is already deferred")
+            }
+            Self::StampUnavailable => write!(f, "not sent: {}", RnsError::StampUnavailable),
+            Self::Pending => write!(
+                f,
+                "outcome unknown after {ANNOUNCE_SEND_WAIT:?}; the transport finishes it in the background"
+            ),
+            Self::Failed(error) => write!(f, "not sent: {error}"),
+        }
+    }
+}
+
+/// The level an outcome is logged at, `None` for a queued announce, which is not logged.
+pub(crate) fn level_of(outcome: &AnnounceSendOutcome) -> Option<log::Level> {
+    match outcome {
+        AnnounceSendOutcome::Queued => None,
+        AnnounceSendOutcome::Throttled
+        | AnnounceSendOutcome::StampUnavailable
+        | AnnounceSendOutcome::Pending => Some(log::Level::Debug),
+        AnnounceSendOutcome::Failed(_) => Some(log::Level::Warn),
+    }
+}
+
+/// Runs `future` for at most `wait`, `None` when the wait ended first.
+pub(crate) async fn bounded<F: Future>(wait: Duration, future: F) -> Option<F::Output> {
+    tokio::time::timeout(wait, future).await.ok()
+}
+
 /// Announces `destination`, waiting at most [`ANNOUNCE_SEND_WAIT`], and logs an outcome
 /// other than a queued announce under `what`.
 pub(crate) async fn try_announce_logged(
@@ -44,62 +79,14 @@ pub(crate) async fn try_announce_logged(
     app_data: Option<&[u8]>,
     what: &str,
 ) {
-    let result = tokio::time::timeout(
-        ANNOUNCE_SEND_WAIT,
-        transport.try_send_announce(destination, app_data),
-    )
-    .await
-    .ok();
-    match AnnounceSendOutcome::of(result) {
-        AnnounceSendOutcome::Queued => {}
-        AnnounceSendOutcome::Throttled => log::debug!(
-            "[daemon] {what} not sent: an announce of the destination is already deferred"
-        ),
-        AnnounceSendOutcome::StampUnavailable => {
-            log::debug!("[daemon] {what} not sent: {}", RnsError::StampUnavailable)
-        }
-        AnnounceSendOutcome::Pending => log::debug!(
-            "[daemon] {what} outcome unknown after {ANNOUNCE_SEND_WAIT:?}; the transport finishes it in the background"
-        ),
-        AnnounceSendOutcome::Failed(error) => log::warn!("[daemon] {what} not sent: {error}"),
+    let result =
+        bounded(ANNOUNCE_SEND_WAIT, transport.try_send_announce(destination, app_data)).await;
+    let outcome = AnnounceSendOutcome::of(result);
+    if let Some(level) = level_of(&outcome) {
+        log::log!(level, "[daemon] {what} {outcome}");
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_sent_or_deferred_announce_is_queued() {
-        assert!(matches!(AnnounceSendOutcome::of(Some(Ok(()))), AnnounceSendOutcome::Queued));
-    }
-
-    #[test]
-    fn a_throttled_announce_is_not_a_failure() {
-        assert!(matches!(
-            AnnounceSendOutcome::of(Some(Err(RnsError::AnnounceThrottled))),
-            AnnounceSendOutcome::Throttled
-        ));
-    }
-
-    #[test]
-    fn an_elapsed_wait_is_pending() {
-        assert!(matches!(AnnounceSendOutcome::of(None), AnnounceSendOutcome::Pending));
-    }
-
-    #[test]
-    fn a_stampless_announce_is_not_a_failure() {
-        assert!(matches!(
-            AnnounceSendOutcome::of(Some(Err(RnsError::StampUnavailable))),
-            AnnounceSendOutcome::StampUnavailable
-        ));
-    }
-
-    #[test]
-    fn other_errors_are_failures() {
-        assert!(matches!(
-            AnnounceSendOutcome::of(Some(Err(RnsError::NoPath))),
-            AnnounceSendOutcome::Failed(RnsError::NoPath)
-        ));
-    }
-}
+#[path = "announce_send_tests.rs"]
+mod tests;

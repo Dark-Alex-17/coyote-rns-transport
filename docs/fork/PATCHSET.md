@@ -38,7 +38,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 `fa7ae9a1`, `f077dfac`, `3a19aec7`, `fb6ac7d3`, `e0830697`, `2be1864d`,
 `0556922b` and `9eb87c99`. The `announce receive` patch is fork commits
 `428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b`, `ee251ad7` and
-`45951ffd`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b` and `5d5dff88`.
+`45951ffd`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88` and `aeabc7c4`.
 
 | File | Patch |
 | --- | --- |
@@ -120,9 +120,11 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/transport/mod.rs` | stamp policy, announce receive, announce emit transport |
 | `crates/libs/rns-transport/src/transport/mod_parts/transport.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/path.rs` | announce emit |
-| `crates/libs/rns-transport/src/transport/path_parts/local_path_response.rs` | announce emit |
+| `crates/libs/rns-transport/src/transport/path_parts/local_path_response.rs` | announce emit, announce emit transport |
 | `crates/libs/rns-transport/src/transport/reticulum_announce_cache.rs` | announce receive |
 | `crates/libs/rns-transport/src/transport/tests.rs` | announce receive, announce emit, announce emit transport |
+| `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_adversary.rs` | announce emit transport |
+| `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_seam.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_stop.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_throttle.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_transport.rs` | announce emit transport |
@@ -132,7 +134,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/transport/tests_parts/remote_link_cost_retention_sites.rs` | announce receive |
 | `crates/libs/rns-transport/src/transport/tests_parts/two_transport_loopback_lifecycle.rs` | announce emit |
 | `crates/libs/rns-transport/src/transport/tests_parts/two_transport_loopback_lifecycle_probe.rs` | announce emit transport |
-| `crates/libs/rns-transport/src/transport/tests_parts/two_transport_loopback_requests_isolation.rs` | announce receive |
+| `crates/libs/rns-transport/src/transport/tests_parts/two_transport_loopback_requests_isolation.rs` | announce receive, announce emit transport |
 | `crates/libs/rns-transport/src/transport/tests_parts/two_transport_shared_instance_probe16.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/tests_parts/two_transport_shared_instance_reconnect.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/tests_parts/two_transport_shared_instance_stamped_announce.rs` | announce emit transport |
@@ -562,7 +564,7 @@ check, so an announce built there is never stamped and an oversize one is
 built as before; the crate README's divergence register records it.
 
 Fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`,
-`02dd2e27`, `62acfa52`, `b22ac55b` and `5d5dff88`: R7, announce
+`02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88` and `aeabc7c4`: R7, announce
 emit transport. The transport grinds and sends the announce stamps of R6
 (`RNS/Destination.py:268-321`, `RNS/Transport.py:107-117`, `:1520-1563` at
 Python Reticulum commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`). First,
@@ -628,8 +630,25 @@ deregistered during its stamp wait and stops at a transport stop. Its tests
 are in `transport/tests_parts/announce_emit_stop.rs`.
 Commit `5d5dff88` ignores the real grind of
 `tests/rns_1_6_2_stamps_parts/announce_emit_transport.rs` by default, since
-its random duration runs to tens of seconds; the live-tier step runs it, and
-the injected-grind tests stay the default coverage.
+its random duration can run to minutes; it runs only with `--ignored`
+(TASK-086 adds it to the hil-pr live tier), and the injected-grind tests stay
+the default coverage.
+Commit `aeabc7c4` has a waiting `try_send_announce` that a stop overtakes
+report an announce already sent instead of `StampUnavailable`, logs a
+refused target value raise at warn, has `send_announce` log through the
+emitter's `log_unsent`, and says grinds run one at a time in no guaranteed
+order. Its comment in `path_parts/local_path_response.rs` and the CHANGELOG
+say a local path request during a grind goes unanswered. The emit tests poll
+for the grind instead of sleeping a fixed time;
+`transport/tests_parts/announce_emit_adversary.rs` adds a dropped
+`send_announce` that alone starts the grind and two Python 1.6.2 transports
+exchanging an announce stamped only by the injected grind, and
+`transport/tests_parts/announce_emit_seam.rs` a grind returning a stamp of
+the wrong length, whose warn the test logger of
+`two_transport_loopback_requests_isolation.rs` now records, and a stop
+during a shared-instance stamp wait. The lifecycle probe calls
+`try_send_announce` toward the stopped peer again, and the real grind waits
+up to 600 s on `FIND_WORKERS` workers.
 
 ## 0.18.5 (upstream 0.14.0)
 

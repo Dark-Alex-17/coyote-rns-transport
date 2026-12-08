@@ -5,7 +5,7 @@
 
 use rns_transport::destination::{AnnounceInfo, AnnounceStampStatus, DestinationAnnounce};
 use rns_transport::error::RnsError;
-use rns_transport::packet::Packet;
+use rns_transport::packet::{ContextFlag, Packet};
 use rns_transport::stamp::{
     DEFAULT_LINK_COST, DESTINATION_COST, DESTINATION_VALUE, STAMP_COST_CAP,
 };
@@ -70,6 +70,8 @@ fn received_announces_match_python_validate_announce() {
         assert_eq!(info.stamp_value, python["stamp_value"].as_f64(), "{name} stamp_value");
         assert_eq!(info.link_cost, python["lr_cost"].as_f64(), "{name} link_cost");
         assert_eq!(info.stamp_status(), expected_status(case), "{name} status");
+        let ratchet = case["ratchet"].as_str().map(|text| hex::decode(text).expect("ratchet hex"));
+        assert_eq!(info.ratchet.map(Vec::from), ratchet, "{name} ratchet");
 
         let default = DestinationAnnounce::validate(&packet).expect("default cost validates");
         let at_default = DestinationAnnounce::validate_with_cost(&packet, Some(DESTINATION_COST))
@@ -92,7 +94,7 @@ fn a_valid_stamp_is_stripped_back_to_the_signed_app_data() {
     let fixture = fixture();
     let announce = &fixture["announce"];
     let required_cost = Some(number(announce, "required_cost"));
-    for name in ["stamped", "stamped-no-app-data", "lxmf-msgpack"] {
+    for name in ["stamped", "stamped-no-app-data", "lxmf-msgpack", "ratcheted-stamped"] {
         let case = case(announce, name);
         let packet = announce_packet(case);
         let info = DestinationAnnounce::validate_with_cost(&packet, required_cost).expect(name);
@@ -100,6 +102,23 @@ fn a_valid_stamp_is_stripped_back_to_the_signed_app_data() {
         assert_eq!(info.stamp_value, announce["stamp_value"].as_f64(), "{name}");
         assert_eq!(info.link_cost, announce["lr_cost"].as_f64(), "{name}");
     }
+}
+
+#[test]
+fn a_ratcheted_stamped_announce_parses_the_ratchet_before_the_ext_block() {
+    let fixture = fixture();
+    let announce = &fixture["announce"];
+    let case = case(announce, "ratcheted-stamped");
+    let packet = announce_packet(case);
+    assert_eq!(packet.header.context_flag, ContextFlag::Set);
+
+    let info =
+        DestinationAnnounce::validate_with_cost(&packet, Some(number(announce, "required_cost")))
+            .expect("ratcheted announce");
+    assert_eq!(info.ratchet.map(Vec::from), Some(bytes(case, "ratchet")));
+    assert_eq!(info.app_data, optional_bytes(&case["app_data"]), "the ext block is stripped");
+    assert_eq!(info.stamp_status(), AnnounceStampStatus::Valid);
+    assert_eq!(info.link_cost, announce["lr_cost"].as_f64());
 }
 
 #[test]

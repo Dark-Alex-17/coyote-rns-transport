@@ -343,8 +343,9 @@ async fn a_refused_announce_for_an_unknown_destination_records_no_link_cost() {
 
 #[tokio::test]
 async fn a_valid_stamp_is_stripped_from_a_ratchet_announce() {
-    // The Python fixture announces carry no ratchet and a stamp valid at the default
-    // cost cannot be ground here, so the ratchet branch runs under announce cost 0.0.
+    // A ratchet announce built here needs a stamp ground at its own material, and one
+    // valid at the default cost cannot be ground in a unit test, so this runs under
+    // announce cost 0.0; the Python ratcheted fixture case covers the default cost.
     let temp = tempfile::tempdir().expect("tempdir");
     let (transport, iface) = stamp_policy_transport(cost_zero_policy()).await;
     let mut announce_rx = transport.recv_announces().await;

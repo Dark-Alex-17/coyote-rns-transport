@@ -227,6 +227,7 @@ def announce_case_modes(destination, material: bytes) -> dict:
         raise ValueError("the understamped announce stamp meets the required cost")
     destination_module = sys.modules["RNS.Destination"]
     cost_to_bytes = destination_module.cost_to_bytes
+    ratchet_prv = hashlib.sha256(b"announce-ratchet").digest()
     return {
         "stamped": [(RNS.Transport, "STAMP_DESTINATIONS", True)],
         "unstamped": [(RNS.Transport, "STAMP_DESTINATIONS", False)],
@@ -238,6 +239,9 @@ def announce_case_modes(destination, material: bytes) -> dict:
         # A link cost of 101, above `STAMP_COST_CAP`, with the reserved bit clear (`RNS/Identity.py:862`).
         "over-cap": [(RNS.Transport, "STAMP_DESTINATIONS", True),
                      (destination_module, "cost_to_bytes", lambda cost: bytes([0x65, cost_to_bytes(cost)[1]]))],
+        # A ratchet one interval from rotation, so `rotate_ratchets` keeps it (`RNS/Destination.py:252-261`).
+        "ratcheted": [(RNS.Transport, "STAMP_DESTINATIONS", True), (destination, "ratchets", [ratchet_prv]),
+                      (destination, "latest_ratchet_time", ANNOUNCE_TIME)],
     }
 
 
@@ -268,13 +272,17 @@ def announce_vectors(extra: list) -> tuple:
         stack.enter_context(patched(sys.modules["RNS.Destination"], "time",
                                     types.SimpleNamespace(time=lambda: ANNOUNCE_TIME)))
         stack.enter_context(patched(RNS.Identity, "get_random_hash", staticmethod(lambda: random_blob)))
+        # Remembering a ratchet persists it to storage (`RNS/Identity.py:543-570`), both when the
+        # announce is built (`RNS/Destination.py:356`) and when it is validated (`RNS/Identity.py:734`).
+        stack.enter_context(patched(RNS.Identity, "_remember_ratchet", staticmethod(lambda *_: None)))
         for name, app_data, mode in (("stamped", b"rns16 vector app data", "stamped"),
                                      ("stamped-no-app-data", None, "stamped"),
                                      ("unstamped", b"rns16 vector app data", "unstamped"),
                                      ("understamped", b"rns16 vector app data", "understamped"),
                                      ("extended-flag", b"rns16 vector app data", "extended"),
                                      ("lxmf-msgpack", lxmf_app_data, "stamped"),
-                                     ("over-cap", b"rns16 vector app data", "over-cap")):
+                                     ("over-cap", b"rns16 vector app data", "over-cap"),
+                                     ("ratcheted-stamped", b"rns16 vector app data", "ratcheted")):
             with contextlib.ExitStack() as mode_stack:
                 for owner, attribute, value in modes[mode]:
                     mode_stack.enter_context(patched(owner, attribute, value))
@@ -286,7 +294,8 @@ def announce_vectors(extra: list) -> tuple:
                 raise ValueError(f"RNS.Identity rejected the {name} announce without stamp enforcement")
             cases.append({"name": name, "raw": packet.raw.hex(), "data": packet.data.hex(),
                           "app_data": hex_or_none(app_data),
-                          "context_flag": packet.context_flag, "python_validate_announce": verdict,
+                          "context_flag": packet.context_flag, "ratchet": hex_or_none(result["ratchet"] or None),
+                          "python_validate_announce": verdict,
                           "python_unenforced": {
                               "app_data": hex_or_none(result["app_data"]),
                               "stamp_value": result["stamp_value"], "lr_cost": result["lr_cost"]}})

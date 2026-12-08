@@ -22,6 +22,7 @@ async fn unanswered_loopback_endpoint() -> UnansweredEndpoint {
     let listener = socket.listen(1).expect("listen");
     let address = listener.local_addr().expect("listener address");
     let mut fillers = Vec::new();
+    let mut full_queue_error = None;
     for _ in 0..64 {
         match timeout(UNANSWERED_PROBE, tokio::net::TcpStream::connect(address)).await {
             Ok(Ok(filler)) => fillers.push(filler),
@@ -31,6 +32,7 @@ async fn unanswered_loopback_endpoint() -> UnansweredEndpoint {
                     std::io::ErrorKind::ConnectionReset | std::io::ErrorKind::ConnectionRefused
                 ) =>
             {
+                full_queue_error = Some(err.kind());
                 break
             }
             Ok(Err(err)) => panic!("filler connect to {address} failed: {err}"),
@@ -41,11 +43,21 @@ async fn unanswered_loopback_endpoint() -> UnansweredEndpoint {
     }
     let unconfigured = std::net::SocketAddr::from(([127, 0, 0, 2], address.port()));
     let probe = timeout(UNANSWERED_PROBE, tokio::net::TcpStream::connect(unconfigured)).await;
+    let fallback_cause = match full_queue_error {
+        Some(kind) => format!(
+            "a filler connect to {address} failed with {kind:?} once the queue filled; on Linux \
+             this is likely net.ipv4.tcp_abort_on_overflow=1, which resets a full queue while \
+             127.0.0.0/8 stays local and refuses {unconfigured}"
+        ),
+        None => format!(
+            "the accept queue of {address} never filled after {} fillers, so the kernel likely \
+             does not cap it at the backlog, and {unconfigured} is not blackholed on this host",
+            fillers.len()
+        ),
+    };
     assert!(
         probe.is_err(),
-        "accept queue never filled, so the fallback ran, and {unconfigured} answered at once \
-         (it is blackholed on macOS but refused on Linux, whose queue should have filled): \
-         {probe:?}"
+        "the fallback to {unconfigured} answered at once: {fallback_cause}: {probe:?}"
     );
     UnansweredEndpoint { address: unconfigured, _listener: None, _fillers: Vec::new() }
 }

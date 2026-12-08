@@ -80,8 +80,18 @@ async fn registration_announce_skips_a_destination_deregistered_during_its_stamp
     let destination = client.transport.register_destination(emit_fixture_destination()).await;
     let address = destination.lock().await.desc.address_hash;
     gate.wait_for_calls(1).await;
-    tokio::time::sleep(super::links::SHARED_INSTANCE_REGISTRATION_ANNOUNCE_DELAY.saturating_mul(2))
-        .await;
+    let waiting = || {
+        shared_instance_records_for(name)
+            .iter()
+            .any(|(_, record)| record.contains("waits for the stamp"))
+    };
+    timeout(EMIT_WAIT, async {
+        while !waiting() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the registration announce waits for the stamp");
     assert!(client.transport.deregister_destination(&address).await);
     gate.release();
 
@@ -146,7 +156,7 @@ async fn reannounce_sends_stamped_destinations_before_waiting_on_a_grind() {
     gate.release();
     let announced = timeout(EMIT_WAIT, reannounce).await.expect("the re-announce returns");
     assert_eq!(announced, 1, "the gated destinations get no valid stamp from the fixture grind");
-    transport.stop().await;
+    timeout(STOP_TIMEOUT, transport.stop()).await.expect("transport stop completes");
 }
 
 #[tokio::test]

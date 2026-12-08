@@ -10,10 +10,10 @@ struct UnansweredEndpoint {
 const UNANSWERED_PROBE: Duration = Duration::from_millis(250);
 
 /// A loopback listener that never accepts, with its accept queue filled until the kernel
-/// drops further SYNs, as Linux does. macOS resets a connect to a full queue instead,
-/// and there an address on the loopback network that is not configured on `lo0`,
-/// 127.0.0.2, drops the SYN. Either way the endpoint is checked to leave a connect
-/// unanswered.
+/// drops further SYNs, as Linux does. macOS resets a connect to a full queue and Windows
+/// and the BSDs may refuse it instead; there, and wherever the queue never fills, an
+/// address on the loopback network that is not configured on `lo0`, 127.0.0.2, is used
+/// to drop the SYN. Either way the endpoint is checked to leave a connect unanswered.
 async fn unanswered_loopback_endpoint() -> UnansweredEndpoint {
     let socket = tokio::net::TcpSocket::new_v4().expect("loopback socket");
     socket.bind(std::net::SocketAddr::from(([127, 0, 0, 1], 0))).expect("bind loopback");
@@ -23,7 +23,14 @@ async fn unanswered_loopback_endpoint() -> UnansweredEndpoint {
     for _ in 0..64 {
         match timeout(UNANSWERED_PROBE, tokio::net::TcpStream::connect(address)).await {
             Ok(Ok(filler)) => fillers.push(filler),
-            Ok(Err(err)) if err.kind() == std::io::ErrorKind::ConnectionReset => break,
+            Ok(Err(err))
+                if matches!(
+                    err.kind(),
+                    std::io::ErrorKind::ConnectionReset | std::io::ErrorKind::ConnectionRefused
+                ) =>
+            {
+                break
+            }
             Ok(Err(err)) => panic!("filler connect to {address} failed: {err}"),
             Err(_) => {
                 return UnansweredEndpoint {

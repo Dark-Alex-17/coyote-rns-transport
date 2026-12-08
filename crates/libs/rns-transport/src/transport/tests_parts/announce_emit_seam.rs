@@ -59,7 +59,7 @@ async fn a_grind_holding_the_permit_past_the_wait_fails_the_next_destinations_fi
     let permit_wait = Duration::from_millis(300);
     let gate = GatedGrind::default();
     let transport = emitting_transport_with_permit_wait(name, gate.grind(), permit_wait);
-    transport
+    let held = transport
         .add_destination(PrivateIdentity::new_from_rand(OsRng), DestinationName::new("emit", "held"))
         .await;
     gate.wait_for_calls(1).await;
@@ -79,11 +79,19 @@ async fn a_grind_holding_the_permit_past_the_wait_fails_the_next_destinations_fi
     );
 
     gate.release();
+    // The fixture stamp is not valid for the held destination, so its job ends without
+    // one. An announce of it returns once that job has ended, by which time the grind
+    // has dropped its permit, so the next grind does not wait behind it.
+    let held_sent = timeout(EMIT_WAIT, transport.try_send_announce(&held, None))
+        .await
+        .expect("the held destination's announce returns once released");
+    assert!(matches!(held_sent, Err(RnsError::StampUnavailable)), "{held_sent:?}");
+    let calls = gate.calls();
     let again = timeout(EMIT_WAIT, transport.try_send_announce(&destination, None))
         .await
         .expect("the next announce returns");
     assert!(again.is_ok(), "{again:?}");
-    assert_eq!(gate.calls(), 2, "the next announce started a new grind");
+    assert_eq!(gate.calls(), calls + 1, "the next announce started a new grind");
     transport.stop().await;
 }
 

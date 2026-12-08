@@ -63,6 +63,17 @@ impl GatedGrind {
     fn calls(&self) -> usize {
         self.calls.load(Ordering::SeqCst)
     }
+
+    /// Waits until `calls` grinds have started.
+    async fn wait_for_calls(&self, calls: usize) {
+        timeout(EMIT_WAIT, async {
+            while self.calls() < calls {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("the grind starts");
+    }
 }
 
 fn emitting_transport(name: &str, policy: StampPolicy, grind: AnnounceGrind) -> Transport {
@@ -160,7 +171,7 @@ async fn register_and_concurrent_announces_grind_once() {
         transport.try_send_announce(&destination, Some(b"second")),
         transport.try_send_announce(&destination, Some(b"third")),
         async {
-            tokio::time::sleep(Duration::from_millis(100)).await;
+            gate.wait_for_calls(1).await;
             gate.release();
         },
     );
@@ -232,18 +243,13 @@ async fn one_grind_runs_at_a_time_across_destinations() {
         .await;
     assert!(second.lock().await.emit_stamp());
 
-    tokio::time::sleep(Duration::from_millis(300)).await;
+    gate.wait_for_calls(1).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
     assert_eq!(gate.calls(), 1, "the second grind waits for the first one's permit");
 
     gate.release();
     wait_for_stamp(&first).await;
-    timeout(EMIT_WAIT, async {
-        while gate.calls() < 2 {
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
-    })
-    .await
-    .expect("the second grind runs once the first is done");
+    gate.wait_for_calls(2).await;
     transport.stop().await;
 }
 
@@ -275,7 +281,7 @@ async fn send_announce_grinds_for_an_unregistered_destination() {
     let destination = Arc::new(Mutex::new(emit_fixture_destination()));
 
     let (sent, ()) = tokio::join!(transport.try_send_announce(&destination, None), async {
-        tokio::time::sleep(Duration::from_millis(50)).await;
+        gate.wait_for_calls(1).await;
         gate.release();
     });
     sent.expect("the announce is sent once the stamp is ground");
@@ -291,7 +297,7 @@ async fn stop_cancels_an_inflight_grind_within_the_budget() {
     let destination = transport.register_destination(emit_fixture_destination()).await;
 
     let (sent, stopped_in) = tokio::join!(transport.try_send_announce(&destination, None), async {
-        tokio::time::sleep(Duration::from_millis(100)).await;
+        gate.wait_for_calls(1).await;
         let started = Instant::now();
         transport.stop().await;
         started.elapsed()
@@ -311,16 +317,16 @@ async fn stop_cancels_an_inflight_grind_within_the_budget() {
     );
 }
 
-#[tokio::test]
-async fn two_python_1_6_2_transports_interoperate() {
-    let mut stamped = emit_fixture_destination();
-    stamped.set_stamp(emit_fixture_stamp()).expect("fixture stamp");
-    let address = stamped.desc.address_hash;
-
+/// Two transports on the Python 1.6.2 policy linked over TCP loopback: the listener, which
+/// grinds through `listener_grind`, and the connector, with the receiver of its announces.
+async fn python_1_6_2_pair(
+    name: &str,
+    listener_grind: AnnounceGrind,
+) -> (Transport, Transport, broadcast::Receiver<AnnounceEvent>) {
     let listener_transport = emitting_transport(
-        "emit-interop-listener",
+        &format!("{name}-listener"),
         StampPolicy::python_1_6_2(),
-        GatedGrind::default().grind(),
+        listener_grind,
     );
     let port = free_loopback_port().await;
     let server = TcpServer::new(format!("127.0.0.1:{port}"), listener_transport.iface_manager());
@@ -334,11 +340,11 @@ async fn two_python_1_6_2_transports_interoperate() {
     .await;
 
     let connector_transport = emitting_transport(
-        "emit-interop-connector",
+        &format!("{name}-connector"),
         StampPolicy::python_1_6_2(),
         GatedGrind::default().grind(),
     );
-    let mut announces = connector_transport.recv_announces().await;
+    let announces = connector_transport.recv_announces().await;
     let client = TcpClient::new(format!("127.0.0.1:{port}"));
     let client_status = client.runtime_status_handle();
     let context = connector_transport.iface_manager().lock().await.new_context(client);
@@ -355,6 +361,16 @@ async fn two_python_1_6_2_transports_interoperate() {
         || status.to_json().to_string(),
     )
     .await;
+    (listener_transport, connector_transport, announces)
+}
+
+#[tokio::test]
+async fn two_python_1_6_2_transports_interoperate() {
+    let mut stamped = emit_fixture_destination();
+    stamped.set_stamp(emit_fixture_stamp()).expect("fixture stamp");
+    let address = stamped.desc.address_hash;
+    let (listener_transport, connector_transport, mut announces) =
+        python_1_6_2_pair("emit-interop", GatedGrind::default().grind()).await;
 
     let destination = listener_transport.register_destination(stamped).await;
     listener_transport.try_send_announce(&destination, Some(b"interop")).await.expect("announce");

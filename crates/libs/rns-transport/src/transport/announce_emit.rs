@@ -54,21 +54,6 @@ pub(crate) struct AnnounceEmitter {
     tasks: std::sync::Mutex<JoinSet<()>>,
 }
 
-/// Switches stamping on and raises the target value to the policy's when the policy emits.
-/// It never switches stamping off, so a stamp the caller set and enabled under a policy that
-/// does not emit is still announced.
-fn apply_stamp_policy(destination: &mut SingleInputDestination, policy: &StampPolicy) {
-    if !policy.emits() {
-        return;
-    }
-    destination.set_emit_stamp(true);
-    if policy.destination_value() > destination.target_value() {
-        // `set_target_value` refuses only NaN, which the policy never holds.
-        let raised = destination.set_target_value(policy.destination_value());
-        debug_assert!(raised.is_ok());
-    }
-}
-
 /// A stamp grind the caller waits on before it sends a path response.
 pub(crate) struct StampWait {
     destination: Arc<Mutex<SingleInputDestination>>,
@@ -140,8 +125,28 @@ impl AnnounceEmitter {
     /// Applies the policy to a destination about to be registered and returns whether it
     /// needs a stamp ground.
     pub(super) fn prepare(&self, destination: &mut SingleInputDestination) -> bool {
-        apply_stamp_policy(destination, &self.policy);
+        self.apply_stamp_policy(destination);
         self.needs_grind(destination)
+    }
+
+    /// Switches stamping on and raises the target value to the policy's when the policy
+    /// emits. It never switches stamping off, so a stamp the caller set and enabled under a
+    /// policy that does not emit is still announced.
+    fn apply_stamp_policy(&self, destination: &mut SingleInputDestination) {
+        if !self.policy.emits() {
+            return;
+        }
+        destination.set_emit_stamp(true);
+        if self.policy.destination_value() > destination.target_value() {
+            // `set_target_value` refuses only NaN, which the policy builders never store.
+            if let Err(error) = destination.set_target_value(self.policy.destination_value()) {
+                log::warn!(
+                    "tp({}): target value of dst={} not raised to the policy's: {error:?}",
+                    self.name,
+                    destination.desc.address_hash.short()
+                );
+            }
+        }
     }
 
     /// Whether `destination` waits on a grind before it announces. Under a policy that
@@ -171,7 +176,7 @@ impl AnnounceEmitter {
     ) -> Option<StampWait> {
         let address = {
             let mut guard = destination.lock().await;
-            apply_stamp_policy(&mut guard, &self.policy);
+            self.apply_stamp_policy(&mut guard);
             if !self.needs_grind(&guard) {
                 return None;
             }
@@ -194,13 +199,13 @@ impl AnnounceEmitter {
     ) -> Result<(), RnsError> {
         let (address, needs) = {
             let mut guard = destination.lock().await;
-            apply_stamp_policy(&mut guard, &self.policy);
+            self.apply_stamp_policy(&mut guard);
             (guard.desc.address_hash, self.needs_grind(&guard))
         };
         if !needs {
             return self.emit(destination, app_data).await;
         }
-        let (reply, sent) = oneshot::channel();
+        let (reply, mut sent) = oneshot::channel();
         let announce = PendingAnnounce {
             destination: destination.clone(),
             address,
@@ -208,10 +213,11 @@ impl AnnounceEmitter {
             reply,
         };
         self.start_or_join(destination, address, Some(announce));
+        // A stop that lands after the announce went out still reports the send.
         tokio::select! {
             biased;
-            _ = self.cancel.cancelled() => Err(RnsError::StampUnavailable),
-            sent = sent => sent.unwrap_or(Err(RnsError::StampUnavailable)),
+            _ = self.cancel.cancelled() => sent.try_recv().unwrap_or(Err(RnsError::StampUnavailable)),
+            sent = &mut sent => sent.unwrap_or(Err(RnsError::StampUnavailable)),
         }
     }
 

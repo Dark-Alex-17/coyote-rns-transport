@@ -128,7 +128,11 @@ impl AnnounceEmitter {
 
     /// Logs an announce outcome no caller receives: a missing stamp at debug, since one
     /// is expected while the grind runs or after a stop, anything else at warn.
-    pub(super) fn log_unsent(&self, address: AddressHash, result: Result<(), RnsError>) {
+    pub(in crate::transport) fn log_unsent(
+        &self,
+        address: AddressHash,
+        result: Result<(), RnsError>,
+    ) {
         match result {
             Ok(()) => {}
             Err(RnsError::StampUnavailable) => log::debug!(

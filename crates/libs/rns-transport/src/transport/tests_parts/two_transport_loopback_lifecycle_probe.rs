@@ -222,6 +222,12 @@ async fn two_transport_loopback_stop_returns_within_budget_under_inbound_flood()
     timeout(PROBE_STOP_TIMEOUT, connector.transport.send_packet(late))
         .await
         .expect("an announce toward a stopped peer is sent");
+    // The public call returns too, sent or deferred behind the late announce's second.
+    let deferred =
+        timeout(PROBE_STOP_TIMEOUT, connector.transport.try_send_announce(&destination, None))
+            .await
+            .expect("try_send_announce toward a stopped peer returns");
+    assert!(deferred.is_ok(), "{deferred:?}");
     timeout(PROBE_STOP_TIMEOUT, connector.transport.stop()).await.expect("connector stop");
 }
 

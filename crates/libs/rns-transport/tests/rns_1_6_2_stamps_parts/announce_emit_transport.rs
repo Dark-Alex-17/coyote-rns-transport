@@ -2,9 +2,9 @@
 //! registering a destination grinds its announce stamp for real in the background,
 //! `try_send_announce` waits for it, and the enforcing peer accepts the stamped announce
 //! with the stamp block stripped from its app data. The only test that runs a real
-//! 25-bit announce grind, so it is ignored by default and run by the live-tier step;
-//! the crate's unit tests inject the grind and stay the default coverage. It holds the
-//! [`timing`] lock, so its all-core grind does not slow the grinder's timed stop tests.
+//! 25-bit announce grind, so it is ignored by default and runs only when asked for with
+//! `--ignored`; the crate's unit tests inject the grind and stay the default coverage. It
+//! holds the [`timing`] lock, so its grind does not slow the grinder's timed stop tests.
 
 use std::time::{Duration, Instant};
 
@@ -19,17 +19,18 @@ use tokio::time::timeout;
 
 use super::free_loopback_port::free_loopback_port;
 use super::learn_announce::learn_announce;
-use super::timing;
+use super::{timing, FIND_WORKERS};
 
 const CONNECT_WAIT: Duration = Duration::from_secs(15);
-/// Generous: the grind's run time is random and the host may be loaded.
-const GRIND_WAIT: Duration = Duration::from_secs(300);
+/// Generous: the grind's run time is random, on a few workers it can take minutes, and the
+/// host may be loaded.
+const GRIND_WAIT: Duration = Duration::from_secs(600);
 const STOP_WAIT: Duration = Duration::from_secs(10);
 const POLL: Duration = Duration::from_millis(20);
 
 fn python_policy_transport(name: &str) -> Transport {
     let mut config = TransportConfig::new(name, &PrivateIdentity::new_from_rand(OsRng), false);
-    config.set_stamp_policy(StampPolicy::python_1_6_2());
+    config.set_stamp_policy(StampPolicy::python_1_6_2().with_max_workers(FIND_WORKERS));
     Transport::new(config)
 }
 
@@ -43,7 +44,7 @@ async fn wait_until(what: &str, mut condition: impl FnMut() -> bool) {
 }
 
 #[test]
-#[ignore = "runs a real 25-bit announce stamp grind of random duration, tens of seconds; TASK-086 runs it in the hil-pr step"] // TASK-086
+#[ignore = "runs a real 25-bit announce stamp grind of random duration, up to minutes; TASK-086 adds it to the hil-pr step"] // TASK-086
 fn python_1_6_2_transports_hear_each_other_after_a_real_grind() {
     let _timing = timing();
     let runtime = tokio::runtime::Builder::new_current_thread()

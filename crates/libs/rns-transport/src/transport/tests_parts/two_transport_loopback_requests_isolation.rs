@@ -38,6 +38,7 @@ struct TestLogger {
     resource_diag: StdMutex<Vec<String>>,
     hashlist_orphan_warnings: StdMutex<Vec<String>>,
     stamp_drops: StdMutex<Vec<(std::thread::ThreadId, log::Level, String)>>,
+    stamp_job_warns: StdMutex<Vec<String>>,
 }
 
 static TEST_LOG: TestLogger = TestLogger {
@@ -53,6 +54,7 @@ static TEST_LOG: TestLogger = TestLogger {
     resource_diag: StdMutex::new(Vec::new()),
     hashlist_orphan_warnings: StdMutex::new(Vec::new()),
     stamp_drops: StdMutex::new(Vec::new()),
+    stamp_job_warns: StdMutex::new(Vec::new()),
 };
 
 /// The target `attach_shared_instance` and `detach_shared_instance` log under: their
@@ -77,6 +79,9 @@ const PACKET_DISK_CACHE_LOG_TARGET: &str = "rns_transport::transport::packet_dis
 /// The target `validate_admitted_announce` logs its stamp drops under.
 const STAMP_ADMISSION_LOG_TARGET: &str = "rns_transport::transport::announce::stamp_admission";
 
+/// The target the transport's announce stamp jobs log under.
+const STAMP_JOB_LOG_TARGET: &str = "rns_transport::transport::announce_emit::stamp_job";
+
 impl log::Log for TestLogger {
     fn enabled(&self, metadata: &log::Metadata) -> bool {
         metadata.target().starts_with("rns_transport::destination::link")
@@ -86,6 +91,7 @@ impl log::Log for TestLogger {
             || metadata.target() == JOBS_LOG_TARGET
             || metadata.target() == PACKET_DISK_CACHE_LOG_TARGET
             || metadata.target() == STAMP_ADMISSION_LOG_TARGET
+            || metadata.target() == STAMP_JOB_LOG_TARGET
     }
 
     fn log(&self, record: &log::Record) {
@@ -153,6 +159,10 @@ impl log::Log for TestLogger {
                     message,
                 ));
             }
+        } else if record.target() == STAMP_JOB_LOG_TARGET {
+            if record.level() == log::Level::Warn {
+                self.stamp_job_warns.lock().expect("stamp job warning store").push(message);
+            }
         } else if message.contains("dropped, dispatch") {
             self.dropped_requests.lock().expect("dropped-request record store").push(message);
         } else if message.contains("can't create data packet") {
@@ -205,6 +215,19 @@ fn shared_instance_records_for(transport_name: &str) -> Vec<(log::Level, String)
 /// Every dropped-outcome-receiver record emitted so far, oldest first.
 fn outcome_receiver_dropped_records() -> Vec<String> {
     TEST_LOG.outcome_receiver_dropped.lock().expect("dropped-outcome-receiver record store").clone()
+}
+
+/// The stamp job warnings a transport named `transport_name` emitted so far, oldest first.
+fn stamp_job_warns_for(transport_name: &str) -> Vec<String> {
+    let needle = format!("tp({transport_name})");
+    TEST_LOG
+        .stamp_job_warns
+        .lock()
+        .expect("stamp job warning store")
+        .iter()
+        .filter(|record| record.contains(&needle))
+        .cloned()
+        .collect()
 }
 
 /// The rejected-advertisement records the resource manager emitted for `link_id` so far,

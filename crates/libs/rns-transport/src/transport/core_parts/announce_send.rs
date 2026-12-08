@@ -12,19 +12,6 @@ impl Transport {
             return;
         };
         let address = destination.lock().await.desc.address_hash;
-        match error {
-            RnsError::StampUnavailable => log::debug!(
-                "tp({}): announce not sent dst={} error={:?}",
-                self.name,
-                address.short(),
-                RnsError::StampUnavailable
-            ),
-            error => log::warn!(
-                "tp({}): announce not sent dst={} error={:?}",
-                self.name,
-                address.short(),
-                error
-            ),
-        }
+        self.announce_emitter.log_unsent(address, Err(error));
     }
 }

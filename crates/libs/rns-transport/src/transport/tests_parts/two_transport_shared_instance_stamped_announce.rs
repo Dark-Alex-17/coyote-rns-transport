@@ -101,8 +101,19 @@ async fn shared_instance_announce_logs_stamp_unavailable_at_debug() {
     client.transport.register_destination(emit_fixture_destination()).await;
 
     assert_eq!(client.transport.announce_destinations_to_shared_instance().await, 0);
-    tokio::time::sleep(super::links::SHARED_INSTANCE_REGISTRATION_ANNOUNCE_DELAY.saturating_mul(2))
-        .await;
+    let unavailable_count = || {
+        shared_instance_records_for(name)
+            .iter()
+            .filter(|(_, record)| record.contains("StampUnavailable"))
+            .count()
+    };
+    timeout(EMIT_WAIT, async {
+        while unavailable_count() < 2 {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("both emitters log the missing stamp");
 
     let records = shared_instance_records_for(name);
     assert!(

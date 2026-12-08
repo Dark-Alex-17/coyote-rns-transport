@@ -86,10 +86,10 @@ Removed) bullet of its own, marked as such.
   at the default policy value of 25, the floor, nothing is dropped.
   Registering grinds a missing stamp in the background
   (`RNS/Destination.py:268-286`), on the blocking thread pool and never on
-  an async worker, one destination at a time (`RNS/Transport.py:1520-1526`,
-  `:1550-1563`) with `max_workers()` threads, first in first out across
-  destinations, so the first announce of a destination can wait behind the
-  grinds of those registered before it, each about 2^25 hashes at the
+  an async worker, one grind at a time across destinations
+  (`RNS/Transport.py:1520-1526`, `:1550-1563`) with `max_workers()` threads
+  and in no guaranteed order, so the first announce of a destination can
+  wait behind the grinds of other destinations, each about 2^25 hashes at the
   default value; stamps are not persisted, so this repeats on every start.
   Registering an address again while its grind runs joins that grind. The
   grind ends with the stamp set, cancelled by `Transport::stop` or dropping
@@ -113,6 +113,10 @@ Removed) bullet of its own, marked as such.
   stopped first. `announce_destinations_to_shared_instance` skips a
   destination deregistered while it waited for the stamp and sends nothing
   more once the transport stops during a wait.
+  A path request for a local destination whose stamp is still grinding
+  goes unanswered, and the requester has to ask again; Python queues the
+  path response and sends it once the stamp is ready
+  (`RNS/Transport.py:1530-1531`).
   Announces that are not path responses pass the same-second throttle of
   `RNS/Destination.py:299-311` under every policy: one built in the same
   whole second as the destination's last announce or path response is
@@ -122,8 +126,8 @@ Removed) bullet of its own, marked as such.
   but count as the last announce. Two transports of this crate at their
   defaults, and enforcing Python 1.6.2 peers, now hear each other's
   announces. Migration: expect the first announce of a destination to wait
-  for its grind, and behind the grinds of destinations registered before
-  it, on every start; keep announce app data within the stamped limits of
+  for its grind, and behind the grinds of other destinations, on every
+  start; keep announce app data within the stamped limits of
   299 bytes, 267 with a ratchet, since the 18-byte stamp block is now
   appended by default, unless the policy is `StampPolicy::disabled()`;
   space announces of one destination at least a second
@@ -133,10 +137,15 @@ Removed) bullet of its own, marked as such.
   `transport/tests_parts/announce_emit_transport.rs`,
   `transport/tests_parts/announce_emit_throttle.rs`,
   `transport/tests_parts/announce_emit_stop.rs`,
+  `transport/tests_parts/announce_emit_adversary.rs` (a dropped
+  `send_announce` that alone starts the grind, and two Python 1.6.2
+  transports exchanging an announce stamped only by the grind),
+  `transport/tests_parts/announce_emit_seam.rs` (a grind returning a stamp
+  of the wrong length, and a stop during a shared-instance stamp wait),
   `transport/tests_parts/two_transport_shared_instance_stamped_announce.rs`
   and `rns_1_6_2_stamps_parts/announce_emit_transport.rs` (the one real
   grind, between two transports on the Python 1.6.2 policy over TCP
-  loopback, an ignored live test the live-tier step runs);
+  loopback, ignored by default; TASK-086 adds it to the hil-pr live tier);
   `transport/tests_parts/announce_stamp_enforcement.rs` turns
   emission off for the test that announces a hand-built block, and the
   inbound flood of `transport/tests_parts/two_transport_loopback_lifecycle_probe.rs`

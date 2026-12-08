@@ -41,6 +41,8 @@ include!("tests_parts/announce_stamp_enforcement.rs");
 include!("tests_parts/announce_emit_transport.rs");
 include!("tests_parts/announce_emit_throttle.rs");
 include!("tests_parts/announce_emit_stop.rs");
+include!("tests_parts/announce_emit_adversary.rs");
+include!("tests_parts/announce_emit_seam.rs");
 include!("tests_parts/remote_link_cost_retention.rs");
 include!("tests_parts/remote_link_cost_retention_sites.rs");
 

@@ -1534,10 +1534,11 @@ a stamp the application set below the policy's value, and a new one is
 ground; at the default policy value of 25, the floor, nothing is dropped.
 Registering starts grinding a missing stamp in the background, on the
 blocking thread pool and never on an async worker, one destination at a time
-with `max_workers()` threads. Grinds run first in first out across all
-destinations, so the first announce of a destination can wait behind the
-grinds of those registered before it, each about 2^25 hashes at the default
-value, and since stamps are not persisted this repeats on every start.
+with `max_workers()` threads. One grind runs at a time across all
+destinations, in no guaranteed order, so the first announce of a destination
+can wait behind the grinds of other destinations, each about 2^25 hashes at
+the default value, and since stamps are not persisted this repeats on every
+start.
 Registering an address again while its grind runs joins that grind instead
 of starting another; the new handle takes the stamp when one of its announces
 waits on that grind, and otherwise grinds anew on its first announce. The

@@ -9,8 +9,10 @@ async fn send_local_path_response<'a>(
         let mut destination = destination.lock().await;
         match destination.path_response_with_tag(OsRng, app_data, Some(tag)) {
             Ok(response) => response,
-            // A remote request can arrive while the application is still grinding the
-            // stamp, so this case is expected and can repeat at the requesters' rate.
+            // A request that arrives while the destination's stamp still grinds is left
+            // unanswered rather than held for the grind, so this case is expected and can
+            // repeat at the requesters' rate. Python queues the response for its stamp
+            // (`RNS/Transport.py:1530-1531`).
             Err(RnsError::StampUnavailable) => {
                 log::debug!(
                     "tp({}): path response not sent: packet build failed dst={} error={:?}",

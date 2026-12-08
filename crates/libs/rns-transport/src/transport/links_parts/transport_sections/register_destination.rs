@@ -18,8 +18,8 @@ impl Transport {
     /// the policy's value; at the default policy value of 25, the floor, nothing is
     /// dropped. Under a policy that does not emit nothing is ground.
     ///
-    /// Grinds run first in first out across all destinations, so the first announce of a
-    /// destination can wait behind the grinds of those registered before it, each about
+    /// One grind runs at a time across all destinations, in no guaranteed order, so the
+    /// first announce of a destination can wait behind the grinds of others, each about
     /// 2^25 hashes at the default value on the policy's worker threads. Stamps are not
     /// persisted, so this repeats on every start. Registering an address again while its
     /// grind runs joins that grind instead of starting another; the new handle takes the

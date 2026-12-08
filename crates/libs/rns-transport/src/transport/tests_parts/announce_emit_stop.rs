@@ -8,13 +8,7 @@ async fn announce_after_stop_with_a_held_grind_returns_stamp_unavailable_at_once
     let transport =
         emitting_transport("emit-stop-held", StampPolicy::python_1_6_2(), gate.grind());
     let destination = transport.register_destination(emit_fixture_destination()).await;
-    timeout(EMIT_WAIT, async {
-        while gate.calls() == 0 {
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
-    })
-    .await
-    .expect("the registration grind starts");
+    gate.wait_for_calls(1).await;
 
     transport.stop().await;
 

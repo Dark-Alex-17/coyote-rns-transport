@@ -57,18 +57,17 @@ impl Transport {
     }
 }
 
-/// A missing stamp is expected while a grind runs or after a stop, and the throttle when
-/// announces come faster than one a second, so both are logged at debug; anything else
-/// at warn.
+/// A missing stamp is expected while a grind runs or after a stop, so it is logged at
+/// debug; anything else at warn.
 fn log_shared_instance_announce_unsent(
     name: &str,
     what: &str,
     address_hash: AddressHash,
     error: &RnsError,
 ) {
-    if matches!(error, RnsError::StampUnavailable | RnsError::AnnounceThrottled) {
+    if matches!(error, RnsError::StampUnavailable) {
         log::debug!(
-            "tp({}): {} to shared instance not sent: packet build failed dst={} error={:?}",
+            "tp({}): {} to shared instance not sent dst={} error={:?}",
             name,
             what,
             address_hash.short(),
@@ -76,7 +75,7 @@ fn log_shared_instance_announce_unsent(
         );
     } else {
         log::warn!(
-            "tp({}): {} to shared instance not sent: packet build failed dst={} error={:?}",
+            "tp({}): {} to shared instance not sent dst={} error={:?}",
             name,
             what,
             address_hash.short(),
@@ -91,10 +90,11 @@ fn log_shared_instance_announce_unsent(
 /// waits for the stamp the transport's policy needs, then builds the packet
 /// under the destination guard alone and hands it to the handler afterwards.
 /// Path responses skip the same-second throttle. `Ok(())` means the packet was
-/// built and handed to the transport, not that an interface accepted it, or that
-/// the destination was no longer registered once its stamp was ready, which is
-/// logged at debug and sends nothing. A transport that stops during the stamp
-/// wait sends nothing and returns [`RnsError::StampUnavailable`].
+/// built and handed to the transport; it does not mean an interface accepted it.
+/// `Ok(())` is also returned, with nothing sent and a debug log, when the
+/// destination was no longer registered once its stamp was ready. A transport
+/// that stops during the stamp wait sends nothing and returns
+/// [`RnsError::StampUnavailable`].
 #[deny(clippy::await_holding_invalid_type)]
 pub(crate) async fn announce_destination_as_path_response(
     emitter: &Arc<AnnounceEmitter>,

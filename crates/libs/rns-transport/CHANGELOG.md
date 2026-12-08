@@ -585,6 +585,27 @@ Removed) bullet of its own, marked as such.
   `rns_1_6_2_stamps_parts/announce_receive.rs` (the ratchet parsed before
   the stamp block, which is stripped, and the stamp valid at the fixture
   cost and at cost zero).
+- Announce stamps persist under the `TransportConfig::set_storage_path`
+  root (`transport/announce_emit_parts/stamp_store.rs`): before a grind
+  the transport loads `<root>/stamps/<hex>.dstamp` and adopts its stamp
+  when it still reaches the destination's target value, and after a grind
+  whose stamp the destination accepts it writes the file in Python 1.6.2's
+  layout (`RNS/Stamps.py:961-1023`). A file that is unreadable, has another
+  version, a stamp of the wrong length or one below the target is named in
+  a warning and overwritten by the next ground stamp; a failed write warns
+  and keeps the stamp in memory. Without a root no file is read or written.
+  `reticulumd` passes its Reticulum storage root, which stays unused while
+  its stamp policy emits nothing. The stamp fixture generator's `--verify`
+  gains a `dstamp` kind that loads the file bytes with
+  `RNS.Stamps.load_destination_stamp`. Pinned by
+  `transport/tests_parts/announce_emit_stamp_store.rs` (a Python-written
+  file adopted without a grind, the encoding byte-identical to the
+  fixture file, a missing file ground and written in Python's key order,
+  no file touched without a root, an unwritable root warning),
+  `announce_emit_stamp_store_discard.rs` (garbage, version 2, a 13-byte
+  stamp and an under-target stamp each warned about, reground once and
+  overwritten) and `announce_emit_stamp_store_python.rs` (a Rust-written
+  file loaded by the pinned Python 1.6.2 `load_destination_stamp`).
 
 ### Changed
 

@@ -63,12 +63,19 @@ Removed) bullet of its own, marked as such.
   sends nothing, and a local path response the transport cannot build,
   for example from app data set with
   `Transport::set_destination_announce_app_data`, is logged at warn and not
-  sent where the transport panicked before. `emit_stamp` is off by default
+  sent where the transport panicked before (at debug when the error is
+  `StampUnavailable`). `emit_stamp` is off by default
   and the announce bytes are unchanged while it is. Migration: keep
   announce app data within those limits; a match on `RnsError` already
   needs a wildcard arm (`#[non_exhaustive]`), so handle `AnnounceTooLarge`
   where `OutOfMemory` was handled and `StampUnavailable` where emit is
-  turned on. Pinned by `destination_parts/announce_emit_tests.rs`,
+  turned on. Because `StampPolicy::default()` is `python_1_6_2()` and
+  enforces while `emit_stamp` is off by default, two transports of this
+  crate left at their defaults drop each other's announces, and so do
+  enforcing Python 1.6.2 peers; to be heard, grind a stamp with
+  `stamp::generate_stamp` over `stamp_material()`, then call `set_stamp`
+  and `set_emit_stamp(true)`, or have the receiving side run
+  `.enforce(false)`. Pinned by `destination_parts/announce_emit_tests.rs`,
   `transport/tests_parts/path_request_emit_refusal.rs`,
   `transport/tests_parts/two_transport_loopback_lifecycle.rs` and
   `rns_1_6_2_stamps_parts/announce_emit_usage_probe.rs`.

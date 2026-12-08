@@ -26,6 +26,10 @@ const EXT_FLAGS: u8 = 0x00;
 const LR_COST_LENGTH: usize = 2;
 /// Bit of the last block byte reserved for future block formats (`RNS/Identity.py:857`).
 const EXTENDED_FLAG: u8 = 0x80;
+const _: () = assert!(
+    STAMP_COST_CAP < EXTENDED_FLAG as u16,
+    "an encoded link cost's integer byte must never set the extended flag"
+);
 
 /// The known-format stamp block a 1.6 announce carries at the end of its app data:
 /// `0xC1 | flags | stamp(14) | link cost fraction | link cost integer`
@@ -41,6 +45,10 @@ impl AnnounceStampExt {
     /// The block announcing `stamp` and `link_cost`. The link cost is held as the
     /// fixed-point value the block carries, [`quantize_cost`] of `link_cost`, so a
     /// decoded block equals the one it was encoded from.
+    ///
+    /// `link_cost` is clamped rather than refused: NaN becomes `STAMP_COST_CAP`, a
+    /// negative cost 0 and a cost above `STAMP_COST_CAP` the cap. `stamp` is the
+    /// 14-byte network stamp ([`StampLength::Network`]).
     #[must_use]
     pub fn new(stamp: [u8; STAMP_LENGTH], link_cost: f64) -> Self {
         Self { stamp, link_cost: quantize_cost(link_cost) }

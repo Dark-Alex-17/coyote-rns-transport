@@ -44,6 +44,14 @@ impl Destination<PrivateIdentity, Input, Single> {
     /// [`Self::announce`], [`Self::announce_with_context`] and a path response not
     /// answered from the tag cache fail with [`RnsError::StampUnavailable`] until
     /// [`Self::set_stamp`] gives the destination a stamp.
+    ///
+    /// Nothing turns this on for the caller, while the transport's default
+    /// [`crate::stamp::StampPolicy`] is [`crate::stamp::StampPolicy::python_1_6_2`] and
+    /// enforces. Two transports of this crate left at their defaults, and enforcing
+    /// Python 1.6.2 peers, therefore drop each other's announces. To be heard, grind a
+    /// stamp over [`Self::stamp_material`] at [`Self::target_value`], pass it to
+    /// [`Self::set_stamp`] and call `set_emit_stamp(true)`; otherwise the receiving side
+    /// has to run a policy with `.enforce(false)`.
     pub fn set_emit_stamp(&mut self, emit: bool) {
         self.announce_emit.emit_stamp = emit;
     }
@@ -91,9 +99,14 @@ impl Destination<PrivateIdentity, Input, Single> {
     }
 
     /// Sets the stamp value, clamped to [`DESTINATION_VALUE`] through `STAMP_COST_CAP`
-    /// as `Destination.set_value` does (`RNS/Destination.py:409-415`). A held stamp
-    /// below the new value is dropped, as Python grinds a new one before the next
-    /// announce when its stamp falls short (`RNS/Destination.py:268-270`).
+    /// as `Destination.set_value` does (`RNS/Destination.py:409-415`). The value belongs
+    /// to this destination and is not seeded from the transport's
+    /// [`crate::stamp::StampPolicy`].
+    ///
+    /// A held stamp below the new value is dropped. While [`Self::emit_stamp`] is on,
+    /// announces then fail with [`RnsError::StampUnavailable`] until [`Self::set_stamp`]
+    /// gives a stamp at the new value. Python grinds a new stamp before the next announce
+    /// instead (`RNS/Destination.py:268-270`); this crate leaves the grind to the caller.
     ///
     /// # Errors
     ///
@@ -108,6 +121,11 @@ impl Destination<PrivateIdentity, Input, Single> {
         if let Some(stamp) = self.announce_emit.stamp {
             if !stamp_valid(&stamp, value, &self.stamp_material()) {
                 self.announce_emit.stamp = None;
+                log::debug!(
+                    "destination({}): stamp dropped, below the new target value {}",
+                    self.desc.address_hash,
+                    value
+                );
             }
         }
         Ok(())
@@ -123,7 +141,8 @@ impl Destination<PrivateIdentity, Input, Single> {
     /// Sets the link request stamp cost announced, clamped to `0..=LINK_COST_CAP` as
     /// `Destination.set_link_cost` does (`RNS/Destination.py:417-423`); `0.0` announces
     /// that links need no stamp. The cost is stored as [`quantize_cost`] of the clamped
-    /// value, the value the stamp block puts on the wire.
+    /// value, the value the stamp block puts on the wire. The cost belongs to this
+    /// destination and is not seeded from the transport's [`crate::stamp::StampPolicy`].
     ///
     /// # Errors
     ///

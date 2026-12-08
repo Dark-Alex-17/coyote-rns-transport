@@ -1520,12 +1520,18 @@ emit on and no stamp, building an announce fails with
 `RnsError::StampUnavailable`. The transport does not turn emit on and does
 not grind the stamp: the application grinds it with `stamp::generate_stamp`
 over `stamp_material()` and sets it. Emit is off by default, and the
-announce bytes are then the same as before. Every announce, emit on or off,
+announce bytes are then the same as before. `StampPolicy::default()` is
+`python_1_6_2()` and enforces, so two transports of this crate left at their
+defaults drop each other's announces, and enforcing Python 1.6.2 peers drop
+them too. To be heard, grind the stamp, then call `set_stamp` and
+`set_emit_stamp(true)`, or have the receiving side run `.enforce(false)`.
+`target_value` and `link_cost` belong to the destination and are not seeded
+from the transport's `StampPolicy`. Every announce, emit on or off,
 is refused with `RnsError::AnnounceTooLarge` when it would exceed 500 bytes
 once a relay inserts its 16-byte transport id, Python's own rule
 (`RNS/Packet.py:240-243`). A path request the transport answers for a local
-destination whose announce cannot be built is logged at warn and left
-unanswered.
+destination whose announce cannot be built is left unanswered and logged, at
+debug for `StampUnavailable` and at warn for any other error.
 
 ## Known divergences from Python RNS
 

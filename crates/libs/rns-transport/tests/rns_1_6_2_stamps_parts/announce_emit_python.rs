@@ -10,16 +10,15 @@ use rns_transport::stamp::{
     self, GrindOptions, GrindOutcome, StampLength, DEFAULT_LINK_COST, DESTINATION_VALUE,
 };
 use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
 
 use super::python_verify::{pinned_python_repo, run_python_verify};
-use super::{bytes, fixture};
+use super::{bytes, fixture, timing, FIND_WORKERS};
 
 const APP_DATA: &[u8] = b"rust announce app data";
-/// Ends a fresh destination's stamp grind that would otherwise never stop.
-const GRIND_DEADLINE: Duration = Duration::from_secs(300);
-/// Enough workers to find a `DESTINATION_VALUE` stamp well inside [`GRIND_DEADLINE`] in a
-/// debug build, while leaving cores for the tests the harness runs beside the grind.
-const GRIND_WORKERS: usize = 8;
+/// Ends a fresh destination's stamp grind that would otherwise never stop. A debug-build
+/// grind at `DESTINATION_VALUE` can take minutes, so the deadline leaves wide headroom.
+const GRIND_DEADLINE: Duration = Duration::from_secs(600);
 
 fn announce_record(destination: &mut SingleInputDestination, app_data: Option<&[u8]>) -> Value {
     let packet = destination.announce(OsRng, app_data).expect("stamped announce");
@@ -51,14 +50,24 @@ fn fixture_destination() -> SingleInputDestination {
     destination
 }
 
-/// A destination on a fresh key, with a stamp ground here at `DESTINATION_VALUE`.
+/// A destination on a fixed key derived from a label, with a stamp ground here at
+/// `DESTINATION_VALUE`.
+///
+/// The key fixes the stamp material, but the grinder starts from random candidates, so
+/// how long the grind takes still varies from run to run. The grind holds the
+/// [`timing`] lock so it does not slow the grinder's timed stop tests.
 fn fresh_destination() -> SingleInputDestination {
+    let label = "rns16verify-announce-emit";
+    let key =
+        [Sha256::digest(format!("{label}-x25519")), Sha256::digest(format!("{label}-ed25519"))]
+            .concat();
     let mut destination = SingleInputDestination::new(
-        PrivateIdentity::new_from_rand(OsRng),
+        PrivateIdentity::from_private_key_bytes(&key).expect("64-byte key"),
         DestinationName::new("rns16verify", "announce"),
     );
+    let _timing = timing();
     let options = GrindOptions::default()
-        .with_max_workers(GRIND_WORKERS)
+        .with_max_workers(FIND_WORKERS)
         .with_deadline(Instant::now() + GRIND_DEADLINE);
     let outcome = stamp::generate_stamp(
         &destination.stamp_material(),

@@ -119,14 +119,15 @@ fn refused_stamp_keeps_the_previous_one() {
     let mut destination = fixture_destination();
     let mut bad = fixture_stamp();
     bad[0] ^= 0xFF;
-    // Only a stamp actually below value 25 must be refused.
-    if stamp::stamp_value(&destination.stamp_material(), &bad) < DESTINATION_VALUE {
-        assert!(matches!(destination.set_stamp(bad), Err(RnsError::InvalidStamp)));
-        assert!(destination.stamp().is_none());
-        destination.set_stamp(fixture_stamp()).expect("good");
-        assert!(matches!(destination.set_stamp(bad), Err(RnsError::InvalidStamp)));
-        assert_eq!(destination.stamp(), Some(&fixture_stamp()));
-    }
+    assert!(
+        stamp::stamp_value(&destination.stamp_material(), &bad) < DESTINATION_VALUE,
+        "the flipped fixture stamp must be below the target value"
+    );
+    assert!(matches!(destination.set_stamp(bad), Err(RnsError::InvalidStamp)));
+    assert!(destination.stamp().is_none());
+    destination.set_stamp(fixture_stamp()).expect("good");
+    assert!(matches!(destination.set_stamp(bad), Err(RnsError::InvalidStamp)));
+    assert_eq!(destination.stamp(), Some(&fixture_stamp()));
     assert!(matches!(destination.set_stamp([0; 14]), Err(RnsError::InvalidStamp)));
 }
 
@@ -211,7 +212,8 @@ fn size_guard_matches_the_wire_math() {
     stamped.enable_ratchets(temp.path().join("r")).expect("ratchets");
     let fits = vec![0x5A; MAX_PLAIN_APP_DATA - EXT - RATCHET];
     let over = vec![0x5A; MAX_PLAIN_APP_DATA - EXT - RATCHET + 1];
-    stamped.announce(OsRng, Some(&fits)).expect("largest stamped ratchet fits");
+    let packet = stamped.announce(OsRng, Some(&fits)).expect("largest stamped ratchet fits");
+    assert_eq!(packet.to_bytes().expect("bytes").len() + TRANSPORT_ID, MTU);
     assert!(too_large(stamped.announce(OsRng, Some(&over)), MTU + 1));
 }
 
@@ -231,9 +233,7 @@ fn usage_probe_announce_shapes_validate_in_pinned_python() {
     let mut records = Vec::new();
     let mut destination = stamped_destination();
 
-    for (requested, announced) in
-        [(55.0, 40.0), (-1.0, 0.0), (0.0, 0.0), (15.8, stamp::quantize_cost(15.8))]
-    {
+    for (requested, announced) in [(55.0, 40.0), (-1.0, 0.0), (0.0, 0.0), (15.8, 15.80078125)] {
         destination.set_link_cost(requested).expect("link cost");
         assert_eq!(destination.link_cost(), announced);
         let packet = destination.announce(OsRng, Some(b"clamped")).expect("announce");

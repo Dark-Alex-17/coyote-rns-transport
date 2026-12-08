@@ -68,6 +68,17 @@ fn encoder_quantizes_the_link_cost_it_carries() {
 }
 
 #[test]
+fn encoder_clamps_a_nan_negative_or_over_cap_link_cost() {
+    let cap = f64::from(STAMP_COST_CAP);
+    for (link_cost, expected) in [(f64::NAN, cap), (-1.0, 0.0), (101.0, cap)] {
+        let ext = AnnounceStampExt::new([0x11; 14], link_cost);
+
+        assert_eq!(ext.link_cost(), expected, "link cost {link_cost}");
+        assert_eq!(AnnounceStampExt::from_app_data(&ext.to_bytes()), Some(ext));
+    }
+}
+
+#[test]
 fn the_flags_byte_is_ignored() {
     let block = fixture_bytes(&announce_fixture(), "ext");
     let mut flagged = block.clone();

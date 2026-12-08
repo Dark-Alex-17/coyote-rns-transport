@@ -15,7 +15,7 @@ pub(in crate::transport) async fn admission_context(
     handler_arc: &Arc<Mutex<TransportHandler>>,
     key: &InvalidAnnounceKey,
 ) -> (StampPolicy, Arc<Mutex<InterfaceManager>>, Option<InvalidAnnounce>) {
-    let mut handler = handler_arc.lock().await;
+    let handler = handler_arc.lock().await;
     let policy = handler.config.stamp_policy().clone();
     let cached = handler.invalid_announces.rejection(key, policy.destination_cost());
     (policy, handler.iface_manager.clone(), cached)

@@ -56,18 +56,19 @@ impl InvalidAnnounceCache {
     }
 
     /// The cached reason to refuse `key` at `required_cost`. An insufficient stamp whose
-    /// value now meets the cost is forgotten and left to be validated again
-    /// (`RNS/Identity.py:766-772`).
+    /// value now meets the cost is left to be validated again (`RNS/Identity.py:766-772`);
+    /// its entry stays, keeping its place, until [`Self::forget`] drops it once the
+    /// announce validates. That happens only if the required cost drops below the cost the
+    /// stamp was refused at, and a transport's stamp policy is fixed for its lifetime, so
+    /// today it never does.
     pub(in crate::transport) fn rejection(
-        &mut self,
+        &self,
         key: &InvalidAnnounceKey,
         required_cost: f64,
     ) -> Option<InvalidAnnounce> {
-        let index = self.entries.iter().position(|(cached, _)| cached == key)?;
-        let kind = self.entries[index].1;
+        let kind = self.entries.iter().find(|(cached, _)| cached == key)?.1;
         if let InvalidAnnounce::InsufficientStamp(value) = kind {
             if quantize_cost(required_cost) <= quantize_cost(value) {
-                self.entries.remove(index);
                 return None;
             }
         }
@@ -131,9 +132,10 @@ mod tests {
         let mut cache = InvalidAnnounceCache::default();
         cache.record(key(1), InvalidAnnounce::InsufficientStamp(7.5));
         assert_eq!(cache.rejection(&key(1), 8.0), Some(InvalidAnnounce::InsufficientStamp(7.5)));
-        assert_eq!(cache.len(), 1);
         assert_eq!(cache.rejection(&key(1), 7.5), None, "the value meets the cost");
-        assert_eq!(cache.len(), 0, "the entry is left to validation");
+        assert_eq!(cache.len(), 1, "the entry stays until the announce validates");
+        cache.forget(&key(1));
+        assert_eq!(cache.len(), 0);
     }
 
     #[test]

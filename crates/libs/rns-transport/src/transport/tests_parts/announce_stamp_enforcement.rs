@@ -303,6 +303,30 @@ async fn a_cached_entry_drops_a_valid_announce_without_validating() {
 }
 
 #[tokio::test]
+async fn a_cached_insufficient_stamp_is_revalidated_once_it_meets_the_cost_then_forgotten() {
+    use super::announce::{InvalidAnnounce, InvalidAnnounceKey};
+
+    let policy = StampPolicy::python_1_6_2();
+    let cost = policy.destination_cost();
+    let (transport, iface) = stamp_policy_transport(policy).await;
+    let (_, packet) = stamp_fixture_announce("stamped");
+    let key = InvalidAnnounceKey::of(&packet);
+    let handler = transport.get_handler();
+    let below = InvalidAnnounce::InsufficientStamp(cost - 1.0);
+
+    handler.lock().await.invalid_announces.record(key, below);
+    assert!(!admit_before_queue(&transport, iface, &packet).await, "below the cost it is refused");
+
+    handler.lock().await.invalid_announces.record(key, InvalidAnnounce::InsufficientStamp(cost));
+    assert!(admit_before_queue(&transport, iface, &packet).await, "at the cost it is validated");
+    assert_eq!(
+        handler.lock().await.invalid_announces.rejection(&key, f64::MAX),
+        None,
+        "the validated announce's entry is forgotten"
+    );
+}
+
+#[tokio::test]
 async fn a_ratchet_flag_flip_forgery_does_not_poison_the_genuine_announce() {
     let (transport, iface) = stamp_policy_transport(StampPolicy::python_1_6_2()).await;
     let (_, genuine) = stamp_fixture_announce("stamped");

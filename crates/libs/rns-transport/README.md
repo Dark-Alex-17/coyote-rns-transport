@@ -1484,7 +1484,12 @@ that removes a path or sweeps the costs applies that rule: `expire_path`,
 `set_identity_blackholed`), `handle_link_table_cleanup`, `handle_check_links`,
 the path table clear on a shared-instance disconnect and the periodic
 `handle_cleanup`. Each keeps the cost of an announced destination and forgets
-only a cost whose destination has neither left. The cost is the
+only a cost whose destination has neither left. Only
+`deregister_destination` removes the output destination an accepted announce
+registered, so the cost of an announced destination lasts until
+`deregister_destination` unless a later announce clears it, and the costs held
+never outnumber the destinations with a path or an output destination. The
+cost is the
 announced one, anywhere in `0.0..=100.0` (`STAMP_COST_CAP`); a caller grinding
 a link request stamp for the destination clamps it to `LINK_COST_CAP` first.
 
@@ -1783,10 +1788,12 @@ parity ledger; the `docs/status/*` matrices are not updated per fork task.
   seconds behind a slow radio hop (about 3.3 s at 1200 bps);
   `shared_instance_rpc::first_hop_timeout` reads rnsd's figure for a caller
   that wants to close that gap itself.
-- `Transport::remote_link_cost` is kept in memory only: it is dropped once
-  the destination has neither a path nor a registered output destination,
-  or by `deregister_destination`, and is `None` after a restart until the
-  destination announces again. Python stores the announced link cost with
+- `Transport::remote_link_cost` is kept in memory only: it lasts until
+  `deregister_destination`, the one call that removes the output
+  destination an accepted announce registers, is dropped earlier only for a
+  destination left with neither a path nor an output destination, and is
+  `None` after a restart until the destination announces again. Python
+  stores the announced link cost with
   its known destinations and persists it
   (`RNS/Identity.py:109-124`, `:202-211`, at RNS 1.6.2, commit `88bbf939`).
 - No policy turns received stamp checking off: every `StampPolicy`,

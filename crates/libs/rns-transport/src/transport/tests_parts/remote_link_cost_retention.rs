@@ -1,6 +1,7 @@
 // A remote link cost stays while its destination has a path or a registered output
 // destination, whichever way the path goes. An announce whose path is accepted registers
-// the output destination, so the cases without one remove it by hand.
+// the output destination; the cases without one deregister it and replay the announce,
+// whose path refresh is refused while its cost is recorded against the path that stays.
 
 async fn stamped_destination_with_cost(keep_output: bool) -> (Transport, AddressHash, AddressHash) {
     let (transport, iface) = stamp_policy_transport(StampPolicy::python_1_6_2()).await;
@@ -9,8 +10,13 @@ async fn stamped_destination_with_cost(keep_output: bool) -> (Transport, Address
     feed_stamped_fixture(&transport, iface, &packet).await;
     assert_eq!(transport.remote_link_cost(&destination).await, Some(stamp_fixture_lr_cost()));
     if !keep_output {
-        let removed = transport.get_handler().lock().await.single_out_destinations.remove(&destination);
-        assert!(removed.is_some(), "the announce whose path was accepted registered an output");
+        assert!(transport.deregister_destination(&destination).await, "the accepted announce registered an output");
+        assert_eq!(transport.remote_link_cost(&destination).await, None);
+        assert!(transport.has_path(&destination).await, "deregistering leaves the path");
+
+        feed_stamped_fixture(&transport, iface, &packet).await;
+        assert!(!transport.knows_destination(&destination).await, "the replay registers no output");
+        assert_eq!(transport.remote_link_cost(&destination).await, Some(stamp_fixture_lr_cost()));
     }
     (transport, iface, destination)
 }
@@ -103,4 +109,52 @@ async fn stale_path_cleanup_keeps_the_link_cost_only_for_an_output_destination()
         let expected = keep_output.then(stamp_fixture_lr_cost);
         assert_eq!(transport.remote_link_cost(&destination).await, expected, "{keep_output}");
     }
+}
+
+/// The number of remembered link costs, each checked to belong to a destination with a
+/// path or an output destination.
+async fn checked_link_cost_count(transport: &Transport) -> usize {
+    let handler = transport.get_handler();
+    let handler = handler.lock().await;
+    for destination in handler.remote_link_costs.keys() {
+        assert!(
+            handler.single_out_destinations.contains_key(destination)
+                || handler.path_table.get(destination).is_some(),
+            "{destination} has neither a path nor an output destination"
+        );
+    }
+    handler.remote_link_costs.len()
+}
+
+#[tokio::test]
+async fn announced_link_costs_stay_bounded_by_known_destinations_across_cleanup() {
+    const ANNOUNCERS: usize = 64;
+    let (transport, iface) = stamp_policy_transport(cost_zero_policy().with_emit(false)).await;
+    let mut destinations = Vec::new();
+    for _ in 0..ANNOUNCERS {
+        let mut remote = SingleInputDestination::new(
+            PrivateIdentity::new_from_rand(OsRng),
+            DestinationName::new("probe", "growth"),
+        );
+        let packet =
+            remote.announce(OsRng, Some(&cost_zero_stamped_app_data(b"growth"))).expect("announce");
+        feed_stamped_fixture(&transport, iface, &packet).await;
+        destinations.push(packet.destination);
+    }
+    assert_eq!(checked_link_cost_count(&transport).await, ANNOUNCERS);
+
+    assert!(transport.iface_manager().lock().await.stop_interface(iface));
+    super::jobs::handle_cleanup(transport.get_handler().lock().await).await;
+    assert!(!transport.has_path(&destinations[0]).await, "cleanup removed the paths");
+    assert_eq!(checked_link_cost_count(&transport).await, ANNOUNCERS, "the output destinations remain");
+
+    let (first, rest) = destinations.split_at(ANNOUNCERS / 2);
+    for destination in first {
+        assert!(transport.deregister_destination(destination).await);
+    }
+    assert_eq!(checked_link_cost_count(&transport).await, ANNOUNCERS / 2);
+    for destination in rest {
+        assert!(transport.deregister_destination(destination).await);
+    }
+    assert_eq!(checked_link_cost_count(&transport).await, 0);
 }

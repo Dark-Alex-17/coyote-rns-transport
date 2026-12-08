@@ -4,8 +4,9 @@
 
 const SITE_LINK_COST: f64 = 1.0;
 
-/// Gives `destination` a remembered link cost, and an output destination when
-/// `keep_output`, without an announce, so the path can be any shape the site needs.
+/// Synthetic: gives `destination` a remembered link cost, and an output destination
+/// when `keep_output`, by writing the handler maps directly instead of feeding an
+/// announce, so the path can be any shape the site needs.
 fn remember_site_link_cost(
     handler: &mut TransportHandler,
     destination: DestinationDesc,

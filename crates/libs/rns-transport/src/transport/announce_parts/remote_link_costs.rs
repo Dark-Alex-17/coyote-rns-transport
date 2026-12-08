@@ -98,11 +98,14 @@ impl Transport {
     /// The cost is kept while the destination has a path or a registered output
     /// destination: removing its path, singly or in bulk, forgets the cost only when
     /// no output destination remains, and the periodic cleanup forgets any cost whose
-    /// destination has neither. An announce records its cost after its signature,
-    /// blackhole and identity-drift checks pass and only when its path is accepted or
-    /// the destination already has a path or an output destination, so a refused
-    /// announce for an unknown destination records nothing. It is not kept across
-    /// restarts.
+    /// destination has neither. An accepted announce registers an output destination
+    /// that only [`deregister_destination`](Self::deregister_destination) removes, so
+    /// its cost lasts until that call unless a later announce clears it, and the costs
+    /// held never outnumber the known destinations. An announce records its cost after
+    /// its signature, blackhole and identity-drift checks pass and only when its path
+    /// is accepted or the destination already has a path or an output destination, so
+    /// a refused announce for an unknown destination records nothing. It is not kept
+    /// across restarts.
     pub async fn remote_link_cost(&self, destination: &AddressHash) -> Option<f64> {
         self.handler.lock().await.remote_link_cost(destination)
     }

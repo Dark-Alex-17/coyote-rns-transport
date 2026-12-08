@@ -365,6 +365,10 @@ impl Transport {
     /// When the transport's [`StampPolicy::emits`], the destination's stamping is turned on
     /// and its target value raised to the policy's, and an announce without a stamp waits
     /// for the transport to grind one, off the async workers and one grind at a time.
+    /// Grinds run first in first out across all destinations, so a first announce can wait
+    /// behind the grinds of destinations registered before it, each about 2^25 hashes at
+    /// the default value on the policy's worker threads. Stamps are not persisted, so this
+    /// repeats on every start.
     /// Dropping the future does not cancel that: the stamp is still set on the destination
     /// and the announce still sent. The destination need not be registered.
     /// Raising the target value drops a stamp the caller set below the policy's value, and

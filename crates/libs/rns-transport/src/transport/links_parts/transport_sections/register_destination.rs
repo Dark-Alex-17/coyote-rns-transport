@@ -1,6 +1,7 @@
 impl Transport {
     /// Registers a new destination for `identity` and `name`, as
     /// [`Self::register_destination`] does.
+    #[deny(clippy::await_holding_invalid_type)]
     pub async fn add_destination(
         &self,
         identity: PrivateIdentity,
@@ -17,12 +18,21 @@ impl Transport {
     /// the policy's value; at the default policy value of 25, the floor, nothing is
     /// dropped. Under a policy that does not emit nothing is ground.
     ///
+    /// Grinds run first in first out across all destinations, so the first announce of a
+    /// destination can wait behind the grinds of those registered before it, each about
+    /// 2^25 hashes at the default value on the policy's worker threads. Stamps are not
+    /// persisted, so this repeats on every start. Registering an address again while its
+    /// grind runs joins that grind instead of starting another; the new handle takes the
+    /// stamp when one of its announces waits on that grind, and otherwise grinds anew on
+    /// its first announce.
+    ///
     /// The grind ends when a stamp is set, when the transport stops or is dropped, or
     /// without a stamp when the grind fails, its task fails, it returns a stamp of the
     /// wrong length, or the stamp no longer reaches a target value changed meanwhile. A
     /// grind that ends without a stamp is not retried: the destination announces nothing
     /// until a later `send_announce`, `try_send_announce` or shared-instance announce
     /// starts a new one. Deregistering the destination does not cancel the grind.
+    #[deny(clippy::await_holding_invalid_type)]
     pub async fn register_destination(
         &self,
         mut destination: SingleInputDestination,

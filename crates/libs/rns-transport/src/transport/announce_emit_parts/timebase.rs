@@ -111,7 +111,14 @@ impl AnnounceEmitter {
             let _mark = mark;
             tokio::select! {
                 biased;
-                _ = emitter.cancel.cancelled() => return,
+                _ = emitter.cancel.cancelled() => {
+                    log::debug!(
+                        "tp({}): deferred announce dst={} dropped, transport stopping",
+                        emitter.name,
+                        address.short()
+                    );
+                    return;
+                }
                 _ = tokio::time::sleep(TIMEBASE_DEFER) => {}
             }
             let result = emitter.announce(&destination, app_data.as_deref()).await;

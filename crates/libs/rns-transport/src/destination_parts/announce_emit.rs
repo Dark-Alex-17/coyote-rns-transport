@@ -221,7 +221,6 @@ impl Destination<PrivateIdentity, Input, Single> {
         let emitted_secs = now.floor() as u64;
         let emitted_be = emitted_secs.to_be_bytes();
         rand_hash[RAND_HASH_LENGTH / 2..].copy_from_slice(&emitted_be[3..8]);
-        self.announce_emit.announce_timebase = emitted_secs;
 
         let pub_key = self.identity.as_identity().public_key_bytes();
         let verifying_key = self.identity.as_identity().verifying_key_bytes();
@@ -276,6 +275,9 @@ impl Destination<PrivateIdentity, Input, Single> {
             packet_data.write(&ext)?;
         }
 
+        // Set only once the build can no longer fail, so a failed build does not throttle
+        // the next announce.
+        self.announce_emit.announce_timebase = emitted_secs;
         Ok(Packet {
             header: Header {
                 ifac_flag: IfacFlag::Open,

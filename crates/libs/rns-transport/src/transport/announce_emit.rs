@@ -78,13 +78,14 @@ pub(crate) struct StampWait {
 
 impl StampWait {
     /// Returns once the grind has finished, failed or been abandoned, or the transport has
-    /// stopped; the destination then holds the stamp if one was found.
+    /// stopped; the destination then holds the stamp if one was found. Returns `false`
+    /// when the transport stopped first.
     #[deny(clippy::await_holding_invalid_type)]
-    pub(crate) async fn finished(mut self) {
+    pub(crate) async fn finished(mut self) -> bool {
         let finished = |state: &JobState| matches!(state, JobState::Finished(_));
         let state = tokio::select! {
             biased;
-            _ = self.cancel.cancelled() => return,
+            _ = self.cancel.cancelled() => return false,
             state = self.done.wait_for(finished) => state.map(|state| *state),
         };
         // An abandoned grind drops its sender without finishing.
@@ -95,6 +96,7 @@ impl StampWait {
         if let Some(stamp) = stamp {
             adopt_stamp(&self.destination, stamp).await;
         }
+        true
     }
 }
 
@@ -182,7 +184,8 @@ impl AnnounceEmitter {
     /// Sends `destination`'s announce once it has the stamp the policy needs, through the
     /// same-second throttle. When the grind is still running the announce is left with it,
     /// so a caller that stops waiting does not cancel it; a later announce of the same
-    /// destination replaces one still waiting, which then returns `Ok(())`.
+    /// destination replaces one still waiting, which then returns `Ok(())`. A caller still
+    /// waiting when the transport stops gets [`RnsError::StampUnavailable`].
     #[deny(clippy::await_holding_invalid_type)]
     pub(crate) async fn announce(
         self: &Arc<Self>,
@@ -205,7 +208,11 @@ impl AnnounceEmitter {
             reply,
         };
         self.start_or_join(destination, address, Some(announce));
-        sent.await.unwrap_or(Err(RnsError::StampUnavailable))
+        tokio::select! {
+            biased;
+            _ = self.cancel.cancelled() => Err(RnsError::StampUnavailable),
+            sent = sent => sent.unwrap_or(Err(RnsError::StampUnavailable)),
+        }
     }
 
     /// Spawns `future` into the emitter's task set, reaping the finished ones first. The

@@ -44,10 +44,10 @@ pub enum RnsError {
     /// An announce, or a path response not answered from the destination's tag cache,
     /// was built with `Destination::set_emit_stamp(true)` before the destination held a
     /// stamp. Python grinds one first and cancels the announce when that fails
-    /// (`RNS/Destination.py:366-369`). `Transport::send_announce` and
-    /// `Transport::try_send_announce` wait for the transport's grind instead and return
-    /// this only when it ended without a stamp, the transport stopped first, or the
-    /// transport's policy does not emit and so grinds nothing; a destination announced
+    /// (`RNS/Destination.py:366-369`). `Transport::try_send_announce` waits for the
+    /// transport's grind instead and returns this only when it ended without a stamp, the
+    /// transport stopped first, or the transport's policy does not emit and so grinds
+    /// nothing; `Transport::send_announce` logs it at debug. A destination announced
     /// without a transport gets its stamp from `Destination::set_stamp`.
     #[error("announce stamp unavailable")]
     StampUnavailable,

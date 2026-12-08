@@ -88,23 +88,49 @@ fn log_shared_instance_announce_unsent(
 /// waits for the stamp the transport's policy needs, then builds the packet
 /// under the destination guard alone and hands it to the handler afterwards.
 /// Path responses skip the same-second throttle. `Ok(())` means the packet was
-/// built and handed to the transport, not that an interface accepted it.
+/// built and handed to the transport, not that an interface accepted it; a
+/// transport that stops during the stamp wait sends nothing and returns
+/// [`RnsError::StampUnavailable`].
 #[deny(clippy::await_holding_invalid_type)]
 pub(crate) async fn announce_destination_as_path_response(
     emitter: &Arc<AnnounceEmitter>,
     destination: &Arc<Mutex<SingleInputDestination>>,
 ) -> Result<(), RnsError> {
     let address_hash = destination.lock().await.desc.address_hash;
-    if let Some(wait) = emitter.stamp_wait(destination).await {
-        log::debug!(
-            "tp({}): shared instance announce waits for the stamp dst={}",
-            emitter.name,
-            address_hash.short()
-        );
-        wait.finished().await;
+    if !wait_for_stamp(emitter, destination, address_hash).await {
+        return Err(RnsError::StampUnavailable);
     }
-    let handler = &emitter.handler;
-    let app_data = handler.lock().await.single_in_destination_app_data.get(&address_hash).cloned();
+    let app_data =
+        emitter.handler.lock().await.single_in_destination_app_data.get(&address_hash).cloned();
+    send_path_response(emitter, destination, address_hash, app_data).await
+}
+
+/// Waits for the stamp the policy needs, returning `false` when the transport
+/// stopped first.
+#[deny(clippy::await_holding_invalid_type)]
+async fn wait_for_stamp(
+    emitter: &Arc<AnnounceEmitter>,
+    destination: &Arc<Mutex<SingleInputDestination>>,
+    address_hash: AddressHash,
+) -> bool {
+    let Some(wait) = emitter.stamp_wait(destination).await else {
+        return true;
+    };
+    log::debug!(
+        "tp({}): shared instance announce waits for the stamp dst={}",
+        emitter.name,
+        address_hash.short()
+    );
+    wait.finished().await
+}
+
+#[deny(clippy::await_holding_invalid_type)]
+async fn send_path_response(
+    emitter: &Arc<AnnounceEmitter>,
+    destination: &Arc<Mutex<SingleInputDestination>>,
+    address_hash: AddressHash,
+    app_data: Option<Vec<u8>>,
+) -> Result<(), RnsError> {
     let packet = {
         let mut destination = destination.lock().await;
         log::trace!(
@@ -114,7 +140,7 @@ pub(crate) async fn announce_destination_as_path_response(
         );
         destination.announce_with_context(OsRng, app_data.as_deref(), true)?
     };
-    send_packet(handler, packet).await;
+    send_packet(&emitter.handler, packet).await;
     Ok(())
 }
 
@@ -122,7 +148,9 @@ pub(crate) async fn announce_destination_as_path_response(
 /// returns how many announces were handed to the transport; `name` is the
 /// transport's, for the line a packet that fails to build leaves. The
 /// entries are copied out under one short handler lock, so a destination
-/// registered while the loop runs is left to its own registration announce.
+/// registered while the loop runs is left to its own registration announce,
+/// and one deregistered while its stamp grinds is skipped. A transport stop
+/// during a stamp wait ends the loop.
 #[deny(clippy::await_holding_invalid_type)]
 pub(crate) async fn announce_all_destinations_as_path_response(
     emitter: &Arc<AnnounceEmitter>,
@@ -138,7 +166,26 @@ pub(crate) async fn announce_all_destinations_as_path_response(
     };
     let mut announced = 0;
     for (address_hash, destination) in destinations {
-        match announce_destination_as_path_response(emitter, &destination).await {
+        if !wait_for_stamp(emitter, &destination, address_hash).await {
+            break;
+        }
+        let registered = {
+            let handler = emitter.handler.lock().await;
+            handler
+                .single_in_destinations
+                .get(&address_hash)
+                .filter(|current| Arc::ptr_eq(current, &destination))
+                .map(|_| handler.single_in_destination_app_data.get(&address_hash).cloned())
+        };
+        let Some(app_data) = registered else {
+            log::debug!(
+                "tp({}): path-response announce dst={} skipped, no longer registered",
+                name,
+                address_hash.short()
+            );
+            continue;
+        };
+        match send_path_response(emitter, &destination, address_hash, app_data).await {
             Ok(()) => announced += 1,
             Err(error) => log_shared_instance_announce_unsent(
                 name,

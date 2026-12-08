@@ -123,6 +123,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/transport/path_parts/local_path_response.rs` | announce emit |
 | `crates/libs/rns-transport/src/transport/reticulum_announce_cache.rs` | announce receive |
 | `crates/libs/rns-transport/src/transport/tests.rs` | announce receive, announce emit, announce emit transport |
+| `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_stop.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_throttle.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_transport.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_stamp_enforcement.rs` | announce receive, announce emit transport |

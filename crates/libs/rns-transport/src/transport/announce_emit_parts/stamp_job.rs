@@ -25,14 +25,16 @@ pub(in crate::transport) struct StampJob {
 }
 
 /// Removes a job's entry when its task ends without finishing it, as an abort at stop
-/// does; the announce held there is dropped and its caller gets `StampUnavailable`.
-struct JobSlot<'a> {
-    emitter: &'a AnnounceEmitter,
+/// does; the announce held there is dropped and its caller gets `StampUnavailable`. It is
+/// made with the entry, before the task is spawned, so a task dropped before its first
+/// poll still removes it.
+struct JobSlot {
+    emitter: Arc<AnnounceEmitter>,
     address: AddressHash,
     finished: bool,
 }
 
-impl JobSlot<'_> {
+impl JobSlot {
     fn finish(&mut self) -> Option<PendingAnnounce> {
         self.finished = true;
         let mut jobs = self.emitter.jobs.lock().unwrap_or_else(PoisonError::into_inner);
@@ -40,7 +42,7 @@ impl JobSlot<'_> {
     }
 }
 
-impl Drop for JobSlot<'_> {
+impl Drop for JobSlot {
     fn drop(&mut self) {
         if !self.finished {
             let mut jobs = self.emitter.jobs.lock().unwrap_or_else(PoisonError::into_inner);
@@ -49,9 +51,10 @@ impl Drop for JobSlot<'_> {
     }
 }
 
-/// Cancels the grind when the job's task is dropped without seeing the transport's cancel:
-/// an abort, a dropped runtime, or a dropped `Transport` whose task set goes with it. The
-/// blocking grind thread would otherwise run on to a stamp nobody waits for.
+/// Cancels the job's own grind token when the job's task is dropped mid-grind, as an
+/// abort, a dropped runtime or a dropped `Transport` does. The transport's cancel does not
+/// reach a grind thread whose task is gone, so without this it would run on to a stamp
+/// nobody waits for.
 struct CancelGrindOnDrop(CancelToken);
 
 impl Drop for CancelGrindOnDrop {
@@ -92,18 +95,18 @@ impl AnnounceEmitter {
             jobs.insert(address, StampJob { done: done.clone(), announce });
             (done_tx, done)
         };
-        self.spawn_task(Arc::clone(self).run_stamp_job(address, destination.clone(), done_tx));
+        let slot = JobSlot { emitter: Arc::clone(self), address, finished: false };
+        self.spawn_task(Arc::clone(self).run_stamp_job(slot, destination.clone(), done_tx));
         done
     }
 
     #[deny(clippy::await_holding_invalid_type)]
     async fn run_stamp_job(
         self: Arc<Self>,
-        address: AddressHash,
+        mut slot: JobSlot,
         destination: Arc<Mutex<SingleInputDestination>>,
         done: watch::Sender<JobState>,
     ) {
-        let mut slot = JobSlot { emitter: &self, address, finished: false };
         let grind_cancel = CancelToken::new();
         let _cancel_grind = CancelGrindOnDrop(grind_cancel.clone());
         let stamp = self.ground_stamp(&destination, &grind_cancel).await;

@@ -87,8 +87,13 @@ Removed) bullet of its own, marked as such.
   Registering grinds a missing stamp in the background
   (`RNS/Destination.py:268-286`), on the blocking thread pool and never on
   an async worker, one destination at a time (`RNS/Transport.py:1520-1526`,
-  `:1550-1563`) with `max_workers()` threads. The grind ends with the stamp
-  set, cancelled by `Transport::stop` or dropping the transport (`stop`
+  `:1550-1563`) with `max_workers()` threads, first in first out across
+  destinations, so the first announce of a destination can wait behind the
+  grinds of those registered before it, each about 2^25 hashes at the
+  default value; stamps are not persisted, so this repeats on every start.
+  Registering an address again while its grind runs joins that grind. The
+  grind ends with the stamp set, cancelled by `Transport::stop` or dropping
+  the transport (`stop`
   waits for it within its budget), or without a stamp when the grind or its
   task fails, it returns a stamp of the wrong length, or the stamp no longer
   reaches a target value changed meanwhile. A grind that ends without a
@@ -105,7 +110,9 @@ Removed) bullet of its own, marked as such.
   on one grind only the latest is sent, the others returning `Ok(())`
   (`RNS/Transport.py:1529-1531`). `try_send_announce` returns
   `StampUnavailable` when the grind ended without a stamp or the transport
-  stopped first.
+  stopped first. `announce_destinations_to_shared_instance` skips a
+  destination deregistered while it waited for the stamp and sends nothing
+  more once the transport stops during a wait.
   Announces that are not path responses pass the same-second throttle of
   `RNS/Destination.py:299-311` under every policy: one built in the same
   whole second as the destination's last announce or path response is
@@ -115,11 +122,17 @@ Removed) bullet of its own, marked as such.
   but count as the last announce. Two transports of this crate at their
   defaults, and enforcing Python 1.6.2 peers, now hear each other's
   announces. Migration: expect the first announce of a destination to wait
-  for its grind; space announces of one destination at least a second
+  for its grind, and behind the grinds of destinations registered before
+  it, on every start; keep announce app data within the stamped limits of
+  299 bytes, 267 with a ratchet, since the 18-byte stamp block is now
+  appended by default, unless the policy is `StampPolicy::disabled()`;
+  space announces of one destination at least a second
   apart and handle `AnnounceThrottled` (a `match` on `RnsError` already has
   a wildcard arm); run `StampPolicy::disabled()` to keep the unstamped
   0.18.5 announce bytes. Pinned by
   `transport/tests_parts/announce_emit_transport.rs`,
+  `transport/tests_parts/announce_emit_throttle.rs`,
+  `transport/tests_parts/announce_emit_stop.rs`,
   `transport/tests_parts/two_transport_shared_instance_stamped_announce.rs`
   and `rns_1_6_2_stamps_parts/announce_emit_transport.rs` (the one real
   grind, between two transports on the Python 1.6.2 policy over TCP
@@ -487,7 +500,7 @@ Removed) bullet of its own, marked as such.
   for an announce built in the same second as the destination's last one
   while an earlier such announce is already deferred
   (`RNS/Destination.py:299-300`). Pinned by
-  `transport/tests_parts/announce_emit_transport.rs`.
+  `transport/tests_parts/announce_emit_throttle.rs`.
 
 ### Changed
 

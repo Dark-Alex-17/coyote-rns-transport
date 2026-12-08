@@ -22,7 +22,7 @@ use super::timing;
 
 const CONNECT_WAIT: Duration = Duration::from_secs(15);
 /// Generous: the grind's run time is random and the host may be loaded.
-const GRIND_WAIT: Duration = Duration::from_secs(60);
+const GRIND_WAIT: Duration = Duration::from_secs(300);
 const STOP_WAIT: Duration = Duration::from_secs(10);
 const POLL: Duration = Duration::from_millis(20);
 

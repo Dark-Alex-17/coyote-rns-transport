@@ -21,6 +21,31 @@ async fn announce_after_stop_with_a_held_grind_returns_stamp_unavailable_at_once
 }
 
 #[tokio::test]
+async fn announce_after_stop_without_a_grind_returns_stamp_unavailable_unsent() {
+    let transport = emitting_transport(
+        "emit-stop-unstamped",
+        StampPolicy::disabled(),
+        Arc::new(|_material, _value, _options| panic!("a disabled policy grinds nothing")),
+    );
+    let mut channel = capture_iface(&transport).await;
+    let destination = transport.register_destination(emit_fixture_destination()).await;
+
+    transport.stop().await;
+
+    // Holding the handler is the point: a send spawned after the stop would block on it.
+    let handler = transport.handler.lock().await;
+    let sent = timeout(Duration::from_secs(1), transport.try_send_announce(&destination, None))
+        .await
+        .expect("an announce after stop returns at once");
+    assert!(matches!(sent, Err(RnsError::StampUnavailable)), "{sent:?}");
+    drop(handler);
+    assert!(
+        next_announce(&mut channel, Duration::from_millis(200)).await.is_none(),
+        "nothing is sent after the stop"
+    );
+}
+
+#[tokio::test]
 #[deny(clippy::await_holding_invalid_type)]
 async fn job_aborted_before_its_first_poll_leaves_no_job_behind() {
     let gate = GatedGrind::default();

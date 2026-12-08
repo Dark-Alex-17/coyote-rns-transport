@@ -100,6 +100,14 @@ impl AnnounceEmitter {
         app_data: Option<&[u8]>,
     ) {
         let address = mark.address;
+        if self.cancel.is_cancelled() {
+            log::debug!(
+                "tp({}): deferred announce dst={} dropped, transport stopping",
+                self.name,
+                address.short()
+            );
+            return;
+        }
         log::debug!(
             "tp({}): timebase-equivalent announce dst={}, deferring",
             self.name,

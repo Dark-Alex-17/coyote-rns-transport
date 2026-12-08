@@ -195,8 +195,9 @@ impl AnnounceEmitter {
     /// same-second throttle. The send runs in the emitter's task set, or is left with the
     /// grind still running, so a caller that stops waiting does not cancel it; a later
     /// announce of the same destination replaces one still waiting for its grind, which
-    /// then returns `Ok(())`. A caller still waiting on a grind when the transport stops
-    /// gets [`RnsError::StampUnavailable`].
+    /// then returns `Ok(())`. A caller still waiting when the transport stops gets
+    /// [`RnsError::StampUnavailable`] unless its announce already went out, and one that
+    /// announces after the stop gets it without anything spawned or sent.
     #[deny(clippy::await_holding_invalid_type)]
     pub(crate) async fn announce(
         self: &Arc<Self>,
@@ -209,7 +210,19 @@ impl AnnounceEmitter {
             (guard.desc.address_hash, self.needs_grind(&guard))
         };
         let (reply, mut sent) = oneshot::channel();
-        if !needs {
+        if needs {
+            let announce = PendingAnnounce {
+                destination: destination.clone(),
+                address,
+                app_data: app_data.map(<[u8]>::to_vec),
+                reply,
+            };
+            self.start_or_join(destination, address, Some(announce));
+        } else {
+            // A task spawned after the stop would land in a set join_tasks never joins.
+            if self.cancel.is_cancelled() {
+                return Err(RnsError::StampUnavailable);
+            }
             let emitter = Arc::clone(self);
             let destination = destination.clone();
             let app_data = app_data.map(<[u8]>::to_vec);
@@ -219,16 +232,7 @@ impl AnnounceEmitter {
                     emitter.log_unsent(address, result);
                 }
             });
-            // Only a stop budget that aborts the task drops the reply unsent.
-            return sent.await.unwrap_or(Err(RnsError::StampUnavailable));
         }
-        let announce = PendingAnnounce {
-            destination: destination.clone(),
-            address,
-            app_data: app_data.map(<[u8]>::to_vec),
-            reply,
-        };
-        self.start_or_join(destination, address, Some(announce));
         // A stop that lands after the announce went out still reports the send.
         tokio::select! {
             biased;

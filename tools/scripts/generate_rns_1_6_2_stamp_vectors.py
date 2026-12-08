@@ -77,7 +77,7 @@ def patched(owner, name: str, value):
 
 @contextlib.contextmanager
 def ratchets_not_stored():
-    """Remembering a ratchet persists it to storage (`RNS/Identity.py:543-570`), both when
+    """Remembering a ratchet persists it to storage (`RNS/Identity.py:563-578`), both when
     an announce is built (`RNS/Destination.py:356`) and when one is validated
     (`RNS/Identity.py:734`), and outside a configured Reticulum that is `/ratchets`."""
     import RNS
@@ -301,6 +301,8 @@ def announce_vectors(extra: list) -> tuple:
             unenforced, result = validate_received(packet.raw, enforced=False)
             if unenforced is not True:
                 raise ValueError(f"RNS.Identity rejected the {name} announce without stamp enforcement")
+            # Python records an absent ratchet as b"" (`RNS/Identity.py:817`); the fixture
+            # writes null for it.
             cases.append({"name": name, "raw": packet.raw.hex(), "data": packet.data.hex(),
                           "app_data": hex_or_none(app_data),
                           "context_flag": packet.context_flag, "ratchet": hex_or_none(result["ratchet"] or None),

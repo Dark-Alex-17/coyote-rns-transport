@@ -94,6 +94,7 @@ pub(crate) async fn run(cli: &Cli) -> io::Result<i64> {
             let periodic_runtime = runtime.clone();
             tokio::spawn(async move {
                 let mut ticker = tokio::time::interval(Duration::from_secs(period as u64));
+                ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
                 ticker.tick().await;
                 loop {
                     ticker.tick().await;

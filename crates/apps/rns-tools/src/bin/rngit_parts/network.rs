@@ -157,6 +157,7 @@ async fn serve_with_intervals(
     let mut data_events = runtime.transport.received_data_events();
     let mut resource_events = runtime.transport.resource_events();
     let mut announce_timer = interval(announce_period);
+    announce_timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     let mut cleanup_timer = interval(cleanup_period);
     loop {
         tokio::select! {

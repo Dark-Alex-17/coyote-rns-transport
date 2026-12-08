@@ -154,7 +154,9 @@ async fn announced_link_costs_stay_bounded_by_known_destinations_across_cleanup(
 
     assert!(transport.iface_manager().lock().await.stop_interface(iface));
     super::jobs::handle_cleanup(transport.get_handler().lock().await).await;
-    assert!(!transport.has_path(&destinations[0]).await, "cleanup removed the paths");
+    for destination in &destinations {
+        assert!(!transport.has_path(destination).await, "cleanup removed the paths");
+    }
     assert_eq!(
         checked_link_cost_count(&transport).await,
         ANNOUNCERS,

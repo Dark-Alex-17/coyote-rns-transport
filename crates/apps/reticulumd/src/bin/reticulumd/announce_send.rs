@@ -15,6 +15,9 @@ pub(crate) enum AnnounceSendOutcome {
     Queued,
     /// Dropped by the throttle because an announce of the destination is already deferred.
     Throttled,
+    /// No stamp, because the grind ended without one or the transport stopped; the
+    /// transport logs this at debug too, so a shutdown does not warn once per announce.
+    StampUnavailable,
     /// Not finished when the wait ended, so whether it is sent is not known yet.
     Pending,
     Failed(RnsError),
@@ -26,6 +29,7 @@ impl AnnounceSendOutcome {
         match result {
             Some(Ok(())) => Self::Queued,
             Some(Err(RnsError::AnnounceThrottled)) => Self::Throttled,
+            Some(Err(RnsError::StampUnavailable)) => Self::StampUnavailable,
             Some(Err(error)) => Self::Failed(error),
             None => Self::Pending,
         }
@@ -51,6 +55,9 @@ pub(crate) async fn try_announce_logged(
         AnnounceSendOutcome::Throttled => log::debug!(
             "[daemon] {what} not sent: an announce of the destination is already deferred"
         ),
+        AnnounceSendOutcome::StampUnavailable => {
+            log::debug!("[daemon] {what} not sent: {}", RnsError::StampUnavailable)
+        }
         AnnounceSendOutcome::Pending => log::debug!(
             "[daemon] {what} outcome unknown after {ANNOUNCE_SEND_WAIT:?}; the transport finishes it in the background"
         ),
@@ -81,10 +88,18 @@ mod tests {
     }
 
     #[test]
-    fn other_errors_are_failures() {
+    fn a_stampless_announce_is_not_a_failure() {
         assert!(matches!(
             AnnounceSendOutcome::of(Some(Err(RnsError::StampUnavailable))),
-            AnnounceSendOutcome::Failed(RnsError::StampUnavailable)
+            AnnounceSendOutcome::StampUnavailable
+        ));
+    }
+
+    #[test]
+    fn other_errors_are_failures() {
+        assert!(matches!(
+            AnnounceSendOutcome::of(Some(Err(RnsError::NoPath))),
+            AnnounceSendOutcome::Failed(RnsError::NoPath)
         ));
     }
 }

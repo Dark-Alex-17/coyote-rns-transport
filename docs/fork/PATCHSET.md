@@ -38,7 +38,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 `fa7ae9a1`, `f077dfac`, `3a19aec7`, `fb6ac7d3`, `e0830697`, `2be1864d`,
 `0556922b` and `9eb87c99`. The `announce receive` patch is fork commits
 `428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b`, `ee251ad7` and
-`45951ffd`. The `announce emit` patch is fork commit `419c7450`.
+`45951ffd`. The `announce emit` patch is fork commits `419c7450` and `7def95b6`.
 
 | File | Patch |
 | --- | --- |
@@ -463,7 +463,7 @@ stamp receive lives in this crate only: the
 stamped announce received there keeps the 18 bytes and is never enforced;
 the crate README's divergence register records it.
 
-Fork commit `419c7450`: R6, announce emit.
+Fork commits `419c7450` and `7def95b6`: R6, announce emit.
 RNS 1.6.2 announce stamps on the sending destination
 (`RNS/Destination.py:348-435` at Python Reticulum commit
 `88bbf939a8e2a3b61f2504d011cfd685c9de290c`): with `emit_stamp` on, the

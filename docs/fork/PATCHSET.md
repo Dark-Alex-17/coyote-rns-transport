@@ -630,9 +630,9 @@ deregistered during its stamp wait and stops at a transport stop. Its tests
 are in `transport/tests_parts/announce_emit_stop.rs`.
 Commit `5d5dff88` ignores the real grind of
 `tests/rns_1_6_2_stamps_parts/announce_emit_transport.rs` by default, since
-its random duration can run to minutes; it runs only with `--ignored`
-(TASK-086 adds it to the hil-pr live tier), and the injected-grind tests stay
-the default coverage.
+its random duration can run to minutes; it runs only with `--ignored`, as
+the live interop tier runs it, and the injected-grind tests stay the default
+coverage.
 Commit `aeabc7c4` has a waiting `try_send_announce` that a stop overtakes
 report an announce already sent instead of `StampUnavailable`, logs a
 refused target value raise at warn, has `send_announce` log through the

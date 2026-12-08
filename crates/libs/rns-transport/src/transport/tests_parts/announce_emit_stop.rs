@@ -3,6 +3,7 @@
 // The fixtures live in `announce_emit_transport.rs`, which shares this tests module.
 
 #[tokio::test]
+#[deny(clippy::await_holding_invalid_type)]
 async fn announce_after_stop_with_a_held_grind_returns_stamp_unavailable_at_once() {
     let gate = GatedGrind::default();
     let transport =
@@ -20,6 +21,7 @@ async fn announce_after_stop_with_a_held_grind_returns_stamp_unavailable_at_once
 }
 
 #[tokio::test]
+#[deny(clippy::await_holding_invalid_type)]
 async fn job_aborted_before_its_first_poll_leaves_no_job_behind() {
     let gate = GatedGrind::default();
     gate.release();

@@ -4,6 +4,7 @@
 // this tests module.
 
 #[tokio::test]
+#[deny(clippy::await_holding_invalid_type)]
 async fn dropped_send_announce_of_an_unregistered_destination_still_grinds_and_sends() {
     let gate = GatedGrind::default();
     let transport =
@@ -30,6 +31,7 @@ async fn dropped_send_announce_of_an_unregistered_destination_still_grinds_and_s
 }
 
 #[tokio::test]
+#[deny(clippy::await_holding_invalid_type)]
 async fn two_python_1_6_2_transports_interoperate_through_the_grind_alone() {
     let gate = GatedGrind::default();
     gate.release();

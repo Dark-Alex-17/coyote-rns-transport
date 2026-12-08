@@ -28,6 +28,10 @@ fn emit_fixture_stamp() -> [u8; 14] {
     stamp_fixture_hex(&stamp_fixture()["announce"]["stamp"]).try_into().expect("14-byte stamp")
 }
 
+fn emit_fixture_stamp_value() -> f64 {
+    stamp_fixture()["announce"]["stamp_value"].as_f64().expect("stamp_value")
+}
+
 /// A grind that holds until the test releases it or the transport cancels it, then
 /// returns the fixture stamp.
 #[derive(Clone, Default)]
@@ -41,6 +45,7 @@ impl GatedGrind {
     fn grind(&self) -> AnnounceGrind {
         let gate = self.clone();
         let stamp = emit_fixture_stamp();
+        let stamp_value = emit_fixture_stamp_value();
         Arc::new(move |_material, _value, options| {
             gate.calls.fetch_add(1, Ordering::SeqCst);
             loop {
@@ -49,7 +54,7 @@ impl GatedGrind {
                     return Ok(GrindOutcome::Cancelled);
                 }
                 if gate.release.load(Ordering::SeqCst) {
-                    return Ok(GrindOutcome::Found((stamp.to_vec(), 25.59)));
+                    return Ok(GrindOutcome::Found((stamp.to_vec(), stamp_value)));
                 }
                 std::thread::sleep(Duration::from_millis(10));
             }
@@ -141,6 +146,7 @@ async fn wait_for_stamp(destination: &Arc<Mutex<SingleInputDestination>>) {
 }
 
 #[tokio::test]
+#[deny(clippy::await_holding_invalid_type)]
 async fn dropped_send_announce_future_still_caches_the_stamp_and_sends() {
     let gate = GatedGrind::default();
     let transport = emitting_transport("emit-dropped", StampPolicy::python_1_6_2(), gate.grind());
@@ -160,6 +166,7 @@ async fn dropped_send_announce_future_still_caches_the_stamp_and_sends() {
 }
 
 #[tokio::test]
+#[deny(clippy::await_holding_invalid_type)]
 async fn register_and_concurrent_announces_grind_once() {
     let gate = GatedGrind::default();
     let transport = emitting_transport("emit-single", StampPolicy::python_1_6_2(), gate.grind());
@@ -188,6 +195,7 @@ async fn register_and_concurrent_announces_grind_once() {
 }
 
 #[tokio::test]
+#[deny(clippy::await_holding_invalid_type)]
 async fn register_turns_on_emit_stamp_only_when_the_policy_emits() {
     let gate = GatedGrind::default();
     let emitting = emitting_transport("emit-on", StampPolicy::python_1_6_2(), gate.grind());
@@ -210,6 +218,7 @@ async fn register_turns_on_emit_stamp_only_when_the_policy_emits() {
 }
 
 #[tokio::test]
+#[deny(clippy::await_holding_invalid_type)]
 async fn disabled_policy_grinds_nothing_for_a_stampless_destination() {
     let idle = GatedGrind::default();
     let transport = emitting_transport("emit-off-stampless", StampPolicy::disabled(), idle.grind());
@@ -234,6 +243,7 @@ async fn disabled_policy_grinds_nothing_for_a_stampless_destination() {
 }
 
 #[tokio::test]
+#[deny(clippy::await_holding_invalid_type)]
 async fn one_grind_runs_at_a_time_across_destinations() {
     let gate = GatedGrind::default();
     let transport = emitting_transport("emit-permit", StampPolicy::python_1_6_2(), gate.grind());
@@ -254,6 +264,7 @@ async fn one_grind_runs_at_a_time_across_destinations() {
 }
 
 #[tokio::test]
+#[deny(clippy::await_holding_invalid_type)]
 async fn register_seeds_a_higher_policy_destination_value() {
     let gate = GatedGrind::default();
     let higher = StampPolicy::python_1_6_2().with_destination_value(30.0).expect("value 30");
@@ -274,6 +285,7 @@ async fn register_seeds_a_higher_policy_destination_value() {
 }
 
 #[tokio::test]
+#[deny(clippy::await_holding_invalid_type)]
 async fn send_announce_grinds_for_an_unregistered_destination() {
     let gate = GatedGrind::default();
     let transport =
@@ -291,6 +303,7 @@ async fn send_announce_grinds_for_an_unregistered_destination() {
 }
 
 #[tokio::test]
+#[deny(clippy::await_holding_invalid_type)]
 async fn stop_cancels_an_inflight_grind_within_the_budget() {
     let gate = GatedGrind::default();
     let transport = emitting_transport("emit-stop", StampPolicy::python_1_6_2(), gate.grind());
@@ -365,6 +378,7 @@ async fn python_1_6_2_pair(
 }
 
 #[tokio::test]
+#[deny(clippy::await_holding_invalid_type)]
 async fn two_python_1_6_2_transports_interoperate() {
     let mut stamped = emit_fixture_destination();
     stamped.set_stamp(emit_fixture_stamp()).expect("fixture stamp");

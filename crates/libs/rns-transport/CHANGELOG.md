@@ -117,13 +117,17 @@ Removed) bullet of its own, marked as such.
   goes unanswered, and the requester has to ask again; Python queues the
   path response and sends it once the stamp is ready
   (`RNS/Transport.py:1530-1531`).
-  Announces that are not path responses pass the same-second throttle of
-  `RNS/Destination.py:299-311` under every policy: one built in the same
-  whole second as the destination's last announce or path response is
-  deferred by 2.5 s and returns `Ok(())`, another while one is deferred is
-  dropped with the new `RnsError::AnnounceThrottled`, and a deferred
-  announce that later fails is logged; path responses are never throttled
-  but count as the last announce. Two transports of this crate at their
+  `send_announce` and `try_send_announce` apply the same-second throttle of
+  `RNS/Destination.py:299-311` to announces that are not path responses,
+  under every policy: an announce they are asked for in the same whole
+  second as the destination's last announce or path response is deferred
+  by 2.5 s and returns `Ok(())`, another while one is deferred is dropped
+  with the new `RnsError::AnnounceThrottled`, and a deferred announce that
+  later fails is logged; path responses are never throttled but count as
+  the last announce. An announce built directly with
+  `SingleInputDestination::announce` is not throttled but still sets the
+  timebase, where Python throttles inside `Destination.announce` itself.
+  Two transports of this crate at their
   defaults, and enforcing Python 1.6.2 peers, now hear each other's
   announces. Migration: expect the first announce of a destination to wait
   for its grind, and behind the grinds of other destinations, on every
@@ -145,7 +149,7 @@ Removed) bullet of its own, marked as such.
   `transport/tests_parts/two_transport_shared_instance_stamped_announce.rs`
   and `rns_1_6_2_stamps_parts/announce_emit_transport.rs` (the one real
   grind, between two transports on the Python 1.6.2 policy over TCP
-  loopback, ignored by default; TASK-086 adds it to the hil-pr live tier);
+  loopback, ignored by default; the live interop tier runs it with `--ignored`);
   `transport/tests_parts/announce_stamp_enforcement.rs` turns
   emission off for the test that announces a hand-built block, and the
   inbound flood of `transport/tests_parts/two_transport_loopback_lifecycle_probe.rs`

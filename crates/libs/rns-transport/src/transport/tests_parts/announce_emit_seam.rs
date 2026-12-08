@@ -4,6 +4,7 @@
 // `two_transport_shared_instance_stamped_announce.rs`, which share this tests module.
 
 #[tokio::test]
+#[deny(clippy::await_holding_invalid_type)]
 async fn wrong_length_stamp_from_the_grind_ends_the_job_without_a_stamp() {
     install_test_logger();
     let name = "emit-short-stamp";

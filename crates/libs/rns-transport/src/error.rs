@@ -68,8 +68,10 @@ pub enum RnsError {
         /// The largest such length this crate builds.
         max: usize,
     },
-    /// An announce of a destination requested in the same second as its last one, while an
-    /// earlier such announce is already deferred, is dropped (`RNS/Destination.py:299-300`).
+    /// An announce requested in the same whole second as the destination's last announce or
+    /// path response is deferred by 2.5 s; one requested while such an announce is already
+    /// deferred is dropped with this error (`RNS/Destination.py:299-311`). It is benign: the
+    /// deferred announce still goes out.
     #[error("timebase-equivalent announce dropped, one is already deferred")]
     AnnounceThrottled,
 }

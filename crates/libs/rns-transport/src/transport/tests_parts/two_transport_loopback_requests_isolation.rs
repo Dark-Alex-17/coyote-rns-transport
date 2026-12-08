@@ -17,7 +17,8 @@ const SLOW_HANDLER_SLEEP: Duration = Duration::from_secs(30);
 /// verdicts whose receiver was gone and the responses refused over the destination's
 /// response limit, from the jobs target the resource-retry diagnostics, and from the
 /// packet disk cache the warnings about hashlist orphans the sweep could not remove,
-/// and from the stamp admission target the announces dropped for their stamp.
+/// from the stamp admission target the announces dropped for their stamp, and from the
+/// announce throttle target the deferred announces a stop dropped.
 /// Tests share one process and
 /// `log::set_logger` installs once, so there must be exactly one logger in the binary and
 /// this is it; a record is attributed to a test by the link id, resource hash or
@@ -39,6 +40,7 @@ struct TestLogger {
     hashlist_orphan_warnings: StdMutex<Vec<String>>,
     stamp_drops: StdMutex<Vec<(std::thread::ThreadId, log::Level, String)>>,
     stamp_job_warns: StdMutex<Vec<String>>,
+    deferred_drops: StdMutex<Vec<String>>,
 }
 
 static TEST_LOG: TestLogger = TestLogger {
@@ -55,6 +57,7 @@ static TEST_LOG: TestLogger = TestLogger {
     hashlist_orphan_warnings: StdMutex::new(Vec::new()),
     stamp_drops: StdMutex::new(Vec::new()),
     stamp_job_warns: StdMutex::new(Vec::new()),
+    deferred_drops: StdMutex::new(Vec::new()),
 };
 
 /// The target `attach_shared_instance` and `detach_shared_instance` log under: their
@@ -82,6 +85,9 @@ const STAMP_ADMISSION_LOG_TARGET: &str = "rns_transport::transport::announce::st
 /// The target the transport's announce stamp jobs log under.
 const STAMP_JOB_LOG_TARGET: &str = "rns_transport::transport::announce_emit::stamp_job";
 
+/// The target the same-second announce throttle logs under.
+const TIMEBASE_LOG_TARGET: &str = "rns_transport::transport::announce_emit::timebase";
+
 impl log::Log for TestLogger {
     fn enabled(&self, metadata: &log::Metadata) -> bool {
         metadata.target().starts_with("rns_transport::destination::link")
@@ -92,6 +98,7 @@ impl log::Log for TestLogger {
             || metadata.target() == PACKET_DISK_CACHE_LOG_TARGET
             || metadata.target() == STAMP_ADMISSION_LOG_TARGET
             || metadata.target() == STAMP_JOB_LOG_TARGET
+            || metadata.target() == TIMEBASE_LOG_TARGET
     }
 
     fn log(&self, record: &log::Record) {
@@ -163,6 +170,10 @@ impl log::Log for TestLogger {
             if record.level() == log::Level::Warn {
                 self.stamp_job_warns.lock().expect("stamp job warning store").push(message);
             }
+        } else if record.target() == TIMEBASE_LOG_TARGET {
+            if message.contains("dropped, transport stopping") {
+                self.deferred_drops.lock().expect("deferred drop record store").push(message);
+            }
         } else if message.contains("dropped, dispatch") {
             self.dropped_requests.lock().expect("dropped-request record store").push(message);
         } else if message.contains("can't create data packet") {
@@ -224,6 +235,19 @@ fn stamp_job_warns_for(transport_name: &str) -> Vec<String> {
         .stamp_job_warns
         .lock()
         .expect("stamp job warning store")
+        .iter()
+        .filter(|record| record.contains(&needle))
+        .cloned()
+        .collect()
+}
+
+/// The deferred announces a stop dropped on a transport named `transport_name`, oldest first.
+fn deferred_drops_for(transport_name: &str) -> Vec<String> {
+    let needle = format!("tp({transport_name})");
+    TEST_LOG
+        .deferred_drops
+        .lock()
+        .expect("deferred drop record store")
         .iter()
         .filter(|record| record.contains(&needle))
         .cloned()

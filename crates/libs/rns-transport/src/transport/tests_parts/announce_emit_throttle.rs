@@ -32,6 +32,7 @@ fn timebase_gate_table() {
 }
 
 #[tokio::test]
+#[deny(clippy::await_holding_invalid_type)]
 async fn two_announces_in_one_second_get_distinct_timebases() {
     let transport =
         emitting_transport("emit-timebase", StampPolicy::disabled(), GatedGrind::default().grind());
@@ -77,6 +78,7 @@ async fn two_announces_in_one_second_get_distinct_timebases() {
 }
 
 #[tokio::test]
+#[deny(clippy::await_holding_invalid_type)]
 async fn path_response_updates_the_timebase_and_is_not_throttled() {
     let transport = emitting_transport(
         "emit-path-response",
@@ -163,4 +165,50 @@ async fn path_request_before_the_stamp_is_skipped_then_answered() {
         .expect("iface open");
     assert_eq!(message.packet.context, PacketContext::PathResponse);
     assert!(stamp_value_of(&message.packet).is_some(), "the path response carries the stamp");
+}
+
+#[tokio::test]
+#[deny(clippy::await_holding_invalid_type)]
+async fn stop_drops_a_deferred_announce_and_returns_promptly() {
+    install_test_logger();
+    let name = "emit-defer-stop";
+    let transport =
+        emitting_transport(name, StampPolicy::disabled(), GatedGrind::default().grind());
+    let mut channel = capture_iface(&transport).await;
+
+    let mut deferred = None;
+    for _ in 0..SAME_SECOND_ATTEMPTS {
+        let destination = transport
+            .add_destination(
+                PrivateIdentity::new_from_rand(OsRng),
+                DestinationName::new("emit", "deferstop"),
+            )
+            .await;
+        start_of_next_second().await;
+        let started = now_secs().floor();
+        let first = transport.try_send_announce(&destination, None).await;
+        let second = transport.try_send_announce(&destination, None).await;
+        if now_secs().floor() == started {
+            deferred = Some((destination, first, second));
+            break;
+        }
+    }
+    let (destination, first, second) =
+        deferred.expect("two announce calls share a second within the attempts");
+    let address = destination.lock().await.desc.address_hash;
+    assert!(first.is_ok() && second.is_ok(), "{first:?} {second:?}");
+    next_announce_of(&mut channel, address, EMIT_WAIT).await.expect("the first announce");
+
+    timeout(STOP_TIMEOUT, transport.stop()).await.expect("stop returns with an announce deferred");
+    assert!(
+        next_announce_of(&mut channel, address, Duration::from_secs(3)).await.is_none(),
+        "the deferred announce is not sent after the stop"
+    );
+    timeout(EMIT_WAIT, async {
+        while deferred_drops_for(name).is_empty() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the deferred announce logs its drop");
 }

@@ -1562,14 +1562,16 @@ and enforcing
 Python 1.6.2 peers, hear each other's announces; `StampPolicy::disabled()`
 keeps the unstamped 0.18.5 bytes.
 
-Announces that are not path responses pass Python's same-second throttle
-(`RNS/Destination.py:299-311`) under every policy: one built in the same whole
-second as the destination's last announce or path response is deferred by
-2.5 s, and `try_send_announce` returns `Ok(())`; another while one is
-deferred is dropped, `try_send_announce` returns
-`RnsError::AnnounceThrottled` and `send_announce` logs it at warn. A deferred
-announce that later fails is logged. Path responses are never throttled but
-count as the destination's last announce.
+`send_announce` and `try_send_announce` apply Python's same-second throttle
+(`RNS/Destination.py:299-311`) to announces that are not path responses,
+under every policy: an announce they are asked for in the same whole second
+as the destination's last announce or path response is deferred by 2.5 s,
+and `try_send_announce` returns `Ok(())`; another while one is deferred is
+dropped, `try_send_announce` returns `RnsError::AnnounceThrottled` and
+`send_announce` logs it at warn. A deferred announce that later fails is
+logged. Path responses are never throttled but count as the destination's
+last announce. An announce built directly with
+`SingleInputDestination::announce` is not throttled (see Known divergences).
 
 `link_cost` belongs to the destination and is not seeded from the transport's
 `StampPolicy`. Every announce, emit on or off,
@@ -1839,6 +1841,12 @@ parity ledger; the `docs/status/*` matrices are not updated per fork task.
   queued for its stamp (`RNS/Destination.py:299`, at RNS 1.6.2, commit
   `88bbf939`), so an announce that waited for a long grind can be deferred
   here where Python would have sent it.
+- Only `Transport::send_announce` and `Transport::try_send_announce` apply
+  the same-second announce throttle. An announce an application builds
+  itself with `SingleInputDestination::announce` is not throttled, though
+  it still sets the destination's timebase. Python throttles inside
+  `Destination.announce` itself (`RNS/Destination.py:299-311`, at RNS
+  1.6.2, commit `88bbf939`).
 - A destination's stamp value never drops below 25, `DESTINATION_VALUE`,
   so a `StampPolicy::with_destination_value` below 25 leaves registered
   destinations at 25. Python's floor is the configurable

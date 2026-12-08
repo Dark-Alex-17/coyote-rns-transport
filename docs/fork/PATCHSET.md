@@ -38,7 +38,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 `fa7ae9a1`, `f077dfac`, `3a19aec7`, `fb6ac7d3`, `e0830697`, `2be1864d`,
 `0556922b` and `9eb87c99`. The `announce receive` patch is fork commits
 `428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b`, `ee251ad7` and
-`45951ffd`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88` and `aeabc7c4`.
+`45951ffd`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4` and `6029860c`.
 
 | File | Patch |
 | --- | --- |
@@ -564,8 +564,9 @@ check, so an announce built there is never stamped and an oversize one is
 built as before; the crate README's divergence register records it.
 
 Fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`,
-`02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88` and `aeabc7c4`: R7, announce
-emit transport. The transport grinds and sends the announce stamps of R6
+`02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4` and `6029860c`:
+R7, announce emit transport. The transport grinds and sends the announce
+stamps of R6
 (`RNS/Destination.py:268-321`, `RNS/Transport.py:107-117`, `:1520-1563` at
 Python Reticulum commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`). First,
 with no behaviour change, `src/transport/announce.rs` is split: the relayed
@@ -649,6 +650,17 @@ the wrong length, whose warn the test logger of
 during a shared-instance stamp wait. The lifecycle probe calls
 `try_send_announce` toward the stopped peer again, and the real grind waits
 up to 600 s on `FIND_WORKERS` workers.
+Commit `6029860c` names `send_announce` and `try_send_announce` as where the
+throttle applies, records in the README divergence register that an announce
+built with `SingleInputDestination::announce` is not throttled though Python
+throttles inside `Destination.announce`, and documents
+`RnsError::AnnounceThrottled` as benign. The emit tests deny holding a guard
+across an await, except the path request test, whose `handle_path_request`
+takes the handler guard; the gated grind returns the fixture's stamp value;
+and `transport/tests_parts/announce_emit_throttle.rs` tests that a stop with
+an announce deferred returns promptly, sends nothing more and logs the drop,
+through a throttle store in the test logger of
+`two_transport_loopback_requests_isolation.rs`.
 
 ## 0.18.5 (upstream 0.14.0)
 

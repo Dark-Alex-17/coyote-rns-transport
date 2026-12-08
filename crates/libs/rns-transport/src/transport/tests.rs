@@ -38,6 +38,7 @@ include!("tests_parts/roaming_path_response_suppression.rs");
 
 include!("tests_parts/announce_identity_drift.rs");
 include!("tests_parts/announce_stamp_enforcement.rs");
+include!("tests_parts/announce_app_data_budget.rs");
 include!("tests_parts/announce_emit_transport.rs");
 include!("tests_parts/announce_emit_throttle.rs");
 include!("tests_parts/announce_emit_stop.rs");

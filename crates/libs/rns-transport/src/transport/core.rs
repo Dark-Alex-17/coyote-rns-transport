@@ -399,6 +399,13 @@ impl Transport {
         self.announce_emitter.announce(destination, app_data).await
     }
 
+    /// Sets the app data the destination's path responses and shared-instance
+    /// re-announces carry, or clears it with `None`. It is stored as given, as Python's
+    /// `Destination.set_default_app_data` does (`RNS/Destination.py:794-802`): the
+    /// announce size budget depends on the ratchet and stamp state when the announce is
+    /// built, so it is checked then. App data past it fails that build with
+    /// [`RnsError::AnnounceTooLarge`]; a local path response that fails is not sent and
+    /// is logged at warn.
     pub async fn set_destination_announce_app_data(
         &self,
         destination: &Arc<Mutex<SingleInputDestination>>,

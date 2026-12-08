@@ -2,10 +2,17 @@ use super::announce_limits::{AnnounceLimitAction, IngressInterface};
 use super::path_table::{random_blob_timebase, AnnouncePolicyInput};
 use super::*;
 use crate::identity::Identity;
-use crate::packet::{Header, HeaderType, PropagationType};
 
+#[path = "announce_parts/relay_copies.rs"]
+mod relay_copies;
+use relay_copies::{answer_waiting_discovery_requesters, fan_out_to_local_clients};
 #[path = "announce_parts/remote_link_costs.rs"]
 mod remote_link_costs;
+#[path = "announce_parts/retransmit.rs"]
+mod retransmit;
+pub(super) use retransmit::announce_retransmit_tick;
+#[cfg(test)]
+pub(super) use retransmit::{release_held_announces, retransmit_announces};
 #[path = "announce_parts/stamp_admission.rs"]
 mod stamp_admission;
 use stamp_admission::{admission_context, is_policy_cost_fault, validate_admitted_announce};
@@ -254,37 +261,7 @@ async fn process_announce<'a>(
             now: std::time::Instant::now(),
         });
 
-        // Python Reticulum fans accepted announces out to every attached
-        // local client immediately. Use direct child targets rather than a
-        // broadcast so the announce cannot accidentally transit the network,
-        // and never echo it back to the child that supplied the announce.
-        for local_client_iface in local_client_interfaces {
-            if local_client_iface == iface {
-                continue;
-            }
-            let local_announce = Packet {
-                header: Header {
-                    ifac_flag: packet.header.ifac_flag,
-                    header_type: HeaderType::Type2,
-                    context_flag: packet.header.context_flag,
-                    propagation_type: PropagationType::Transport,
-                    destination_type: packet.header.destination_type,
-                    packet_type: packet.header.packet_type,
-                    hops: packet.header.hops,
-                },
-                ifac: None,
-                destination: packet.destination,
-                transport: Some(*handler.config.identity.address_hash()),
-                context: PacketContext::None,
-                data: packet.data.clone(),
-            };
-            handler
-                .send(TxMessage {
-                    tx_type: TxMessageType::Direct(local_client_iface),
-                    packet: local_announce,
-                })
-                .await;
-        }
+        fan_out_to_local_clients(&mut handler, packet, iface, local_client_interfaces).await;
     } else if remote_destination_known {
         log::trace!(
             "tp({}): ignored stale announce path refresh for {}",
@@ -304,38 +281,7 @@ async fn process_announce<'a>(
     let interface = route_iface.as_slice().to_vec();
 
     if path_accepted {
-        let waiting_discovery_requesters =
-            handler.path_requests.take_discovery_requesters(&dest_hash);
-        for requesting_iface in waiting_discovery_requesters {
-            log::debug!(
-                "tp({}): answering waiting discovery path request for {} on {}",
-                handler.config.name,
-                dest_hash,
-                requesting_iface
-            );
-            let response = Packet {
-                header: Header {
-                    ifac_flag: packet.header.ifac_flag,
-                    header_type: HeaderType::Type2,
-                    context_flag: packet.header.context_flag,
-                    propagation_type: PropagationType::Transport,
-                    destination_type: packet.header.destination_type,
-                    packet_type: packet.header.packet_type,
-                    hops: packet.header.hops,
-                },
-                ifac: None,
-                destination: packet.destination,
-                transport: Some(*handler.config.identity.address_hash()),
-                context: PacketContext::PathResponse,
-                data: packet.data.clone(),
-            };
-            handler
-                .send(TxMessage {
-                    tx_type: TxMessageType::Direct(requesting_iface),
-                    packet: response,
-                })
-                .await;
-        }
+        answer_waiting_discovery_requesters(&mut handler, packet, dest_hash).await;
     }
 
     log::debug!(
@@ -438,57 +384,4 @@ pub(super) async fn handle_ingress_limited_announce<'a>(
         manager.shared_config(&iface).cloned().unwrap_or_default()
     };
     let _ = process_announce(packet, handler, iface, source, announce, shared_config).await;
-}
-
-#[cfg(test)]
-pub(super) async fn retransmit_announces<'a>(handler: MutexGuard<'a, TransportHandler>) {
-    retransmit_announces_at(handler, Instant::now()).await;
-}
-
-#[allow(clippy::await_holding_invalid_type)] // TASK-026: handler guard spans the job by design, see TransportHandler lock discipline
-async fn retransmit_announces_at<'a>(mut handler: MutexGuard<'a, TransportHandler>, now: Instant) {
-    let transport_id = *handler.config.identity.address_hash();
-    let messages = handler.announce_table.drain_retransmissions_at(&transport_id, now);
-
-    for message in messages {
-        handler.send(message).await;
-    }
-}
-
-#[allow(clippy::await_holding_invalid_type)] // TASK-026: iface_manager guard spans release_queued_announces, see TransportHandler lock discipline
-pub(super) async fn announce_retransmit_tick(
-    handler_arc: &Arc<Mutex<TransportHandler>>,
-    now: Instant,
-) {
-    retransmit_announces_at(handler_arc.lock().await, now).await;
-    release_held_announces(handler_arc.lock().await).await;
-
-    let iface_manager = handler_arc.lock().await.iface_manager.clone();
-    iface_manager.lock().await.release_queued_announces().await;
-}
-
-pub(super) async fn release_held_announces<'a>(handler: MutexGuard<'a, TransportHandler>) {
-    let mut handler = handler;
-    let released = handler.announce_limits.release_ready();
-    let inbound_queues = handler.inbound_queues.clone();
-
-    for released_announce in released {
-        let queued = QueuedInbound {
-            message: RxMessage {
-                address: released_announce.iface,
-                packet: released_announce.packet,
-                source: released_announce.source,
-            },
-            ingress_limited: true,
-            packet_cache_inserted: false,
-            path_request: None,
-        };
-        if let Err(full) = inbound_queues.enqueue(InboundTrafficClass::IngressLimited, queued) {
-            log::warn!(
-                "dropping released announce because ingress-limited queue is full iface={} hash={}",
-                full.item.message.address,
-                full.item.message.packet.hash()
-            );
-        }
-    }
 }

@@ -1528,19 +1528,29 @@ to the policy's `destination_value()` when that is higher, on
 `register_destination`, `add_destination`, `send_announce` and
 `try_send_announce`. It never turns emit off or lowers the value, so a stamp
 the application set and enabled under a policy that does not emit is still
-announced. Registering starts grinding a missing stamp in the background, on
-the blocking thread pool and never on an async worker, one destination at a
-time with `max_workers()` threads, until a stamp is found or
-`Transport::stop` or dropping the transport cancels the grind. `send_announce`
+announced; under such a policy nothing is ground, and a destination set to
+stamp without a stamp fails with `StampUnavailable`. Raising the value drops
+a stamp the application set below the policy's value, and a new one is
+ground; at the default policy value of 25, the floor, nothing is dropped.
+Registering starts grinding a missing stamp in the background, on the
+blocking thread pool and never on an async worker, one destination at a time
+with `max_workers()` threads. The grind ends with the stamp set, cancelled by
+`Transport::stop` or dropping the transport, or without a stamp when the
+grind or its task fails, it returns a stamp of the wrong length, or the stamp
+no longer reaches a target value changed meanwhile. A grind that ends without
+a stamp is not retried: the destination announces nothing until a later
+`send_announce`, `try_send_announce` or shared-instance announce starts a new
+one. Deregistering a destination does not cancel its grind. `send_announce`
 and `try_send_announce` wait for that grind, starting one for a destination
 that is not registered, and so do the shared-instance client's registration
 announce and `announce_destinations_to_shared_instance`. A caller that drops
 the future does not cancel the grind: the stamp is still set on the
 destination and the announce still sent. Of several announces waiting on one
 grind only the latest is sent, and the others return `Ok(())`.
-`try_send_announce` returns `StampUnavailable` when the grind failed or the
-transport stopped first. The first announce of a destination therefore waits
-for its grind. Two transports of this crate at their defaults, and enforcing
+`try_send_announce` returns `StampUnavailable` when the grind ended without a
+stamp or the transport stopped first. The first announce of a destination
+therefore waits for its grind. Two transports of this crate at their defaults,
+and enforcing
 Python 1.6.2 peers, hear each other's announces; `StampPolicy::disabled()`
 keeps the unstamped 0.18.5 bytes.
 

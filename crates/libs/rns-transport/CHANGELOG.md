@@ -65,7 +65,7 @@ Removed) bullet of its own, marked as such.
   for example from app data set with
   `Transport::set_destination_announce_app_data`, is logged at warn and not
   sent where the transport panicked before (at debug when the error is
-  `StampUnavailable`). `emit_stamp` is off by default
+  `StampUnavailable`). `emit_stamp` is off on a new destination
   and the announce bytes are unchanged while it is. Migration: keep
   announce app data within those limits; a match on `RnsError` already
   needs a wildcard arm (`#[non_exhaustive]`), so handle `AnnounceTooLarge`
@@ -81,12 +81,22 @@ Removed) bullet of its own, marked as such.
   own announces. `register_destination`, `add_destination`, `send_announce`
   and `try_send_announce` turn the destination's `emit_stamp` on and raise
   its `target_value()` to the policy's `destination_value()` when that is
-  higher; nothing turns it off or lowers it. Registering grinds a missing
-  stamp in the background (`RNS/Destination.py:268-286`), on the blocking
-  thread pool and never on an async worker, one destination at a time
-  (`RNS/Transport.py:1520-1526`, `:1550-1563`) with `max_workers()` threads,
-  until the stamp is found or `Transport::stop` or dropping the transport
-  cancels the grind; `stop` waits for it within its budget.
+  higher; nothing turns it off or lowers it. Raising the target value drops
+  a stamp the caller set below the policy's value and a new one is ground;
+  at the default policy value of 25, the floor, nothing is dropped.
+  Registering grinds a missing stamp in the background
+  (`RNS/Destination.py:268-286`), on the blocking thread pool and never on
+  an async worker, one destination at a time (`RNS/Transport.py:1520-1526`,
+  `:1550-1563`) with `max_workers()` threads. The grind ends with the stamp
+  set, cancelled by `Transport::stop` or dropping the transport (`stop`
+  waits for it within its budget), or without a stamp when the grind or its
+  task fails, it returns a stamp of the wrong length, or the stamp no longer
+  reaches a target value changed meanwhile. A grind that ends without a
+  stamp is not retried: the destination announces nothing until a later
+  `send_announce`, `try_send_announce` or shared-instance announce starts a
+  new one. Deregistering a destination does not cancel its grind. Under a
+  policy that does not emit nothing is ground, and a destination the caller
+  set to stamp without a stamp still fails with `StampUnavailable`.
   `send_announce`, `try_send_announce`, the shared-instance client's
   registration announce and `announce_destinations_to_shared_instance` wait
   for the stamp and then send (`RNS/Destination.py:313-317`); a dropped
@@ -94,7 +104,8 @@ Removed) bullet of its own, marked as such.
   the destination and its announce sent, and of several announces waiting
   on one grind only the latest is sent, the others returning `Ok(())`
   (`RNS/Transport.py:1529-1531`). `try_send_announce` returns
-  `StampUnavailable` when the grind failed or the transport stopped first.
+  `StampUnavailable` when the grind ended without a stamp or the transport
+  stopped first.
   Announces that are not path responses pass the same-second throttle of
   `RNS/Destination.py:299-311` under every policy: one built in the same
   whole second as the destination's last announce or path response is

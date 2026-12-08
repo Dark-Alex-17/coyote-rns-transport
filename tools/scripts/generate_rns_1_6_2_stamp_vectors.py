@@ -75,6 +75,17 @@ def patched(owner, name: str, value):
         setattr(owner, name, original)
 
 
+@contextlib.contextmanager
+def ratchets_not_stored():
+    """Remembering a ratchet persists it to storage (`RNS/Identity.py:543-570`), both when
+    an announce is built (`RNS/Destination.py:356`) and when one is validated
+    (`RNS/Identity.py:734`), and outside a configured Reticulum that is `/ratchets`."""
+    import RNS
+
+    with patched(RNS.Identity, "_remember_ratchet", staticmethod(lambda *_: None)):
+        yield
+
+
 def target_hex(target: int) -> str:
     return "unbounded" if target >= 1 << 256 else target.to_bytes(32, "big").hex()
 
@@ -212,7 +223,7 @@ def validate_received(raw: bytes, enforced: bool):
     RNS.Identity.announce_invalid_cache.clear()
     received = RNS.Packet(None, raw)
     received.unpack()
-    with patched(RNS.Transport, "STAMPS_ENFORCED", enforced):
+    with patched(RNS.Transport, "STAMPS_ENFORCED", enforced), ratchets_not_stored():
         verdict = RNS.Identity.validate_announce(received, signal_stamp=True)
     return verdict, RNS.Identity.announce_valid_cache.get(received.packet_hash)
 
@@ -272,9 +283,7 @@ def announce_vectors(extra: list) -> tuple:
         stack.enter_context(patched(sys.modules["RNS.Destination"], "time",
                                     types.SimpleNamespace(time=lambda: ANNOUNCE_TIME)))
         stack.enter_context(patched(RNS.Identity, "get_random_hash", staticmethod(lambda: random_blob)))
-        # Remembering a ratchet persists it to storage (`RNS/Identity.py:543-570`), both when the
-        # announce is built (`RNS/Destination.py:356`) and when it is validated (`RNS/Identity.py:734`).
-        stack.enter_context(patched(RNS.Identity, "_remember_ratchet", staticmethod(lambda *_: None)))
+        stack.enter_context(ratchets_not_stored())
         for name, app_data, mode in (("stamped", b"rns16 vector app data", "stamped"),
                                      ("stamped-no-app-data", None, "stamped"),
                                      ("unstamped", b"rns16 vector app data", "unstamped"),

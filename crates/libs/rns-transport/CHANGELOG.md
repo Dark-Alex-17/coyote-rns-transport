@@ -90,7 +90,8 @@ Removed) bullet of its own, marked as such.
   (`RNS/Transport.py:1520-1526`, `:1551-1563`) with `max_workers()` threads
   and in no guaranteed order, so the first announce of a destination can
   wait behind the grinds of other destinations, each about 2^25 hashes at the
-  default value; stamps are not persisted, so this repeats on every start.
+  default value; without a storage root holding a usable stamp file (see
+  the stamp persistence entry below) this repeats on every start.
   A grind waits at most 300 s for the grinds ahead of it; past that it is
   not started, a warning is logged and the waiting announce fails with
   `StampUnavailable`, where Python's single stamper has no such bound

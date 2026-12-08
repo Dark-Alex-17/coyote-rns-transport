@@ -3,6 +3,8 @@ use rns_transport::destination::SingleInputDestination;
 use rns_transport::error::RnsError;
 use rns_transport::transport::Transport;
 use serde_json::{json, Value};
+use std::fmt;
+use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::Mutex;
@@ -12,72 +14,86 @@ use tokio::sync::Mutex;
 /// does not cancel the announce or a pending grind (`Transport::try_send_announce`).
 const ANNOUNCE_RPC_WAIT: Duration = Duration::from_secs(3);
 
+#[derive(Debug)]
+enum AnnounceOutcome {
+    /// Sent, or deferred by the same-second throttle, which sends it later.
+    Queued,
+    /// Dropped by the throttle because an announce of the destination is already deferred.
+    Throttled,
+    /// Not finished when the wait ended, so whether it is sent is not known yet.
+    Pending,
+    Failed(RnsError),
+}
+
+impl AnnounceOutcome {
+    /// Classifies a `try_send_announce` result, `None` when the wait ended first.
+    fn of(sent: Option<Result<(), RnsError>>) -> Self {
+        match sent {
+            Some(Ok(())) => Self::Queued,
+            Some(Err(RnsError::AnnounceThrottled)) => Self::Throttled,
+            Some(Err(error)) => Self::Failed(error),
+            None => Self::Pending,
+        }
+    }
+}
+
+impl fmt::Display for AnnounceOutcome {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Queued => write!(f, "queued"),
+            Self::Throttled => {
+                write!(f, "not sent: an announce of the destination is already deferred")
+            }
+            Self::Pending => write!(
+                f,
+                "outcome unknown after {ANNOUNCE_RPC_WAIT:?}; the transport finishes it in the background"
+            ),
+            Self::Failed(error) => write!(f, "not sent: {error}"),
+        }
+    }
+}
+
+/// The level an outcome is logged at. A queued announce is not logged, and a failure is
+/// reported to the caller as the call's error instead.
+fn level_of(outcome: &AnnounceOutcome) -> Option<log::Level> {
+    match outcome {
+        AnnounceOutcome::Throttled | AnnounceOutcome::Pending => Some(log::Level::Debug),
+        AnnounceOutcome::Queued | AnnounceOutcome::Failed(_) => None,
+    }
+}
+
+/// Runs `future` for at most `wait`, `None` when the wait ended first.
+async fn bounded<F: Future>(wait: Duration, future: F) -> Option<F::Output> {
+    tokio::time::timeout(wait, future).await.ok()
+}
+
 pub async fn announce(
     transport: &Transport,
     destination: &Arc<Mutex<SingleInputDestination>>,
     params: &Value,
 ) -> Result<Value, String> {
     let app_data = optional_bytes(params, "app_data")?;
-    let sent = tokio::time::timeout(
-        ANNOUNCE_RPC_WAIT,
-        transport.try_send_announce(destination, app_data.as_deref()),
-    )
-    .await
-    .ok();
-    announce_reply(sent)
+    let address = destination.lock().await.desc.address_hash;
+    let sent =
+        bounded(ANNOUNCE_RPC_WAIT, transport.try_send_announce(destination, app_data.as_deref()))
+            .await;
+    let outcome = AnnounceOutcome::of(sent);
+    if let Some(level) = level_of(&outcome) {
+        log::log!(level, "announce of {address} {outcome}");
+    }
+    announce_reply(outcome)
 }
 
-/// The reply to an announce call, from its `try_send_announce` result or `None` when
-/// the wait ended first, which replies `pending` because the outcome is not known yet.
-/// A sent announce and one the same-second throttle deferred are both queued.
-fn announce_reply(sent: Option<Result<(), RnsError>>) -> Result<Value, String> {
-    match sent {
-        Some(Ok(())) => Ok(json!({"announced": true, "status": "queued"})),
-        Some(Err(RnsError::AnnounceThrottled)) => {
-            log::debug!("announce not sent: an announce of the destination is already deferred");
-            Ok(json!({"announced": false, "status": "throttled"}))
-        }
-        Some(Err(error)) => Err(format!("announce not sent: {error}")),
-        None => {
-            log::debug!(
-                "announce outcome unknown after {ANNOUNCE_RPC_WAIT:?}; the transport finishes it in the background"
-            );
-            Ok(json!({"announced": false, "status": "pending"}))
-        }
+/// The reply to an announce call; `pending` means the outcome is not known yet.
+fn announce_reply(outcome: AnnounceOutcome) -> Result<Value, String> {
+    match outcome {
+        AnnounceOutcome::Queued => Ok(json!({"announced": true, "status": "queued"})),
+        AnnounceOutcome::Throttled => Ok(json!({"announced": false, "status": "throttled"})),
+        AnnounceOutcome::Pending => Ok(json!({"announced": false, "status": "pending"})),
+        failed @ AnnounceOutcome::Failed(_) => Err(format!("announce {failed}")),
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_sent_or_deferred_announce_replies_queued() {
-        assert_eq!(
-            announce_reply(Some(Ok(()))),
-            Ok(json!({"announced": true, "status": "queued"}))
-        );
-    }
-
-    #[test]
-    fn a_throttled_announce_replies_throttled() {
-        assert_eq!(
-            announce_reply(Some(Err(RnsError::AnnounceThrottled))),
-            Ok(json!({"announced": false, "status": "throttled"}))
-        );
-    }
-
-    #[test]
-    fn an_elapsed_wait_replies_pending() {
-        assert_eq!(announce_reply(None), Ok(json!({"announced": false, "status": "pending"})));
-    }
-
-    #[test]
-    fn other_errors_fail_the_call() {
-        let reply = announce_reply(Some(Err(RnsError::StampUnavailable)));
-        assert!(
-            matches!(&reply, Err(message) if message.starts_with("announce not sent: ")),
-            "{reply:?}"
-        );
-    }
-}
+#[path = "announce_tests.rs"]
+mod tests;

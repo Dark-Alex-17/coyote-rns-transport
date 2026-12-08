@@ -1,6 +1,7 @@
 impl Transport {
     /// Sends an announce for `destination` as [`Self::try_send_announce`] does, logging a
-    /// failure instead of returning it: a missing stamp at debug, anything else at warn.
+    /// failure instead of returning it: a missing stamp or the throttle at debug, anything
+    /// else at warn.
     /// Of several announces waiting on one grind only the latest is sent.
     #[deny(clippy::await_holding_invalid_type)]
     pub async fn send_announce(

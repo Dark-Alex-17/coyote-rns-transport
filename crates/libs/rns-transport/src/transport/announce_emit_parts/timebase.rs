@@ -126,8 +126,9 @@ impl AnnounceEmitter {
         });
     }
 
-    /// Logs an announce outcome no caller receives: a missing stamp at debug, since one
-    /// is expected while the grind runs or after a stop, anything else at warn.
+    /// Logs an announce outcome no caller receives: a missing stamp or the throttle at
+    /// debug, since both are expected while a grind runs, after a stop or when announces
+    /// come faster than one a second, anything else at warn.
     pub(in crate::transport) fn log_unsent(
         &self,
         address: AddressHash,
@@ -135,11 +136,10 @@ impl AnnounceEmitter {
     ) {
         match result {
             Ok(()) => {}
-            Err(RnsError::StampUnavailable) => log::debug!(
-                "tp({}): announce not sent dst={}: {:?}",
+            Err(error @ (RnsError::StampUnavailable | RnsError::AnnounceThrottled)) => log::debug!(
+                "tp({}): announce not sent dst={}: {error:?}",
                 self.name,
-                address.short(),
-                RnsError::StampUnavailable
+                address.short()
             ),
             Err(error) => log::warn!(
                 "tp({}): announce not sent dst={}: {error:?}",

@@ -212,3 +212,25 @@ async fn stop_drops_a_deferred_announce_and_returns_promptly() {
     .await
     .expect("the deferred announce logs its drop");
 }
+
+#[tokio::test]
+async fn unsent_throttled_and_stampless_announces_log_at_debug() {
+    install_test_logger();
+    let name = "emit-unsent-levels";
+    let transport =
+        emitting_transport(name, StampPolicy::disabled(), GatedGrind::default().grind());
+    let address = AddressHash::new_from_rand(OsRng);
+
+    transport.announce_emitter.log_unsent(address, Err(RnsError::AnnounceThrottled));
+    transport.announce_emitter.log_unsent(address, Err(RnsError::StampUnavailable));
+    transport.announce_emitter.log_unsent(address, Err(RnsError::InvalidStamp));
+
+    let records = unsent_announces_for(name);
+    let level_of = |needle: &str| {
+        records.iter().find(|(_, record)| record.contains(needle)).map(|(level, _)| *level)
+    };
+    assert_eq!(level_of("AnnounceThrottled"), Some(log::Level::Debug), "{records:?}");
+    assert_eq!(level_of("StampUnavailable"), Some(log::Level::Debug), "{records:?}");
+    assert_eq!(level_of("InvalidStamp"), Some(log::Level::Warn), "{records:?}");
+    transport.stop().await;
+}

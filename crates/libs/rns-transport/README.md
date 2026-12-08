@@ -1573,8 +1573,9 @@ under every policy: an announce they are asked for in the same whole second
 as the destination's last announce or path response is deferred by 2.5 s,
 and `try_send_announce` returns `Ok(())`; another while one is deferred is
 dropped, `try_send_announce` returns `RnsError::AnnounceThrottled` and
-`send_announce` logs it at warn. A deferred announce that later fails is
-logged. Path responses are never throttled but count as the destination's
+`send_announce` logs it at debug. A deferred announce that later fails is
+logged, at debug for `StampUnavailable` and `AnnounceThrottled` and at warn
+otherwise. Path responses are never throttled but count as the destination's
 last announce. An announce built directly with
 `SingleInputDestination::announce` is not throttled (see Known divergences).
 

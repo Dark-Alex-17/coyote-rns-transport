@@ -41,6 +41,7 @@ struct TestLogger {
     stamp_drops: StdMutex<Vec<(std::thread::ThreadId, log::Level, String)>>,
     stamp_job_warns: StdMutex<Vec<String>>,
     deferred_drops: StdMutex<Vec<String>>,
+    unsent_announces: StdMutex<Vec<(log::Level, String)>>,
 }
 
 static TEST_LOG: TestLogger = TestLogger {
@@ -58,6 +59,7 @@ static TEST_LOG: TestLogger = TestLogger {
     stamp_drops: StdMutex::new(Vec::new()),
     stamp_job_warns: StdMutex::new(Vec::new()),
     deferred_drops: StdMutex::new(Vec::new()),
+    unsent_announces: StdMutex::new(Vec::new()),
 };
 
 /// The target `attach_shared_instance` and `detach_shared_instance` log under: their
@@ -173,6 +175,11 @@ impl log::Log for TestLogger {
         } else if record.target() == TIMEBASE_LOG_TARGET {
             if message.contains("dropped, transport stopping") {
                 self.deferred_drops.lock().expect("deferred drop record store").push(message);
+            } else if message.contains("announce not sent") {
+                self.unsent_announces
+                    .lock()
+                    .expect("unsent announce record store")
+                    .push((record.level(), message));
             }
         } else if message.contains("dropped, dispatch") {
             self.dropped_requests.lock().expect("dropped-request record store").push(message);
@@ -250,6 +257,20 @@ fn deferred_drops_for(transport_name: &str) -> Vec<String> {
         .expect("deferred drop record store")
         .iter()
         .filter(|record| record.contains(&needle))
+        .cloned()
+        .collect()
+}
+
+/// The unsent-announce records the throttle module logged for a transport named
+/// `transport_name`, oldest first, with their levels.
+fn unsent_announces_for(transport_name: &str) -> Vec<(log::Level, String)> {
+    let needle = format!("tp({transport_name})");
+    TEST_LOG
+        .unsent_announces
+        .lock()
+        .expect("unsent announce record store")
+        .iter()
+        .filter(|(_, record)| record.contains(&needle))
         .cloned()
         .collect()
 }

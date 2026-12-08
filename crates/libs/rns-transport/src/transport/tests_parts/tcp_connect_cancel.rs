@@ -23,9 +23,13 @@ async fn unanswered_loopback_endpoint() -> UnansweredEndpoint {
     let address = listener.local_addr().expect("listener address");
     let mut fillers = Vec::new();
     let mut full_queue_error = None;
+    let mut previous_timed_out = false;
     for _ in 0..64 {
         match timeout(UNANSWERED_PROBE, tokio::net::TcpStream::connect(address)).await {
-            Ok(Ok(filler)) => fillers.push(filler),
+            Ok(Ok(filler)) => {
+                previous_timed_out = false;
+                fillers.push(filler);
+            }
             Ok(Err(err))
                 if matches!(
                     err.kind(),
@@ -36,6 +40,9 @@ async fn unanswered_loopback_endpoint() -> UnansweredEndpoint {
                 break
             }
             Ok(Err(err)) => panic!("filler connect to {address} failed: {err}"),
+            // A stalled host can time out one filler the queue still had room for, so the
+            // queue counts as full only after a second timeout in a row.
+            Err(_) if !previous_timed_out => previous_timed_out = true,
             Err(_) => {
                 return UnansweredEndpoint { address, _listener: Some(listener), _fillers: fillers }
             }

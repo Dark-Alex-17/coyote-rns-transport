@@ -68,7 +68,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/lxmf-runtime/src/tests_link_delivery.rs` | stamp policy |
 | `crates/libs/rns-transport/CHANGELOG.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit |
 | `crates/libs/rns-transport/Cargo.toml` | stamp policy |
-| `crates/libs/rns-transport/README.md` | stamp policy, announce receive |
+| `crates/libs/rns-transport/README.md` | stamp policy, announce receive, announce emit |
 | `crates/libs/rns-transport/fuzz/Cargo.toml` | announce receive |
 | `crates/libs/rns-transport/fuzz/fuzz_targets/announce_stamp_ext_decode.rs` | announce receive |
 | `crates/libs/rns-transport/src/destination.rs` | announce receive, announce emit |
@@ -91,7 +91,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/stamp_parts/grind.rs` | stamp grinder, stamp policy, announce receive |
 | `crates/libs/rns-transport/src/stamp_parts/grind_key.rs` | stamp grinder |
 | `crates/libs/rns-transport/src/stamp_parts/grind_tests.rs` | stamp grinder |
-| `crates/libs/rns-transport/src/stamp_parts/policy.rs` | stamp policy, announce receive |
+| `crates/libs/rns-transport/src/stamp_parts/policy.rs` | stamp policy, announce receive, announce emit |
 | `crates/libs/rns-transport/src/stamp_parts/policy_tests.rs` | stamp policy |
 | `crates/libs/rns-transport/src/stamp_parts/tab.rs` | stamp math |
 | `crates/libs/rns-transport/src/stamp_parts/target.rs` | stamp math |
@@ -108,9 +108,12 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/transport/links_parts/transport_sections/close_channel.rs` | announce receive |
 | `crates/libs/rns-transport/src/transport/links_parts/transport_sections/shared_instance_reconnect.rs` | announce receive |
 | `crates/libs/rns-transport/src/transport/mod.rs` | stamp policy, announce receive |
+| `crates/libs/rns-transport/src/transport/path.rs` | announce emit |
+| `crates/libs/rns-transport/src/transport/path_parts/local_path_response.rs` | announce emit |
 | `crates/libs/rns-transport/src/transport/reticulum_announce_cache.rs` | announce receive |
-| `crates/libs/rns-transport/src/transport/tests.rs` | announce receive |
+| `crates/libs/rns-transport/src/transport/tests.rs` | announce receive, announce emit |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_stamp_enforcement.rs` | announce receive |
+| `crates/libs/rns-transport/src/transport/tests_parts/path_request_emit_refusal.rs` | announce emit |
 | `crates/libs/rns-transport/src/transport/tests_parts/remote_link_cost_retention.rs` | announce receive |
 | `crates/libs/rns-transport/src/transport/tests_parts/remote_link_cost_retention_sites.rs` | announce receive |
 | `crates/libs/rns-transport/src/transport/tests_parts/two_transport_loopback_lifecycle.rs` | announce emit |
@@ -135,7 +138,8 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/tests/resolve_destination_deadline_api.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps.rs` | stamp math, stamp grinder, stamp policy, announce receive, announce emit |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_python.rs` | announce emit |
-| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_receive.rs` | announce receive |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_usage_probe.rs` | announce emit |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_receive.rs` | announce receive, announce emit |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/grinder.rs` | stamp grinder |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/policy_default.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/python_verify.rs` | stamp math, stamp grinder, announce emit |
@@ -476,27 +480,56 @@ to `src/destination_parts/announce_emit.rs` behind a private
 `25.0..=100.0`, dropping a held stamp the new value outgrows) and
 `link_cost`/`set_link_cost` (default 12.5, clamped to `0..=40`), where NaN
 is refused with `RnsError::InvalidArgument` instead of Python's
-order-dependent clamp. The stamp material is one function shared with the
+order-dependent clamp; a set link cost is stored on the fixed-point grid the
+block carries. The stamp material is one function shared with the
 receive check. `stamp::AnnounceStampExt` gains the `new` and `to_bytes`
 encoder, and `stamp` exports `DESTINATION_VALUE` and `DEFAULT_LINK_COST`.
 With `emit_stamp` on and no stamp, `announce`, `announce_with_context` and
 a `path_response_with_tag` not answered from its tag cache return the new
 `RnsError::StampUnavailable`; nothing grinds or emits stamps yet, the
 transport keeps `emit_stamp` off. Every announce is held to the HEADER_1
-size check of `RNS/Packet.py:240-243` before signing, refused with the new
+size check of `RNS/Packet.py:240-243` before drawing randomness or rotating
+a ratchet, refused with the new
 `RnsError::AnnounceTooLarge` above Python's 500-byte MTU with a transport
-id.
-An oversize announce returned `RnsError::OutOfMemory` before, so
-`transport/tests_parts/two_transport_loopback_lifecycle.rs` now expects
-`AnnounceTooLarge` from `try_send_announce`; `destination/tests.rs` shares
-its `FixedRng` with the new tests.
+id, emit on or off: above 317 bytes of app data, 285 with a ratchet, 299
+with a stamp and 267 with both. Only app data over the 262,144-byte packet
+buffer failed before, with `RnsError::OutOfMemory`, so
+`Transport::try_send_announce` and `send_announce` now meet the size
+refusal far sooner and
+`transport/tests_parts/two_transport_loopback_lifecycle.rs` expects
+`AnnounceTooLarge` from `try_send_announce` one byte past the 317;
+`destination/tests.rs` shares its `FixedRng` with the new tests. The local
+path response in `handle_decoded_path_request`
+(`src/transport/path.rs`), which upstream builds with
+`.expect("valid path response")`, now goes through
+`send_local_path_response` in `src/transport/path_parts/local_path_response.rs`,
+which logs the build error at warn and sends nothing, so a peer's path
+request for a stampless emitting destination or one whose app data from
+`set_destination_announce_app_data` is oversize no longer panics the
+transport; `transport/tests_parts/path_request_emit_refusal.rs` pins both
+and the largest answered app data.
 `announce_emit_tests.rs` pins the emit-off bytes the 0.18.5 code produced,
 the stamped bytes equal to the fixture's Python announces, the round trip
-through `validate_with_cost` and the clamps; the generator's `--verify`
+through `validate_with_cost`, the clamps and an oversize ratchet announce
+refused before rotating; the generator's `--verify`
 mode gains the `announce` kind, enforcing `Identity.validate_announce` and
 comparing Python's stripped app data and link cost, which the ignored
 `tests/rns_1_6_2_stamps_parts/announce_emit_python.rs` feeds with Rust
 announces from the fixture destination and from a freshly ground one.
+`tests/rns_1_6_2_stamps_parts/announce_receive.rs` holds `DESTINATION_VALUE`
+and `DEFAULT_LINK_COST` to the fixture's `emit_value` and `lr_cost`, which
+`StampPolicy::python_1_6_2` in `src/stamp_parts/policy.rs` now names. The
+adopted probe `tests/rns_1_6_2_stamps_parts/announce_emit_usage_probe.rs`
+drives the emit surface from outside the crate against the wire layout:
+defaults, `StampUnavailable` on every constructor, the stamp material read
+back from the announce, the block bytes, the clamps and the size boundary
+unstamped, stamped and with a ratchet, plus an ignored pinned Python test of
+path responses, ratchet announces, clamped link costs and the largest
+stamped announce. The emit lives in this crate only: the `rns-core` twin
+builder of `announce` (`crates/libs/rns-core/src/destination_parts/module_core.rs`),
+which `rns-embedded-mininode` uses, has neither the stamp block nor the size
+check, so an announce built there is never stamped and an oversize one is
+built as before; the crate README's divergence register records it.
 
 ## 0.18.5 (upstream 0.14.0)
 

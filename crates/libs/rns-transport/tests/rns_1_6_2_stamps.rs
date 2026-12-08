@@ -7,6 +7,8 @@ use sha2::{Digest, Sha256};
 
 #[path = "rns_1_6_2_stamps_parts/announce_emit_python.rs"]
 mod announce_emit_python;
+#[path = "rns_1_6_2_stamps_parts/announce_emit_usage_probe.rs"]
+mod announce_emit_usage_probe;
 #[path = "rns_1_6_2_stamps_parts/announce_receive.rs"]
 mod announce_receive;
 #[path = "rns_1_6_2_stamps_parts/grinder.rs"]

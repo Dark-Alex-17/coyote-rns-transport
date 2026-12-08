@@ -2,7 +2,10 @@ use std::num::NonZeroUsize;
 use std::time::Duration;
 
 use super::grind::clamp_workers;
-use super::{cost_in_range, GrindOptions, DESTINATION_COST, LINK_COST_CAP, STAMP_COST_CAP};
+use super::{
+    cost_in_range, GrindOptions, DEFAULT_LINK_COST, DESTINATION_COST, DESTINATION_VALUE,
+    LINK_COST_CAP, STAMP_COST_CAP,
+};
 
 /// Shortest stamp generation timeout; shorter ones are raised to it, as Python does for
 /// `lr_stamp_timeout` and `pr_stamp_timeout` (`RNS/Reticulum.py:575`, `:579`).
@@ -71,9 +74,9 @@ impl StampPolicy {
             emit: true,
             destination_cost: DESTINATION_COST,
             pr_cost: 15.8,
-            destination_value: 25.0,
+            destination_value: DESTINATION_VALUE,
             pr_value: 15.8,
-            default_link_cost: 12.5,
+            default_link_cost: DEFAULT_LINK_COST,
             max_workers: GrindOptions::default().max_workers(),
             link_stamp_timeout: STAMP_TIMEOUT,
             pr_stamp_timeout: STAMP_TIMEOUT,

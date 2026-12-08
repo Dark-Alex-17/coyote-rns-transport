@@ -6,7 +6,9 @@
 use rns_transport::destination::{AnnounceInfo, AnnounceStampStatus, DestinationAnnounce};
 use rns_transport::error::RnsError;
 use rns_transport::packet::Packet;
-use rns_transport::stamp::{DESTINATION_COST, STAMP_COST_CAP};
+use rns_transport::stamp::{
+    DEFAULT_LINK_COST, DESTINATION_COST, DESTINATION_VALUE, STAMP_COST_CAP,
+};
 use serde_json::Value;
 
 use super::{bytes, fixture, number};
@@ -56,6 +58,8 @@ fn received_announces_match_python_validate_announce() {
     let announce = &fixture["announce"];
     let required_cost = number(announce, "required_cost");
     assert_eq!(required_cost, DESTINATION_COST, "the fixture validates at Python's default");
+    assert_eq!(number(announce, "emit_value"), DESTINATION_VALUE, "Python's DESTINATION_VALUE");
+    assert_eq!(number(announce, "lr_cost"), DEFAULT_LINK_COST, "Python's LR_COST");
     for case in announce["cases"].as_array().expect("announce cases") {
         let name = case["name"].as_str().expect("announce case name");
         let packet = announce_packet(case);

@@ -16,7 +16,10 @@ use super::{bytes, fixture};
 
 const APP_DATA: &[u8] = b"rust announce app data";
 /// Ends a fresh destination's stamp grind that would otherwise never stop.
-const GRIND_DEADLINE: Duration = Duration::from_secs(120);
+const GRIND_DEADLINE: Duration = Duration::from_secs(300);
+/// Enough workers to find a `DESTINATION_VALUE` stamp well inside [`GRIND_DEADLINE`] in a
+/// debug build, while leaving cores for the tests the harness runs beside the grind.
+const GRIND_WORKERS: usize = 8;
 
 fn announce_record(destination: &mut SingleInputDestination, app_data: Option<&[u8]>) -> Value {
     let packet = destination.announce(OsRng, app_data).expect("stamped announce");
@@ -25,7 +28,7 @@ fn announce_record(destination: &mut SingleInputDestination, app_data: Option<&[
         "hex": hex::encode(packet.to_bytes().expect("announce bytes")),
         "params": {
             "app_data": app_data.map(hex::encode),
-            "lr_cost": stamp::quantize_cost(destination.link_cost()),
+            "lr_cost": destination.link_cost(),
         },
     })
 }
@@ -54,7 +57,9 @@ fn fresh_destination() -> SingleInputDestination {
         PrivateIdentity::new_from_rand(OsRng),
         DestinationName::new("rns16verify", "announce"),
     );
-    let options = GrindOptions::default().with_deadline(Instant::now() + GRIND_DEADLINE);
+    let options = GrindOptions::default()
+        .with_max_workers(GRIND_WORKERS)
+        .with_deadline(Instant::now() + GRIND_DEADLINE);
     let outcome = stamp::generate_stamp(
         &destination.stamp_material(),
         DESTINATION_VALUE,
@@ -88,13 +93,19 @@ fn rust_announces_validate_in_pinned_python() {
     }
     let output =
         run_python_verify(&python_repo, &records, "rust_announces_validate_in_pinned_python");
+    let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
         output.status.success(),
         "pinned Python rejected a Rust announce: {}{}",
-        String::from_utf8_lossy(&output.stdout),
+        stdout,
         String::from_utf8_lossy(&output.stderr)
     );
-    println!("{}", String::from_utf8_lossy(&output.stdout).trim());
+    assert!(
+        stdout.contains(&format!("verify: {} records accepted", records.len())),
+        "Python verified every record: {stdout}"
+    );
+    assert_eq!(records.len(), 6);
+    println!("{}", stdout.trim());
 
     let mut unstamped = fixture_destination();
     let rejected = run_python_verify(
@@ -103,4 +114,6 @@ fn rust_announces_validate_in_pinned_python() {
         "rust_announces_validate_in_pinned_python_rejects",
     );
     assert!(!rejected.status.success(), "enforcing Python accepted an unstamped Rust announce");
+    let stderr = String::from_utf8_lossy(&rejected.stderr);
+    assert!(stderr.contains("rejected"), "Python refused the record itself: {stderr}");
 }

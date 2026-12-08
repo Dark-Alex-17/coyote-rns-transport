@@ -1388,8 +1388,9 @@ through rustc.
 `Transport` at RNS 1.6.2: which stamps a transport emits, which it requires,
 and the costs it uses. Set it with `TransportConfig::set_stamp_policy` and read
 it back with `TransportConfig::stamp_policy`. In this release the policy
-governs received announces only: no stamp is emitted, and path requests and
-link requests are sent and admitted exactly as before.
+governs received announces only: the transport emits no stamp itself, and
+path requests and link requests are sent and admitted exactly as before. A
+destination can stamp its own announces, see Emitted announces below.
 
 The `RNS/<file>.py:line` cites in this section resolve against the Python
 Reticulum repository at RNS 1.6.2, commit `88bbf939`.
@@ -1506,6 +1507,25 @@ tests and in builds with the `test-harness-legacy-stamps` feature, where it is
 > of that run. Tests that exercise stamps must therefore construct
 > `StampPolicy::python_1_6_2()` or another explicit policy and never rely on
 > `StampPolicy::default()`.
+
+### Emitted announces
+
+`SingleInputDestination::set_emit_stamp(true)` makes the destination's
+announces and path responses end their app data with the same 18-byte block,
+signed with the rest (`RNS/Destination.py:366-375`). The stamp comes from
+`set_stamp`, which refuses a stamp below `target_value()` for
+`stamp_material()` (`RNS/Destination.py:399-415`); the announced link cost is
+`link_cost()`, set with `set_link_cost` (`RNS/Destination.py:417-435`). With
+emit on and no stamp, building an announce fails with
+`RnsError::StampUnavailable`. The transport does not turn emit on and does
+not grind the stamp: the application grinds it with `stamp::generate_stamp`
+over `stamp_material()` and sets it. Emit is off by default, and the
+announce bytes are then the same as before. Every announce, emit on or off,
+is refused with `RnsError::AnnounceTooLarge` when it would exceed 500 bytes
+once a relay inserts its 16-byte transport id, Python's own rule
+(`RNS/Packet.py:240-243`). A path request the transport answers for a local
+destination whose announce cannot be built is logged at warn and left
+unanswered.
 
 ## Known divergences from Python RNS
 
@@ -1742,6 +1762,20 @@ parity ledger; the `docs/status/*` matrices are not updated per fork task.
   announce received there keeps the 18 bytes in its app data and is never
   enforced. Python decodes, strips and enforces the block on every receiver
   (`RNS/Identity.py:848-897`, at RNS 1.6.2, commit `88bbf939`).
+- `SingleInputDestination::set_link_cost` and `set_target_value` refuse NaN
+  with `RnsError::InvalidArgument` and keep the value held before; Python's
+  `min` and `max` turn NaN into whichever bound comes first in the call
+  (`RNS/Destination.py:409-423`, at RNS 1.6.2, commit `88bbf939`).
+  `link_cost()` reads back the cost on the fixed-point grid the stamp block
+  carries, where Python's `get_link_cost` returns the float as set and
+  quantizes it only on the wire (`RNS/Destination.py:371`, `:425-435`).
+- The announce stamp emit lives in this crate only. The `rns-core`
+  `announce` builder
+  (`crates/libs/rns-core/src/destination_parts/module_core.rs`), which
+  `rns-embedded-mininode` uses, appends no stamp block and has no 500-byte
+  size check. Python stamps every announce while `STAMP_DESTINATIONS` is on
+  and refuses an oversize one (`RNS/Destination.py:366-375`,
+  `RNS/Packet.py:240-243`, at RNS 1.6.2, commit `88bbf939`).
 
 Not divergences:
 

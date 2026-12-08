@@ -48,18 +48,30 @@ Removed) bullet of its own, marked as such.
   (`RNS/Identity.py:891-897`); `.enforce(false)` or `disabled()` admits it.
   Pinned by `rns_1_6_2_stamps_parts/announce_receive.rs` and
   `transport/tests_parts/announce_stamp_enforcement.rs`.
-- `Destination::announce`, `announce_with_context` and
+- `Destination::announce`, `announce_with_context`, `path_response` and
   `path_response_with_tag` keep their signatures but may return two new
   `RnsError` variants: `StampUnavailable` while `emit_stamp` is on and no
   stamp is set (a tag answered from the path response cache still returns
   the cached packet), and `AnnounceTooLarge { size, max }` when the
   announce, with the 16-byte transport id a relay inserts, would exceed the
-  500-byte MTU (`RNS/Packet.py:240-243`). An announce whose app data
-  overflowed returned `RnsError::OutOfMemory` before. `emit_stamp` is off by
-  default and the announce bytes are unchanged while it is. Migration: a
-  match on `RnsError` already needs a wildcard arm (`#[non_exhaustive]`);
-  handle the two variants where announces are built. Pinned by
-  `destination_parts/announce_emit_tests.rs`.
+  500-byte MTU (`RNS/Packet.py:240-243`). The size refusal applies with
+  `emit_stamp` off too and is a much lower limit than before: only app data
+  over the 262,144-byte packet buffer failed, with `RnsError::OutOfMemory`,
+  where now an announce fails above 317 bytes of app data, 285 with a
+  ratchet, 299 with a stamp and 267 with both. `Transport::try_send_announce`
+  returns the new errors, `Transport::send_announce` logs them at warn and
+  sends nothing, and a local path response the transport cannot build,
+  for example from app data set with
+  `Transport::set_destination_announce_app_data`, is logged at warn and not
+  sent where the transport panicked before. `emit_stamp` is off by default
+  and the announce bytes are unchanged while it is. Migration: keep
+  announce app data within those limits; a match on `RnsError` already
+  needs a wildcard arm (`#[non_exhaustive]`), so handle `AnnounceTooLarge`
+  where `OutOfMemory` was handled and `StampUnavailable` where emit is
+  turned on. Pinned by `destination_parts/announce_emit_tests.rs`,
+  `transport/tests_parts/path_request_emit_refusal.rs`,
+  `transport/tests_parts/two_transport_loopback_lifecycle.rs` and
+  `rns_1_6_2_stamps_parts/announce_emit_usage_probe.rs`.
 
 ### Added
 

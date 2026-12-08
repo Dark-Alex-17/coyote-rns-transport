@@ -9,7 +9,7 @@ use crate::{
     },
     ratchets::{decrypt_with_identity, now_secs},
     stamp::{
-        cost_in_range, stamp_valid, stamp_value, AnnounceStampExt, StampLength,
+        cost_in_range, quantize_cost, stamp_valid, stamp_value, AnnounceStampExt, StampLength,
         ANNOUNCE_EXT_LENGTH, DEFAULT_LINK_COST, DESTINATION_COST, DESTINATION_VALUE,
         LINK_COST_CAP, STAMP_COST_CAP,
     },

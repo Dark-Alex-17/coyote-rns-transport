@@ -1,0 +1,27 @@
+async fn send_local_path_response<'a>(
+    destination: &Arc<Mutex<SingleInputDestination>>,
+    app_data: Option<&[u8]>,
+    tag: &[u8],
+    handler: &mut MutexGuard<'a, TransportHandler>,
+    iface: AddressHash,
+) {
+    let response = {
+        let mut destination = destination.lock().await;
+        match destination.path_response_with_tag(OsRng, app_data, Some(tag)) {
+            Ok(response) => response,
+            Err(error) => {
+                log::warn!(
+                    "tp({}): path response not sent: packet build failed dst={} error={:?}",
+                    handler.config.name,
+                    destination.desc.address_hash.short(),
+                    error
+                );
+                return;
+            }
+        }
+    };
+
+    handler.send(TxMessage { tx_type: TxMessageType::Direct(iface), packet: response }).await;
+
+    log::trace!("tp({}): send direct path response over {}", handler.config.name, iface);
+}

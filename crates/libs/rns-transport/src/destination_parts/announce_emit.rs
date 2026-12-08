@@ -9,8 +9,9 @@ const ANNOUNCE_HEADER_LENGTH: usize = 2 + ADDRESS_HASH_SIZE + 1;
 const MAX_ANNOUNCE_SIZE: usize = crate::destination::link::LEGACY_RETICULUM_MTU;
 const _: () = assert!(MAX_ANNOUNCE_SIZE == 500, "Python's announce MTU");
 
-/// The stamp a destination carries on its own announces
-/// (`RNS/Destination.py:172-176`).
+/// How a destination stamps its own announces: whether the stamp block is emitted, the
+/// stamp it carries, the value that stamp must reach and the link request cost the block
+/// announces (`RNS/Destination.py:172-176`).
 #[derive(Clone, Copy)]
 struct AnnounceEmit {
     emit_stamp: bool,
@@ -33,6 +34,7 @@ impl Default for AnnounceEmit {
 impl Destination<PrivateIdentity, Input, Single> {
     /// Whether announces built from now on end their app data with the stamp block.
     /// Off by default, so announces keep the unstamped layout older peers expect.
+    #[must_use]
     pub fn emit_stamp(&self) -> bool {
         self.announce_emit.emit_stamp
     }
@@ -47,6 +49,7 @@ impl Destination<PrivateIdentity, Input, Single> {
     }
 
     /// The stamp announced, if one has been set.
+    #[must_use]
     pub fn stamp(&self) -> Option<&[u8; ANNOUNCE_STAMP_LENGTH]> {
         self.announce_emit.stamp.as_ref()
     }
@@ -69,6 +72,7 @@ impl Destination<PrivateIdentity, Input, Single> {
     /// The material an announce stamp is ground over, `destination_hash || public_key ||
     /// name_hash` (`Destination.stamp_material`, `RNS/Destination.py:399-400`), used as
     /// an unexpanded workblock.
+    #[must_use]
     pub fn stamp_material(&self) -> Vec<u8> {
         let identity = self.identity.as_identity();
         announce_stamp_material(
@@ -81,6 +85,7 @@ impl Destination<PrivateIdentity, Input, Single> {
 
     /// The value a stamp must reach to be set, [`DESTINATION_VALUE`] unless changed
     /// (`Destination.target_value`, `RNS/Destination.py:405-407`).
+    #[must_use]
     pub fn target_value(&self) -> f64 {
         self.announce_emit.target_value
     }
@@ -110,13 +115,15 @@ impl Destination<PrivateIdentity, Input, Single> {
 
     /// The link request stamp cost announced, [`DEFAULT_LINK_COST`] unless set
     /// (`Destination.get_link_cost`, `RNS/Destination.py:425-435`).
+    #[must_use]
     pub fn link_cost(&self) -> f64 {
         self.announce_emit.link_cost
     }
 
     /// Sets the link request stamp cost announced, clamped to `0..=LINK_COST_CAP` as
     /// `Destination.set_link_cost` does (`RNS/Destination.py:417-423`); `0.0` announces
-    /// that links need no stamp.
+    /// that links need no stamp. The cost is stored as [`quantize_cost`] of the clamped
+    /// value, the value the stamp block puts on the wire.
     ///
     /// # Errors
     ///
@@ -125,7 +132,7 @@ impl Destination<PrivateIdentity, Input, Single> {
         if cost.is_nan() {
             return Err(RnsError::InvalidArgument);
         }
-        self.announce_emit.link_cost = cost.clamp(0.0, f64::from(LINK_COST_CAP));
+        self.announce_emit.link_cost = quantize_cost(cost.clamp(0.0, f64::from(LINK_COST_CAP)));
         Ok(())
     }
 
@@ -150,8 +157,8 @@ impl Destination<PrivateIdentity, Input, Single> {
     /// to the app data before signing, so the signature covers it
     /// (`RNS/Destination.py:366-381`).
     ///
-    /// Fails with [`RnsError::StampUnavailable`] before drawing randomness or rotating a
-    /// ratchet, and with [`RnsError::AnnounceTooLarge`] before signing.
+    /// Fails with [`RnsError::StampUnavailable`] or [`RnsError::AnnounceTooLarge`]
+    /// before drawing randomness or rotating a ratchet.
     fn build_announce_at<R: CryptoRngCore + Copy>(
         &mut self,
         rng: R,
@@ -160,6 +167,16 @@ impl Destination<PrivateIdentity, Input, Single> {
         now: f64,
     ) -> Result<Packet, RnsError> {
         let ext = self.announce_ext()?;
+
+        let data_length = MIN_ANNOUNCE_DATA_LENGTH
+            + if self.ratchet_state.enabled { RATCHET_LENGTH } else { 0 }
+            + app_data.map_or(0, <[u8]>::len)
+            + ext.map_or(0, |ext| ext.len());
+        let size = ANNOUNCE_HEADER_LENGTH + data_length + ADDRESS_HASH_SIZE;
+        if size > MAX_ANNOUNCE_SIZE {
+            return Err(RnsError::AnnounceTooLarge { size, max: MAX_ANNOUNCE_SIZE });
+        }
+
         let mut packet_data = PacketDataBuffer::new();
 
         // Python Reticulum encodes announce randomness as 5 random bytes
@@ -183,15 +200,6 @@ impl Destination<PrivateIdentity, Input, Single> {
         } else {
             None
         };
-
-        let data_length = MIN_ANNOUNCE_DATA_LENGTH
-            + ratchet.map_or(0, |ratchet| ratchet.len())
-            + app_data.map_or(0, <[u8]>::len)
-            + ext.map_or(0, |ext| ext.len());
-        let size = ANNOUNCE_HEADER_LENGTH + data_length + ADDRESS_HASH_SIZE;
-        if size > MAX_ANNOUNCE_SIZE {
-            return Err(RnsError::AnnounceTooLarge { size, max: MAX_ANNOUNCE_SIZE });
-        }
 
         packet_data
             .chain_safe_write(self.desc.address_hash.as_slice())

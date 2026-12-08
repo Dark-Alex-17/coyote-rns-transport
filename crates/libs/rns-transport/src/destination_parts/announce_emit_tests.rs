@@ -255,6 +255,27 @@ fn oversize_announce_is_refused_before_signing() {
 }
 
 #[test]
+fn oversize_ratchet_announce_is_refused_before_rotating() {
+    let mut destination = pin_destination();
+    let temp = TempDir::new().expect("temp dir");
+    let path = temp.path().join("announce.ratchets");
+    destination.enable_ratchets(&path).expect("ratchets");
+    let persisted = std::fs::read(&path).expect("ratchet file");
+    let fits = vec![0x5A; FULL_APP_DATA_LENGTH - RATCHET_LENGTH];
+    let over = vec![0x5A; FULL_APP_DATA_LENGTH - RATCHET_LENGTH + 1];
+
+    assert!(matches!(
+        destination.announce(FixedRng::new(1), Some(&over)),
+        Err(RnsError::AnnounceTooLarge { size, .. }) if size == MAX_ANNOUNCE_SIZE + 1
+    ));
+    assert!(destination.ratchet_state.ratchets.is_empty());
+    assert_eq!(std::fs::read(&path).expect("ratchet file"), persisted);
+
+    destination.announce(FixedRng::new(1), Some(&fits)).expect("largest ratchet announce");
+    assert_eq!(destination.ratchet_state.ratchets.len(), 1);
+}
+
+#[test]
 fn stamp_block_counts_towards_the_size_limit() {
     let announce = announce_fixture();
     let mut destination = stamped_fixture_destination(&announce);
@@ -274,12 +295,18 @@ fn link_cost_is_clamped_to_the_link_cost_cap() {
     let mut destination = pin_destination();
     let cap = f64::from(LINK_COST_CAP);
 
-    for (cost, expected) in
-        [(-1.0, 0.0), (50.0, cap), (f64::INFINITY, cap), (f64::NEG_INFINITY, 0.0), (7.25, 7.25)]
-    {
+    for (cost, expected) in [
+        (-1.0, 0.0),
+        (50.0, cap),
+        (f64::INFINITY, cap),
+        (f64::NEG_INFINITY, 0.0),
+        (7.3, quantize_cost(7.3)),
+        (7.25, 7.25),
+    ] {
         destination.set_link_cost(cost).expect("finite or infinite cost");
         assert_eq!(destination.link_cost(), expected, "{cost}");
     }
+    assert_ne!(quantize_cost(7.3), 7.3, "7.3 is off the fixed-point grid");
 
     assert!(matches!(destination.set_link_cost(f64::NAN), Err(RnsError::InvalidArgument)));
     assert_eq!(destination.link_cost(), 7.25, "NaN leaves the cost unchanged");

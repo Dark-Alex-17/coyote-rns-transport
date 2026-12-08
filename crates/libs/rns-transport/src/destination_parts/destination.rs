@@ -223,6 +223,10 @@ impl Destination<PrivateIdentity, Input, Single> {
     /// Python's `Destination.announce(path_response=True)` does
     /// (`RNS/Destination.py:308-315`). Every other field is built the same
     /// way.
+    ///
+    /// # Errors
+    ///
+    /// The errors of [`Self::announce`].
     pub fn announce_with_context<R: CryptoRngCore + Copy>(
         &mut self,
         rng: R,
@@ -244,6 +248,12 @@ impl Destination<PrivateIdentity, Input, Single> {
         }
     }
 
+    /// The path response announce of [`Self::announce_with_context`], built fresh
+    /// every call.
+    ///
+    /// # Errors
+    ///
+    /// The errors of [`Self::announce`].
     pub fn path_response<R: CryptoRngCore + Copy>(
         &mut self,
         rng: R,
@@ -254,8 +264,11 @@ impl Destination<PrivateIdentity, Input, Single> {
 
     /// The path response announce of [`Self::announce_with_context`]. A `tag` answered
     /// within the last `PATH_RESPONSE_TAG_WINDOW` seconds gets the packet built then
-    /// (`RNS/Destination.py:339-346`), so only a tag not cached can fail, with the
-    /// errors of [`Self::announce`].
+    /// (`RNS/Destination.py:339-346`).
+    ///
+    /// # Errors
+    ///
+    /// The errors of [`Self::announce`], only when `tag` is not cached.
     pub fn path_response_with_tag<R: CryptoRngCore + Copy>(
         &mut self,
         rng: R,

@@ -122,8 +122,8 @@ impl AnnounceEmitter {
         }
     }
 
-    /// The destination's stamp, ground off the reactor and set on it unless it already
-    /// has one or no longer stamps.
+    /// The destination's stamp, loaded from the storage root or ground off the reactor
+    /// and stored there, and set on it unless it already has one or no longer stamps.
     #[deny(clippy::await_holding_invalid_type)]
     async fn ground_stamp(
         &self,
@@ -144,6 +144,9 @@ impl AnnounceEmitter {
                 destination.target_value(),
             )
         };
+        if let Some(stamp) = self.load_stored_stamp(destination, address, &material).await {
+            return Some(stamp);
+        }
         let (stamp, stamp_value) = self.grind(address, material, value, grind_cancel).await?;
         let stamp: AnnounceStamp = match stamp.try_into() {
             Ok(stamp) => stamp,
@@ -157,14 +160,15 @@ impl AnnounceEmitter {
                 return None;
             }
         };
-        let mut destination = destination.lock().await;
-        match destination.set_stamp(stamp) {
+        let set = destination.lock().await.set_stamp(stamp);
+        match set {
             Ok(()) => {
                 log::debug!(
                     "tp({}): generated stamp with value {stamp_value} dst={}",
                     self.name,
                     address.short()
                 );
+                self.store_stamp(address, stamp, stamp_value).await;
                 Some(stamp)
             }
             Err(error) => {

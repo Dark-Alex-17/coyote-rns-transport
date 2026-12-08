@@ -78,6 +78,7 @@ impl Transport {
         let cancel = CancellationToken::new();
         let name = config.name.clone();
         let stamp_policy = config.stamp_policy().clone();
+        let storage_path = config.storage_path.clone();
         let handler = Arc::new(Mutex::new(TransportHandler {
             config,
             iface_manager: iface_manager.clone(),
@@ -129,6 +130,7 @@ impl Transport {
             stamp_policy,
             grind,
             grind_permit_wait,
+            storage_path,
         ));
 
         let manage_task = {

@@ -20,11 +20,14 @@ impl Transport {
     ///
     /// One grind runs at a time across all destinations, in no guaranteed order, so the
     /// first announce of a destination can wait behind the grinds of others, each about
-    /// 2^25 hashes at the default value on the policy's worker threads. Stamps are not
-    /// persisted, so this repeats on every start. Registering an address again while its
-    /// grind runs joins that grind instead of starting another; the new handle takes the
-    /// stamp when one of its announces waits on that grind, and otherwise grinds anew on
-    /// its first announce.
+    /// 2^25 hashes at the default value on the policy's worker threads. Under a
+    /// [`TransportConfig::set_storage_path`] root a stamp found in
+    /// `<root>/stamps/<hex>.dstamp` that still reaches the target value is used instead
+    /// of a grind, and a ground stamp is written there, so a restart does not grind
+    /// again; without a root the grind repeats on every start. Registering an address
+    /// again while its grind runs joins that grind instead of starting another; the new
+    /// handle takes the stamp when one of its announces waits on that grind, and
+    /// otherwise grinds anew on its first announce.
     ///
     /// The grind ends when a stamp is set, when the transport stops or is dropped, or
     /// without a stamp when the grind fails, its task fails, it returns a stamp of the

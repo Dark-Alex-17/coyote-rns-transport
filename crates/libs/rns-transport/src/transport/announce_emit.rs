@@ -9,10 +9,14 @@ use crate::stamp::{generate_stamp, GrindError, GrindOptions, GrindOutcome, Stamp
 
 #[path = "announce_emit_parts/stamp_job.rs"]
 mod stamp_job;
+#[path = "announce_emit_parts/stamp_store.rs"]
+mod stamp_store;
 #[path = "announce_emit_parts/timebase.rs"]
 mod timebase;
 pub(super) use stamp_job::ANNOUNCE_GRIND_PERMIT_WAIT;
 use stamp_job::{JobState, PendingAnnounce, StampJob};
+#[cfg(test)]
+pub(super) use stamp_store::encode_stamp_file;
 #[cfg(test)]
 pub(super) use timebase::{timebase_gate, TimebaseGate};
 
@@ -52,6 +56,8 @@ pub(crate) struct AnnounceEmitter {
     grind_permit: Semaphore,
     /// How long a grind waits for `grind_permit` before it gives up without a stamp.
     grind_permit_wait: Duration,
+    /// The storage root stamps are loaded from and stored under, if any.
+    storage_path: Option<PathBuf>,
     jobs: std::sync::Mutex<HashMap<AddressHash, StampJob>>,
     deferred: std::sync::Mutex<HashSet<AddressHash>>,
     tasks: std::sync::Mutex<JoinSet<()>>,
@@ -112,6 +118,7 @@ impl AnnounceEmitter {
         policy: StampPolicy,
         grind: AnnounceGrind,
         grind_permit_wait: Duration,
+        storage_path: Option<PathBuf>,
     ) -> Self {
         Self {
             handler,
@@ -121,6 +128,7 @@ impl AnnounceEmitter {
             grind,
             grind_permit: Semaphore::new(1),
             grind_permit_wait,
+            storage_path,
             jobs: std::sync::Mutex::new(HashMap::new()),
             deferred: std::sync::Mutex::new(HashSet::new()),
             tasks: std::sync::Mutex::new(JoinSet::new()),

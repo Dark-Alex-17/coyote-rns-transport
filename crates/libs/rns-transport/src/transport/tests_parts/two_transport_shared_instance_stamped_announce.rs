@@ -183,6 +183,40 @@ async fn reconnect_reannounce_waits_for_the_stamp() {
     timeout(STOP_TIMEOUT, server.transport.stop()).await.expect("shared instance stop completes");
 }
 
+/// The counterpart of `reconnect_reannounce_waits_for_the_stamp`, which announces the
+/// same destination once its stamp is ready when it stays registered.
+#[tokio::test]
+#[deny(clippy::await_holding_invalid_type)]
+async fn reannounce_skips_a_destination_deregistered_during_its_stamp_wait() {
+    let gate = GatedGrind::default();
+    let transport = emitting_transport(
+        "stamped-reannounce-deregistered",
+        StampPolicy::python_1_6_2(),
+        gate.grind(),
+    );
+    let mut channel = capture_iface(&transport).await;
+    let destination = transport.register_destination(emit_fixture_destination()).await;
+    let address = destination.lock().await.desc.address_hash;
+    gate.wait_for_calls(1).await;
+
+    let reannounce = transport.announce_destinations_to_shared_instance();
+    tokio::pin!(reannounce);
+    assert!(
+        timeout(Duration::from_millis(300), &mut reannounce).await.is_err(),
+        "the re-announce waits for the stamp"
+    );
+    assert!(transport.deregister_destination(&address).await);
+    gate.release();
+
+    let announced = timeout(EMIT_WAIT, reannounce).await.expect("the re-announce returns");
+    assert_eq!(announced, 0, "the deregistered destination is skipped");
+    assert!(
+        next_announce_of(&mut channel, address, Duration::from_millis(500)).await.is_none(),
+        "the deregistered destination is not announced"
+    );
+    timeout(STOP_TIMEOUT, transport.stop()).await.expect("transport stop completes");
+}
+
 #[tokio::test]
 #[deny(clippy::await_holding_invalid_type)]
 async fn shared_instance_announce_logs_stamp_unavailable_at_debug() {

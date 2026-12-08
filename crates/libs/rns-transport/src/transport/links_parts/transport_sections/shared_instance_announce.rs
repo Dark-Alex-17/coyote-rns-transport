@@ -210,6 +210,7 @@ pub(crate) async fn announce_all_destinations_as_path_response(
     };
     let mut announced = 0;
     let mut waits = JoinSet::new();
+    let mut waiting = std::collections::HashMap::new();
     for (address_hash, destination) in destinations {
         match logged_stamp_wait(emitter, &destination, address_hash).await {
             None => {
@@ -218,7 +219,9 @@ pub(crate) async fn announce_all_destinations_as_path_response(
                 );
             }
             Some(wait) => {
-                waits.spawn(async move { (address_hash, destination, wait.finished().await) });
+                let task = waits
+                    .spawn(async move { (address_hash, destination, wait.finished().await) });
+                waiting.insert(task.id(), address_hash);
             }
         }
     }
@@ -231,8 +234,11 @@ pub(crate) async fn announce_all_destinations_as_path_response(
                 );
             }
             Err(error) => {
+                let destination = waiting
+                    .get(&error.id())
+                    .map_or_else(|| "<unknown>".to_string(), AddressHash::short);
                 log::warn!(
-                    "tp({}): path-response stamp wait did not finish cleanly: {error}",
+                    "tp({}): path-response stamp wait dst={destination} did not finish cleanly: {error}",
                     name
                 );
             }

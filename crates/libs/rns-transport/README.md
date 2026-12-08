@@ -1495,10 +1495,18 @@ announced one, anywhere in `0.0..=100.0` (`STAMP_COST_CAP`); a caller grinding
 a link request stamp for the destination clamps it to `LINK_COST_CAP` first.
 
 `TransportConfig::set_storage_path` takes the Reticulum storage root, the
-directory Python calls `storage`. Stamps belong at
-`<root>/stamps/<hex>.dstamp`, where a Python instance sharing the root finds
-them; with no root set they stay in memory. The storage path is stored only
-in this release: nothing reads or writes stamps there yet.
+directory Python calls `storage`. A destination's announce stamp is loaded
+from `<root>/stamps/<hex>.dstamp` before a grind and written there after one,
+in the file format of Python 1.6.2 (`RNS/Stamps.py:961-1023`, at RNS 1.6.2,
+commit `88bbf939`), so a Python instance sharing the root finds it; with no
+root set stamps stay in memory. A file that is unreadable, has another
+version or holds a stamp below the destination's target value is logged and
+replaced by the next ground stamp. The root argument of
+`Transport::persist_data`, `restore_packet_hashlist` and
+`restore_reticulum_path_table`, and the directory of
+`TransportConfig::set_ratchet_store_path`, are independent of the storage
+root and never derived from it; pass the same root to `persist_data` for a
+layout shared with Python.
 
 `StampPolicy::default()` is `python_1_6_2()`, except in this crate's unit
 tests and in builds with the `test-harness-legacy-stamps` feature, where it is
@@ -1857,9 +1865,25 @@ parity ledger; the `docs/status/*` matrices are not updated per fork task.
   and refuses an oversize one (`RNS/Destination.py:366-375`,
   `RNS/Packet.py:240-243`, at RNS 1.6.2, commit `88bbf939`).
 - A transport whose policy emits starts grinding a destination's announce
-  stamp when the destination is registered. Python loads a stored stamp
-  when the destination is built and grinds only for its first announce
+  stamp when the destination is registered, loading a stored stamp just
+  before the grind. Python loads a stored stamp when the destination is
+  built and grinds only for its first announce
   (`RNS/Destination.py:211-216`, `:313-317`, at RNS 1.6.2, commit
+  `88bbf939`).
+- A ground stamp is written to the storage root only when the destination
+  accepts it as its stamp. Python stores every ground stamp
+  (`RNS/Destination.py:282`, at RNS 1.6.2, commit `88bbf939`).
+- A stored stamp file that is discarded is logged at warn. Python drops a
+  file with another version silently and one whose stamp has the wrong
+  length or a value below the required one at debug
+  (`RNS/Stamps.py:1005-1016`, at RNS 1.6.2, commit `88bbf939`).
+- A stored stamp file whose `v` is not an integer, or whose `stamp` is not
+  msgpack bin, is unreadable and logged at warn. Python compares `v` by
+  value and drops a non-bytes stamp at debug (`RNS/Stamps.py:1005-1010`, at
+  RNS 1.6.2, commit `88bbf939`).
+- Ratchets are not derived from the storage root: they persist only where
+  `TransportConfig::set_ratchet_store_path` points. Python keeps them under
+  `<storage>/ratchets` (`RNS/Identity.py:563-578`, at RNS 1.6.2, commit
   `88bbf939`).
 - The same-second announce throttle is checked once the stamp is ready,
   when the announce is built. Python checks it before the announce is
@@ -1896,9 +1920,6 @@ parity ledger; the `docs/status/*` matrices are not updated per fork task.
   starts a new grind. Python's single stamper works through its queue with
   no such bound (`RNS/Transport.py:1551-1563`, at RNS 1.6.2, commit
   `88bbf939`).
-- Announce stamps are held in memory only, so every process start grinds
-  them again. Python stores a ground stamp and loads it before grinding
-  (`RNS/Destination.py:271`, at RNS 1.6.2, commit `88bbf939`).
 
 Not divergences:
 

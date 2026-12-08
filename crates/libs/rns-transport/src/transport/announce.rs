@@ -63,13 +63,10 @@ pub(super) async fn admit_announce_before_queue(
 ) -> bool {
     let key = InvalidAnnounceKey::of(packet);
     let (stamp_policy, iface_manager, cached) = admission_context(handler_arc, &key).await;
+    // A replay of a cached invalid announce is dropped without a protocol violation, as
+    // Python's cache hit returns with no penalty (`RNS/Identity.py:757-778`), so a flood
+    // of one bad packet counts against its interface once.
     if let Some(reason) = cached {
-        if reason == InvalidAnnounce::Invalid {
-            iface_manager
-                .lock()
-                .await
-                .record_protocol_violation(iface, "invalid announce signature");
-        }
         log::debug!(
             "dropping cached invalid announce iface={} dst={} reason={reason:?}",
             iface,

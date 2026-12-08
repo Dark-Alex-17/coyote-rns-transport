@@ -353,7 +353,22 @@ async fn a_ratchet_flag_flip_forgery_does_not_poison_the_genuine_announce() {
     assert_eq!(protocol_violations(&transport, iface).await, 1);
     assert!(admit_before_queue(&transport, iface, &genuine).await, "the genuine announce");
     assert!(!admit_before_queue(&transport, iface, &forged).await);
-    assert_eq!(protocol_violations(&transport, iface).await, 2, "a cached forgery still counts");
+    assert_eq!(protocol_violations(&transport, iface).await, 1, "a cached forgery counts once");
+}
+
+#[tokio::test]
+async fn replays_of_a_bad_signature_record_one_protocol_violation() {
+    let (transport, iface) = stamp_policy_transport(StampPolicy::python_1_6_2()).await;
+    let (case, _) = stamp_fixture_announce("stamped");
+    let mut raw = stamp_fixture_hex(&case["raw"]);
+    let last = raw.len() - 1;
+    raw[last] ^= 0x01;
+    let tampered = Packet::from_bytes(&raw).expect("still a packet");
+
+    for _ in 0..3 {
+        assert!(!admit_before_queue(&transport, iface, &tampered).await);
+    }
+    assert_eq!(protocol_violations(&transport, iface).await, 1, "only the validation counts");
 }
 
 #[tokio::test]

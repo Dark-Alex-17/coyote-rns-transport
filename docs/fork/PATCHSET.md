@@ -38,7 +38,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 `fa7ae9a1`, `f077dfac`, `3a19aec7`, `fb6ac7d3`, `e0830697`, `2be1864d`,
 `0556922b` and `9eb87c99`. The `announce receive` patch is fork commits
 `428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b`, `ee251ad7` and
-`45951ffd`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7` and `a3b8a09f`.
+`45951ffd`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c` and `02dd2e27`.
 
 | File | Patch |
 | --- | --- |
@@ -506,8 +506,9 @@ encoder, and `stamp` exports `DESTINATION_VALUE` and `DEFAULT_LINK_COST`.
 With `emit_stamp` on and no stamp, `announce`, `announce_with_context`,
 `path_response` and a `path_response_with_tag` not answered from its tag
 cache return the new `RnsError::StampUnavailable`; nothing grinds or emits
-stamps yet, the
-transport keeps `emit_stamp` off. Every announce is held to the HEADER_1
+stamps in this patch, the
+transport keeps `emit_stamp` off; R7 adds the transport's grind. Every
+announce is held to the HEADER_1
 size check of `RNS/Packet.py:240-243` before drawing randomness or rotating
 a ratchet, refused with the new
 `RnsError::AnnounceTooLarge` above Python's 500-byte MTU with a transport
@@ -558,7 +559,8 @@ which `rns-embedded-mininode` uses, has neither the stamp block nor the size
 check, so an announce built there is never stamped and an oversize one is
 built as before; the crate README's divergence register records it.
 
-Fork commits `d32b35b1`, `c0b623d6`, `124e93e7` and `a3b8a09f`: R7, announce
+Fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c` and
+`02dd2e27`: R7, announce
 emit transport. The transport grinds and sends the announce stamps of R6
 (`RNS/Destination.py:268-321`, `RNS/Transport.py:107-117`, `:1520-1563` at
 Python Reticulum commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`). First,
@@ -603,7 +605,16 @@ a hand-built stamp block, the inbound flood of
 since the throttle would drop most of them, and three reconnect fixtures
 fill the consumer's new field. Commit `a3b8a09f` returns `try_send_announce`
 to `src/transport/core.rs`, where the fork lint discipline contract looks
-for its guard-lint denial.
+for its guard-lint denial. Commit `32462e7c` grinds only when the policy
+emits, so under `StampPolicy::disabled()` a destination set to stamp without
+a stamp fails with `StampUnavailable` at once; clears a deferred announce's
+mark even when its task is dropped before it runs; holds the real grind of
+`tests/rns_1_6_2_stamps_parts/announce_emit_transport.rs` under the timing
+lock of `tests/rns_1_6_2_stamps.rs`; and adds tests of the single grind
+permit across destinations and of the disabled policy grinding nothing.
+Commit `02dd2e27` documents in the README and CHANGELOG how a grind ends
+without a stamp: it is not retried, deregistering does not cancel it, and a
+raised target value can drop a stamp the caller set.
 
 ## 0.18.5 (upstream 0.14.0)
 

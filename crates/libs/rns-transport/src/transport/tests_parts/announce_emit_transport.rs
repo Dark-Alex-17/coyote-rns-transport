@@ -166,7 +166,6 @@ async fn dropped_send_announce_future_still_caches_the_stamp_and_sends() {
 }
 
 #[tokio::test]
-#[deny(clippy::await_holding_invalid_type)]
 async fn dropped_try_send_announce_future_without_a_grind_still_sends() {
     let transport = emitting_transport(
         "emit-dropped-unstamped",
@@ -176,6 +175,7 @@ async fn dropped_try_send_announce_future_without_a_grind_still_sends() {
     let mut channel = capture_iface(&transport).await;
     let destination = transport.register_destination(emit_fixture_destination()).await;
 
+    // Holding the handler across the await is the point: the send blocks on it.
     let handler = transport.handler.lock().await;
     let waited =
         timeout(Duration::from_millis(50), transport.try_send_announce(&destination, None)).await;

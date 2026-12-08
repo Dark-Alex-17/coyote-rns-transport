@@ -7,9 +7,29 @@
 async fn an_invalid_stamp_file_is_discarded_reground_and_overwritten() {
     install_test_logger();
     let fixture_stamp = stamp_fixture_hex(&dstamp_fixture()["stamp"]);
-    let cases: [(&str, Vec<u8>, &str); 4] = [
+    let stamp = rmpv::Value::Binary(fixture_stamp.clone());
+    let mut oversize = stamp_file_bytes(1, &[0; 14]);
+    oversize.resize(1025, 0);
+    let cases: [(&str, Vec<u8>, &str); 9] = [
         ("stamp-store-garbage", b"\xc1not msgpack".to_vec(), "unreadable"),
         ("stamp-store-v2", stamp_file_bytes(2, &fixture_stamp), "version 2"),
+        (
+            "stamp-store-no-v",
+            msgpack_bytes(&rmpv::Value::Map(vec![("stamp".into(), stamp.clone())])),
+            "no version",
+        ),
+        (
+            "stamp-store-no-stamp",
+            msgpack_bytes(&rmpv::Value::Map(vec![("v".into(), 1.into())])),
+            "unreadable: no stamp",
+        ),
+        (
+            "stamp-store-array",
+            msgpack_bytes(&rmpv::Value::Array(vec![1.into(), stamp])),
+            "unreadable: not a msgpack map",
+        ),
+        ("stamp-store-empty", Vec::new(), "unreadable: not a msgpack map"),
+        ("stamp-store-oversize", oversize, "1025 bytes"),
         ("stamp-store-short", stamp_file_bytes(1, &fixture_stamp[..13]), "13 bytes"),
         ("stamp-store-below", stamp_file_bytes(1, &[0; 14]), "below"),
     ];

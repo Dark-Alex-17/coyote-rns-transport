@@ -29,14 +29,17 @@ fn write_stamp_file(root: &std::path::Path, bytes: &[u8]) {
 
 /// A Python-layout stamp file with the given version and stamp bytes.
 fn stamp_file_bytes(v: i64, stamp: &[u8]) -> Vec<u8> {
-    let entry = rmpv::Value::Map(vec![
+    msgpack_bytes(&rmpv::Value::Map(vec![
         ("v".into(), v.into()),
         ("stamp".into(), rmpv::Value::Binary(stamp.to_vec())),
         ("value".into(), 25.0.into()),
         ("generated".into(), 1_765_000_000.0.into()),
-    ]);
+    ]))
+}
+
+fn msgpack_bytes(value: &rmpv::Value) -> Vec<u8> {
     let mut bytes = Vec::new();
-    rmpv::encode::write_value(&mut bytes, &entry).expect("msgpack");
+    rmpv::encode::write_value(&mut bytes, value).expect("msgpack");
     bytes
 }
 
@@ -111,6 +114,7 @@ async fn a_python_written_stamp_file_is_adopted_without_a_grind() {
     assert_eq!(stamp_value_of(&packet), dstamp_fixture()["loaded_value"].as_f64());
 
     assert_eq!(gate.calls(), 0, "the stored stamp spares the grind");
+    transport.stop().await;
     assert_eq!(std::fs::read(stamp_file_path(root.path())).expect("stamp file"), file);
     let records = stamp_store_records_for(name);
     assert!(
@@ -118,7 +122,6 @@ async fn a_python_written_stamp_file_is_adopted_without_a_grind() {
             && records.iter().any(|(_, record)| record.contains("loaded")),
         "{records:?}"
     );
-    transport.stop().await;
 }
 
 #[test]

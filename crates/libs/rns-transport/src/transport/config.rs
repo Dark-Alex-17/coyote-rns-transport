@@ -120,9 +120,9 @@ impl TransportConfig {
     /// Sets the Reticulum storage root. The transport reads and writes the announce
     /// stamps of its destinations at `<root>/stamps/<hex>.dstamp`, in the file format of
     /// Python Reticulum 1.6.2, so a Python instance sharing the root finds them too. A
-    /// file that does not decode, has another version or holds a stamp that no longer
-    /// reaches the target value is logged and replaced with a newly ground stamp. With no
-    /// root, stamps stay in memory.
+    /// file that does not decode, has another version, holds a stamp that is not 14 bytes
+    /// or one that no longer reaches the target value is logged and replaced with a newly
+    /// ground stamp. With no root, stamps stay in memory.
     ///
     /// Only stamps are kept here. The root argument of [`Transport::persist_data`] and the
     /// directory of [`Self::set_ratchet_store_path`] are independent of it and are not

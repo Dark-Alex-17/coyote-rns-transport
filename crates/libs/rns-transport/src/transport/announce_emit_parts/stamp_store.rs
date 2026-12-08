@@ -1,5 +1,5 @@
 use std::fmt;
-use std::io;
+use std::io::{self, Read};
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -10,6 +10,10 @@ use crate::stamp::stamp_value;
 
 /// `STAMP_FILE_VERSION`, `RNS/Stamps.py:962`.
 const STAMP_FILE_VERSION: u8 = 1;
+
+/// The largest stamp file read. Python's file is 60 bytes; a larger one is not read
+/// into memory.
+const MAX_STAMP_FILE_BYTES: u64 = 1024;
 
 /// A stamp file as Python writes it (`RNS/Stamps.py:987-988`), fields in its key order.
 #[derive(Serialize)]
@@ -30,12 +34,13 @@ struct StoredStampFile {
 }
 
 /// Why a stamp file was not adopted. Python drops a wrong version silently and a bad
-/// stamp at debug (`RNS/Stamps.py:1005-1016`); here each is a warning, since the file is
-/// overwritten.
+/// stamp at debug (`RNS/Stamps.py:1005-1016`); here each is a warning, since a newly
+/// ground stamp replaces the file.
 enum Discard {
     Version(Option<i64>),
     Length(usize),
-    /// Undecodable, missing its stamp, or an I/O error other than a missing file.
+    /// Too large, not a msgpack map, missing its stamp, or an I/O error other than a
+    /// missing file.
     Unreadable(String),
     Below {
         value: f64,
@@ -46,10 +51,7 @@ enum Discard {
 impl fmt::Display for Discard {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Version(Some(v)) => write!(
-                f,
-                "file version {v} is not {STAMP_FILE_VERSION}, overwriting it with a version {STAMP_FILE_VERSION} file"
-            ),
+            Self::Version(Some(v)) => write!(f, "file version {v} is not {STAMP_FILE_VERSION}"),
             Self::Version(None) => write!(f, "file has no version"),
             Self::Length(len) => {
                 write!(f, "stamp is {len} bytes, not {}", StampLength::Network.bytes())
@@ -83,12 +85,43 @@ fn stamp_file_path(root: &Path, address: AddressHash) -> PathBuf {
     root.join("stamps").join(format!("{}.dstamp", address.to_hex_string()))
 }
 
-fn read_stamp_file(path: &Path) -> Loaded {
-    let bytes = match std::fs::read(path) {
-        Ok(bytes) => bytes,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Loaded::Absent,
-        Err(error) => return Loaded::Discarded(Discard::Unreadable(error.to_string())),
+/// The file's bytes, refused past `MAX_STAMP_FILE_BYTES`. The length is checked on the
+/// open handle and the read is bounded too, so a file that grows meanwhile is still
+/// not read past the cap.
+fn read_capped(path: &Path) -> Result<Vec<u8>, Loaded> {
+    let failed = |error: io::Error| match error.kind() {
+        io::ErrorKind::NotFound => Loaded::Absent,
+        _ => Loaded::Discarded(Discard::Unreadable(error.to_string())),
     };
+    let file = std::fs::File::open(path).map_err(failed)?;
+    let len = file.metadata().map_err(failed)?.len();
+    if len > MAX_STAMP_FILE_BYTES {
+        return Err(Loaded::Discarded(Discard::Unreadable(format!(
+            "file is {len} bytes, over the {MAX_STAMP_FILE_BYTES} byte limit"
+        ))));
+    }
+    let mut bytes = Vec::new();
+    file.take(MAX_STAMP_FILE_BYTES).read_to_end(&mut bytes).map_err(failed)?;
+    Ok(bytes)
+}
+
+/// rmp_serde also decodes a struct from a msgpack array; Python's `entry.get` fails on
+/// anything but a map (`RNS/Stamps.py:1005`), so only a map is accepted.
+fn is_msgpack_map(bytes: &[u8]) -> bool {
+    matches!(
+        bytes.first().copied().map(rmp::Marker::from_u8),
+        Some(rmp::Marker::FixMap(_) | rmp::Marker::Map16 | rmp::Marker::Map32)
+    )
+}
+
+fn read_stamp_file(path: &Path) -> Loaded {
+    let bytes = match read_capped(path) {
+        Ok(bytes) => bytes,
+        Err(loaded) => return loaded,
+    };
+    if !is_msgpack_map(&bytes) {
+        return Loaded::Discarded(Discard::Unreadable("not a msgpack map".to_owned()));
+    }
     let stored: StoredStampFile = match rmp_serde::from_slice(&bytes) {
         Ok(stored) => stored,
         Err(error) => return Loaded::Discarded(Discard::Unreadable(error.to_string())),

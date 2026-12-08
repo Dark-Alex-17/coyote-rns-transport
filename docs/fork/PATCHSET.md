@@ -503,7 +503,8 @@ path response in `handle_decoded_path_request`
 (`src/transport/path.rs`), which upstream builds with
 `.expect("valid path response")`, now goes through
 `send_local_path_response` in `src/transport/path_parts/local_path_response.rs`,
-which logs the build error at warn and sends nothing, so a peer's path
+which logs the build error (at debug for `StampUnavailable`, at warn for any
+other) and sends nothing, so a peer's path
 request for a stampless emitting destination or one whose app data from
 `set_destination_announce_app_data` is oversize no longer panics the
 transport; `transport/tests_parts/path_request_emit_refusal.rs` pins both

@@ -48,7 +48,9 @@ pub enum RnsError {
     #[error("announce stamp unavailable")]
     StampUnavailable,
     /// `Destination::set_stamp` was given a stamp that is not valid for the
-    /// destination's stamp material at its target value (`RNS/Destination.py:268-270`).
+    /// destination's stamp material at its target value (`Destination.stamp_material`
+    /// and `target_value`, `RNS/Destination.py:399-407`). Python grinds its own stamp and
+    /// has no such refusal.
     #[error("announce stamp is not valid at the destination's target value")]
     InvalidStamp,
     /// An announce whose packet, once a transport inserts its 16-byte id, would be

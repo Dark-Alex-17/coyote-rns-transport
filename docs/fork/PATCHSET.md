@@ -38,7 +38,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 `fa7ae9a1`, `f077dfac`, `3a19aec7`, `fb6ac7d3`, `e0830697`, `2be1864d`,
 `0556922b` and `9eb87c99`. The `announce receive` patch is fork commits
 `428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b`, `ee251ad7` and
-`45951ffd`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6` and `124e93e7`.
+`45951ffd`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7` and `a3b8a09f`.
 
 | File | Patch |
 | --- | --- |
@@ -557,6 +557,53 @@ builder of `announce` (`crates/libs/rns-core/src/destination_parts/module_core.r
 which `rns-embedded-mininode` uses, has neither the stamp block nor the size
 check, so an announce built there is never stamped and an oversize one is
 built as before; the crate README's divergence register records it.
+
+Fork commits `d32b35b1`, `c0b623d6`, `124e93e7` and `a3b8a09f`: R7, announce
+emit transport. The transport grinds and sends the announce stamps of R6
+(`RNS/Destination.py:268-321`, `RNS/Transport.py:107-117`, `:1520-1563` at
+Python Reticulum commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`). First,
+with no behaviour change, `src/transport/announce.rs` is split: the relayed
+copies for local clients and waiting discovery requesters move to
+`src/transport/announce_parts/relay_copies.rs`, built by one helper, and the
+retransmit tick to `src/transport/announce_parts/retransmit.rs`. The new
+`AnnounceEmitter` in `src/transport/announce_emit.rs`, with
+`announce_emit_parts/stamp_job.rs` and `announce_emit_parts/timebase.rs`, is
+a `Transport` field built in `Transport::new`, which now delegates to a
+crate-private `with_announce_grind` so tests inject a grind function. When
+the transport's `StampPolicy::emits()`, `register_destination` and
+`add_destination` (moved from `close_channel.rs` to
+`links_parts/transport_sections/register_destination.rs`), `send_announce`
+(moved to `core_parts/announce_send.rs`) and `try_send_announce` turn
+`emit_stamp` on and raise the target value to the policy's; registration
+starts the grind in the background. One grind runs at a time, on the
+blocking pool, and `Transport::stop` or dropping the transport cancels it;
+`stop` joins the emitter's tasks within its budget. `send_announce`,
+`try_send_announce`, the shared-instance client's 250 ms registration
+announce and `announce_destinations_to_shared_instance` wait for the stamp;
+a dropped caller future leaves the announce with the grind, which still
+sets the stamp and sends it, and only the latest of several waiting
+announces is sent. `announce_destination_as_path_response` and
+`announce_all_destinations_as_path_response` take the emitter instead of
+the handler, and `SharedInstanceReconnectConsumer` carries it; their
+`StampUnavailable` failures log at debug instead of warn. The same-second
+throttle of `RNS/Destination.py:299-311` defers an announce built in the
+second of the destination's last one by 2.5 s and drops another while one
+is deferred with the new `RnsError::AnnounceThrottled`; path responses are
+exempt but `SingleInputDestination` records their timebase too. Upstream
+sites: `send_announce` and `try_send_announce` in `src/transport/core.rs`,
+which upstream build and send at once. Tests:
+`transport/tests_parts/announce_emit_transport.rs` and
+`transport/tests_parts/two_transport_shared_instance_stamped_announce.rs`
+use an injected grind returning the fixture stamp, and
+`tests/rns_1_6_2_stamps_parts/announce_emit_transport.rs` runs the one real
+grind between two transports on the Python 1.6.2 policy over TCP loopback.
+`announce_stamp_enforcement.rs` turns emission off for the test that sends
+a hand-built stamp block, the inbound flood of
+`two_transport_loopback_lifecycle_probe.rs` sends built announces directly
+since the throttle would drop most of them, and three reconnect fixtures
+fill the consumer's new field. Commit `a3b8a09f` returns `try_send_announce`
+to `src/transport/core.rs`, where the fork lint discipline contract looks
+for its guard-lint denial.
 
 ## 0.18.5 (upstream 0.14.0)
 

@@ -38,7 +38,8 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 `fa7ae9a1`, `f077dfac`, `3a19aec7`, `fb6ac7d3`, `e0830697`, `2be1864d`,
 `0556922b` and `9eb87c99`. The `announce receive` patch is fork commits
 `428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b`, `ee251ad7`,
-`45951ffd`, `da14fdae`, `3b06bd0f` and `ca3fe65c`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`, `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964` and `6fdba46b`. The `connect cancel test` patch is fork commit `ab4cdb12`.
+`45951ffd`, `da14fdae`, `3b06bd0f`, `ca3fe65c`, `2c205cae`, `ec77a9ba`,
+`b50359f4` and `b57d7f55`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`, `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`, `66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55` and `ef7f5607`. The `connect cancel test` patch is fork commits `ab4cdb12`, `bf10de3b` and `b50359f4`.
 
 | File | Patch |
 | --- | --- |
@@ -65,12 +66,12 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/apps/rns-tools/src/bin/independent_interop_node/mod.rs` | announce emit transport |
 | `crates/apps/rns-tools/src/bin/independent_interop_node/model.rs` | stamp policy |
 | `crates/apps/rns-tools/src/bin/independent_interop_node/node.rs` | stamp policy, announce emit transport |
-| `crates/apps/rns-tools/src/bin/rncp_parts/network.rs` | stamp policy |
+| `crates/apps/rns-tools/src/bin/rncp_parts/network.rs` | stamp policy, announce emit transport |
 | `crates/apps/rns-tools/src/bin/rngit_parts/native_client.rs` | stamp policy |
-| `crates/apps/rns-tools/src/bin/rngit_parts/network.rs` | stamp policy |
+| `crates/apps/rns-tools/src/bin/rngit_parts/network.rs` | stamp policy, announce emit transport |
 | `crates/apps/rns-tools/src/bin/rngit_parts/network_identity.rs` | stamp policy |
 | `crates/apps/rns-tools/src/bin/rngit_parts/periodic_cleanup_tests.rs` | stamp policy |
-| `crates/apps/rns-tools/src/bin/rnsh_parts/network.rs` | stamp policy |
+| `crates/apps/rns-tools/src/bin/rnsh_parts/network.rs` | stamp policy, announce emit transport |
 | `crates/libs/lxmf-runtime/Cargo.toml` | stamp policy |
 | `crates/libs/lxmf-runtime/examples/in_process_sdk_benchmark.rs` | stamp policy |
 | `crates/libs/lxmf-runtime/src/tests.rs` | stamp policy |
@@ -409,7 +410,7 @@ release-docs contracts` step of `.github/workflows/ci.yml` and
 `.github/workflows/ci-full.yml` runs `stamp_policy_pins` and
 `stamp_policy_legacy_feature`.
 
-Fork commits `428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b`, `ee251ad7`, `45951ffd`, `da14fdae`, `3b06bd0f` and `ca3fe65c`: R5, announce receive.
+Fork commits `428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b`, `ee251ad7`, `45951ffd`, `da14fdae`, `3b06bd0f`, `ca3fe65c`, `2c205cae`, `ec77a9ba`, `b50359f4` and `b57d7f55`: R5, announce receive.
 Received RNS 1.6.2 announce stamps (`RNS/Identity.py:840-897` at Python
 Reticulum commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`): the 18-byte
 block at the end of the app data is decoded, its stamp checked at the
@@ -525,6 +526,27 @@ announced costs stay bounded by the known destinations through
 `handle_cleanup`, and states in the `Transport::remote_link_cost` rustdoc,
 the `remote_link_costs` field doc in `src/transport/mod.rs` and the README
 that a cost lasts until `deregister_destination`.
+Commit `2c205cae` moves the fixture generator's `_remember_ratchet` no-op
+into the `ratchets_not_stored` context manager, which generation and
+`validate_received`, and so `--verify`, share, so verifying a ratcheted
+announce no longer writes `/ratchets` (`RNS/Identity.py:734`); `--check`
+output is unchanged.
+Commit `ec77a9ba` has `InvalidAnnounceCache::rejection` leave an
+insufficient-stamp entry whose value meets the cost in place, so the
+`forget` after validation drops it (`RNS/Identity.py:700`) and a re-check
+that fails again keeps the entry's eviction position. Its rustdoc notes
+that with the policy cost fixed per transport the re-check happens only if
+the required cost drops, and `announce_stamp_enforcement.rs` runs the case
+through `admit_announce_before_queue`.
+Commit `b50359f4` rewraps `remote_link_cost_retention.rs` and
+`announce_stamp_enforcement.rs` to 100 columns; its other files are under
+R7 and R8.
+Commit `b57d7f55` restores in the README divergence register and the
+`remote_link_costs` field doc that a cost lasts until
+`deregister_destination` unless a later announce clears it, bounds the
+costs in the `Transport::remote_link_cost` rustdoc by the destinations with
+a path or an output destination, and adds `ratcheted-stamped` to the
+zero-cost check of `announce_receive.rs`; its stamper cite is under R7.
 
 Fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`: R6, announce emit.
 RNS 1.6.2 announce stamps on the sending destination
@@ -605,7 +627,8 @@ built as before; the crate README's divergence register records it.
 
 Fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`,
 `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`,
-`9e68211b`, `5b4d83ca`, `810d3146`, `aab75964` and `6fdba46b`:
+`9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`,
+`66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55` and `ef7f5607`:
 R7, announce emit transport. The transport grinds and sends the announce
 stamps of R6
 (`RNS/Destination.py:268-321`, `RNS/Transport.py:107-117`, `:1520-1563` at
@@ -726,7 +749,8 @@ destinations that need no grind first and wait on the others in a
 `registered_app_data`, which the registration announce now also runs after
 its stamp wait, skipping a destination deregistered meanwhile at debug;
 `two_transport_shared_instance_stamped_announce.rs` pins both and the
-README divergence register records them (`RNS/Transport.py:3405-3406`).
+README divergence register records them (`RNS/Transport.py:3405-3406` at
+RNS 1.6.2).
 Commit `aab75964` bounds a grind's wait for the grind permit with
 `ANNOUNCE_GRIND_PERMIT_WAIT` (300 s) in `announce_emit_parts/stamp_job.rs`,
 passed to `AnnounceEmitter::new` from `src/transport/core.rs` through the
@@ -752,8 +776,40 @@ rns-tools interop node's `announce` call moves from
 `independent_interop_node/node.rs` to `independent_interop_node/announce.rs`,
 waits at most 5 s and replies with a `queued`, `throttled` or `pending`
 status beside `announced`.
+Commit `dfdf367c` has `AnnounceEmitter::announce` send an announce that
+needs no grind from a task in the emitter's task set with a oneshot reply,
+as the grind path does, so a caller that drops the future, such as one of
+those bounded waits, no longer cancels an announce whose timebase has
+already advanced; `announce_emit_transport.rs` pins it. The
+`try_send_announce` rustdoc, the README and both app waits say so, the
+pending outcome is logged and replied as not known yet, the interop wait
+drops to 3 s under the 5 s socket timeout of `RustProbe` in
+`tools/scripts/independent_interop_support.py`, and the README migration
+advice names `StampPolicy::python_1_6_2().with_emit(false)` beside
+`StampPolicy::disabled()`.
+Commit `66740fc6` has the announce timers of
+`crates/apps/rns-tools/src/bin/rncp_parts/network.rs`,
+`rngit_parts/network.rs` and `rnsh_parts/network.rs` log
+`AnnounceThrottled` at debug instead of reporting the announce as not sent.
+Commit `bf10de3b` has the permit-wait test of `announce_emit_seam.rs` wait
+for the held grind's job to end before it announces again, and the
+deregistration test of `two_transport_shared_instance_stamped_announce.rs`
+poll for the stamp-wait record instead of sleeping and bound its stop; its
+connect-cancel change is under R8.
+Commit `b50359f4` has `log_shared_instance_announce_unsent` in
+`shared_instance_announce.rs` log `AnnounceThrottled` at debug, and
+rewraps that file, `announce_app_data_budget.rs`, `announce_emit_seam.rs`
+and `two_transport_shared_instance_stamped_announce.rs` to 100 columns.
+Commit `b57d7f55` cites Python's stamper as `RNS/Transport.py:1551-1563`,
+its definition at RNS 1.6.2, in `announce_emit.rs`,
+`announce_emit_parts/stamp_job.rs` and the README.
+Commit `ef7f5607` drops the guard-across-await deny from
+`dropped_try_send_announce_future_without_a_grind_still_sends` in
+`announce_emit_transport.rs`, which holds the handler guard on purpose, as
+the path request test of `announce_emit_throttle.rs` does.
 
-Fork commit `ab4cdb12`: R8, connect cancel test. Test only, no library
+Fork commits `ab4cdb12`, `bf10de3b` and `b50359f4`: R8, connect cancel
+test. Test only, no library
 change. `transport_stop_cancels_a_client_connect_still_in_flight` in
 `crates/libs/rns-transport/src/transport/tests_parts/tcp_connect_cancel.rs`
 no longer depends on `192.0.2.1` staying unroutable, which a sandbox may
@@ -761,6 +817,10 @@ route: it connects to a loopback listener whose accept queue it fills, or,
 where the kernel resets a connect to a full queue as macOS does, to
 `127.0.0.2`, and probes the endpoint to leave a connect unanswered before
 the test uses it.
+Commit `bf10de3b` also falls back on `127.0.0.2` when a filler connect is
+refused, as Windows and the BSDs may do for a full queue, and documents
+that the fallback covers a queue that never fills; `b50359f4` rewraps the
+file.
 
 ## 0.18.5 (upstream 0.14.0)
 

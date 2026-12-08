@@ -87,14 +87,14 @@ Removed) bullet of its own, marked as such.
   Registering grinds a missing stamp in the background
   (`RNS/Destination.py:268-286`), on the blocking thread pool and never on
   an async worker, one grind at a time across destinations
-  (`RNS/Transport.py:1520-1526`, `:1550-1563`) with `max_workers()` threads
+  (`RNS/Transport.py:1520-1526`, `:1551-1563`) with `max_workers()` threads
   and in no guaranteed order, so the first announce of a destination can
   wait behind the grinds of other destinations, each about 2^25 hashes at the
   default value; stamps are not persisted, so this repeats on every start.
   A grind waits at most 300 s for the grinds ahead of it; past that it is
   not started, a warning is logged and the waiting announce fails with
   `StampUnavailable`, where Python's single stamper has no such bound
-  (`RNS/Transport.py:1550-1563`).
+  (`RNS/Transport.py:1551-1563`).
   Registering an address again while its grind runs joins that grind. The
   grind ends with the stamp set, cancelled by `Transport::stop` or dropping
   the transport (`stop`
@@ -110,8 +110,9 @@ Removed) bullet of its own, marked as such.
   `send_announce`, `try_send_announce`, the shared-instance client's
   registration announce and `announce_destinations_to_shared_instance` wait
   for the stamp and then send (`RNS/Destination.py:313-317`); a dropped
-  `send_announce` or `try_send_announce` future still has its stamp set on
-  the destination and its announce sent, and of several announces waiting
+  `send_announce` or `try_send_announce` future still has its announce
+  sent, with or without a grind, and a pending grind still sets its stamp
+  on the destination, and of several announces waiting
   on one grind only the latest is sent, the others returning `Ok(())`
   (`RNS/Transport.py:1529-1531`). `try_send_announce` returns
   `StampUnavailable` when the grind ended without a stamp or the transport
@@ -122,7 +123,7 @@ Removed) bullet of its own, marked as such.
   delays only its own destination. The registration announce likewise
   skips a destination that is no longer registered once its stamp is
   ready, where Python's registration thread announces whatever the
-  registration state (`RNS/Transport.py:3405-3406`).
+  registration state (`RNS/Transport.py:3405-3406`, at RNS 1.6.2).
   A path request for a local destination whose stamp is still grinding
   goes unanswered, and the requester has to ask again; Python queues the
   path response and sends it once the stamp is ready
@@ -137,7 +138,8 @@ Removed) bullet of its own, marked as such.
   later fails is logged, `AnnounceThrottled` and `StampUnavailable` at
   debug and anything else at warn; path responses are never throttled but
   count as
-  the last announce. An announce built directly with
+  the last announce. A shared-instance announce that is not sent is logged
+  the same way. An announce built directly with
   `SingleInputDestination::announce` is not throttled but still sets the
   timebase, where Python throttles inside `Destination.announce` itself.
   Two transports of this crate at their
@@ -154,7 +156,8 @@ Removed) bullet of its own, marked as such.
   `StampPolicy::python_1_6_2().with_emit(false)` to keep the unstamped
   0.18.5 announce bytes while still enforcing received stamps, or
   `StampPolicy::disabled()` to neither stamp nor enforce. Pinned by
-  `transport/tests_parts/announce_emit_transport.rs`,
+  `transport/tests_parts/announce_emit_transport.rs` (a dropped
+  `try_send_announce` that needs no grind still sent),
   `transport/tests_parts/announce_emit_throttle.rs` (an unsent throttled or
   stampless announce logged at debug),
   `transport/tests_parts/announce_emit_stop.rs` (an announce after a stop
@@ -542,7 +545,10 @@ Removed) bullet of its own, marked as such.
   signature or destination hash (`RNS/Identity.py:709-722`, `:757-778`):
   a repeat is refused without being validated again, an announce cached
   for an insufficient stamp is validated again once its stamp value meets
-  the policy cost, and an accepted announce forgets its entry. The key is
+  the policy cost, keeping its entry and its place until it validates, and
+  an accepted announce forgets its entry (`RNS/Identity.py:700`). The
+  policy cost is fixed per transport, so that re-check happens only if the
+  required cost drops, which it does not today. The key is
   the packet hash together with the ratchet flag, so a copy with the flag
   flipped cannot poison the announce it was made from; Python keys by the
   packet hash alone. Policy cost faults and blackholed identities are not
@@ -551,14 +557,18 @@ Removed) bullet of its own, marked as such.
   new kind, the re-validation rule and the ratchet flag in the key) and
   `transport/tests_parts/announce_stamp_enforcement.rs` (a dropped
   announce's replay logged once, a cached entry dropping a later valid copy
-  unchecked, and a flag-flipped forgery leaving the genuine announce
-  accepted).
+  unchecked, a flag-flipped forgery leaving the genuine announce accepted,
+  and a cached insufficient stamp refused below the cost, accepted through
+  `admit_announce_before_queue` at it and then forgotten).
 - The stamp fixture generator adds the Python 1.6.2 `ratcheted-stamped`
   announce case with each case's ratchet
-  public key (`null` without one). Pinned by
+  public key (`null` without one), and keeps ratchets out of storage both
+  when it builds the vectors and when `--verify` validates announces, where
+  Python would otherwise write `/ratchets` (`RNS/Identity.py:734`), with
+  `--check` output unchanged. Pinned by
   `rns_1_6_2_stamps_parts/announce_receive.rs` (the ratchet parsed before
   the stamp block, which is stripped, and the stamp valid at the fixture
-  cost).
+  cost and at cost zero).
 
 ### Changed
 
@@ -583,18 +593,24 @@ Removed) bullet of its own, marked as such.
   scheduled and discovery announces) go through one helper, the daemon's
   `announce_send` module, that waits at most 5 s for `try_send_announce`,
   treats a deferred `Ok(())` as queued, logs `AnnounceThrottled` and a wait
-  still pending on its stamp at debug and any other error at warn; the
-  wait ending cancels neither the grind nor the announce. The rns-tools
-  interop node's `announce` call waits at most 5 s too and replies
+  that ends first, whose outcome is not known yet, at debug and any other
+  error at warn; the wait ending cancels neither the announce nor a pending
+  grind, and the transport logs a later failure. The rns-tools interop
+  node's `announce` call waits at most 3 s, under the harness client's 5 s
+  socket timeout, and replies
   `{"announced": true, "status": "queued"}`, `{"announced": false,
-  "status": "throttled"}` or `{"announced": false, "status": "pending"}`,
-  any other error failing the call as before. Pinned by
+  "status": "throttled"}` or, when the outcome is not known yet,
+  `{"announced": false, "status": "pending"}`, any other error failing the
+  call as before. The `rncp`, `rngit` and `rnsh` announce timers log
+  `AnnounceThrottled` at debug instead of reporting the announce as not
+  sent. Pinned by the daemon's `announce_send` unit tests and
   `independent_interop_node/announce.rs`.
 - Test-only, no library change: the transport connect-cancel test points
   its client at a loopback endpoint that never answers, a listener whose
-  accept queue is full, or `127.0.0.2` where the kernel refuses a full
-  queue at once, probed before use, instead of `192.0.2.1`, which a
-  sandbox may route. Pinned by `transport/tests_parts/tcp_connect_cancel.rs`.
+  accept queue is full, or `127.0.0.2` where the kernel resets or refuses a
+  connect to a full queue or the queue never fills, probed before use,
+  instead of `192.0.2.1`, which a sandbox may route. Pinned by
+  `transport/tests_parts/tcp_connect_cancel.rs`.
 - No behaviour change: `transport/announce.rs` is split, the relayed
   announce copies for local clients and waiting discovery requesters into
   `transport/announce_parts/relay_copies.rs`, which builds both from one

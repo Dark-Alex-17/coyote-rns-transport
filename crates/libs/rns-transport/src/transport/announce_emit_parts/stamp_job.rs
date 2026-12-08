@@ -237,12 +237,20 @@ impl AnnounceEmitter {
         };
         match joined {
             Ok(Ok(GrindOutcome::Found(found))) => Some(found),
-            // Python logs an aborted grind at debug (`RNS/Destination.py:276-277`). Announce
-            // grinds set no deadline, as Python's have no timeout
-            // (`RNS/Destination.py:268-286`), so only a cancel ends one early.
-            Ok(Ok(GrindOutcome::Cancelled | GrindOutcome::DeadlineExpired)) => {
+            // Python logs an aborted grind at debug (`RNS/Destination.py:276-277`).
+            Ok(Ok(GrindOutcome::Cancelled)) => {
                 log::debug!(
                     "tp({}): stamp generation dst={} cancelled",
+                    self.name,
+                    address.short()
+                );
+                None
+            }
+            // Announce grinds set no deadline, as Python's have no timeout
+            // (`RNS/Destination.py:268-286`), so only an injected grind returns this.
+            Ok(Ok(GrindOutcome::DeadlineExpired)) => {
+                log::warn!(
+                    "tp({}): stamp generation dst={} ran past a deadline, announce not sent",
                     self.name,
                     address.short()
                 );

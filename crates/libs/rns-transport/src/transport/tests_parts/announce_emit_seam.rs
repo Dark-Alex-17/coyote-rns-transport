@@ -53,6 +53,34 @@ async fn wrong_length_stamp_from_the_grind_ends_the_job_without_a_stamp() {
 
 #[tokio::test]
 #[deny(clippy::await_holding_invalid_type)]
+async fn a_deadline_expired_grind_warns_and_a_cancelled_one_does_not() {
+    install_test_logger();
+    for (name, outcome, warned) in [
+        ("emit-deadline-expired", GrindOutcome::DeadlineExpired, true),
+        ("emit-grind-cancelled", GrindOutcome::Cancelled, false),
+    ] {
+        let ended: AnnounceGrind =
+            Arc::new(move |_material, _value, _options| Ok(outcome.clone()));
+        let transport = emitting_transport(name, StampPolicy::python_1_6_2(), ended);
+        let destination = Arc::new(Mutex::new(emit_fixture_destination()));
+
+        let sent = timeout(EMIT_WAIT, transport.try_send_announce(&destination, None))
+            .await
+            .expect("the waiting announce returns");
+        assert!(matches!(sent, Err(RnsError::StampUnavailable)), "{name}: {sent:?}");
+        let warns = stamp_job_warns_for(name);
+        assert_eq!(
+            warns.iter().any(|record| record.contains("ran past a deadline")),
+            warned,
+            "{name}: {warns:?}"
+        );
+        assert_eq!(warns.is_empty(), !warned, "{name}: {warns:?}");
+        transport.stop().await;
+    }
+}
+
+#[tokio::test]
+#[deny(clippy::await_holding_invalid_type)]
 async fn a_grind_holding_the_permit_past_the_wait_fails_the_next_destinations_first_announce() {
     install_test_logger();
     let name = "emit-permit-wait";

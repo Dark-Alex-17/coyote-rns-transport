@@ -38,7 +38,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 `fa7ae9a1`, `f077dfac`, `3a19aec7`, `fb6ac7d3`, `e0830697`, `2be1864d`,
 `0556922b` and `9eb87c99`. The `announce receive` patch is fork commits
 `428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b`, `ee251ad7` and
-`45951ffd`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27` and `62acfa52`.
+`45951ffd`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52` and `b22ac55b`.
 
 | File | Patch |
 | --- | --- |
@@ -562,7 +562,7 @@ check, so an announce built there is never stamped and an oversize one is
 built as before; the crate README's divergence register records it.
 
 Fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`,
-`02dd2e27` and `62acfa52`: R7, announce
+`02dd2e27`, `62acfa52` and `b22ac55b`: R7, announce
 emit transport. The transport grinds and sends the announce stamps of R6
 (`RNS/Destination.py:268-321`, `RNS/Transport.py:107-117`, `:1520-1563` at
 Python Reticulum commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`). First,
@@ -620,6 +620,12 @@ without a stamp: it is not retried, deregistering does not cancel it, and a
 raised target value can drop a stamp the caller set.
 Commit `62acfa52` moves the throttle tests into
 `transport/tests_parts/announce_emit_throttle.rs`.
+Commit `b22ac55b` makes the remover of a stamp job's entry before the job is
+spawned, so a job aborted before it runs leaves nothing for a later announce
+to join, and lets a waiting announce return `StampUnavailable` at a stop;
+`announce_all_destinations_as_path_response` skips a destination
+deregistered during its stamp wait and stops at a transport stop. Its tests
+are in `transport/tests_parts/announce_emit_stop.rs`.
 
 ## 0.18.5 (upstream 0.14.0)
 

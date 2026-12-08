@@ -1552,8 +1552,8 @@ blocking thread pool and never on an async worker, one destination at a time
 with `max_workers()` threads. One grind runs at a time across all
 destinations, in no guaranteed order, so the first announce of a destination
 can wait behind the grinds of other destinations, each about 2^25 hashes at
-the default value, and since stamps are not persisted this repeats on every
-start.
+the default value, and without a storage root holding a usable stamp file
+this repeats on every start.
 A grind waits at most 300 s for the grinds ahead of it; past that it is not
 started, a warning is logged and the waiting announce fails with
 `StampUnavailable`.

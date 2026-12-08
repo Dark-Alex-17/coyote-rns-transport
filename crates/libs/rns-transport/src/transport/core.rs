@@ -403,10 +403,11 @@ impl Transport {
     ///
     /// [`RnsError::AnnounceThrottled`] while an announce of the destination is already
     /// deferred; [`RnsError::StampUnavailable`] when the grind ended without a stamp or
-    /// never got its turn, the transport stopped before the announce's result arrived
-    /// (the announce may still have gone out), or the destination stamps without
-    /// a stamp under a policy that does not emit; [`RnsError::AnnounceTooLarge`] when the
-    /// packet would not fit.
+    /// never got its turn, the transport stopped before the announce's result arrived,
+    /// or the destination stamps without a stamp under a policy that does not emit;
+    /// [`RnsError::AnnounceTooLarge`] when the packet would not fit.
+    /// A stop that lands after the announce was handed over may leave it sent. An
+    /// announce issued after the stop is refused with nothing spawned or sent.
     #[deny(clippy::await_holding_invalid_type)]
     pub async fn try_send_announce(
         &self,

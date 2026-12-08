@@ -2,6 +2,7 @@ use super::announce_ingest::ingest_announce_event;
 use super::announce_persistence::{
     spawn_path_table_persistence_worker, PathTablePersistenceContext,
 };
+use super::announce_send::try_announce_logged;
 use super::bridge::PeerCrypto;
 use rand_core::OsRng;
 use rns_rpc::RpcDaemon;
@@ -100,14 +101,8 @@ fn spawn_discovery_publish_worker(
             let encoded = encode_discovery_candidate(candidate, network_identity.as_ref());
             match encoded {
                 Ok(payload) => {
-                    if let Err(error) =
-                        transport.try_send_announce(&destination, Some(&payload)).await
-                    {
-                        log::warn!(
-                            "discovery announce for {} not sent: {error}",
-                            candidate.interface.name
-                        );
-                    }
+                    let what = format!("discovery announce for {}", candidate.interface.name);
+                    try_announce_logged(&transport, &destination, Some(&payload), &what).await;
                 }
                 Err(error) => log::warn!(
                     "failed to encode discovery announce for {}: {error}",

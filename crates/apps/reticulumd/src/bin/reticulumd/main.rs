@@ -2,6 +2,7 @@
 
 mod announce_ingest;
 mod announce_persistence;
+mod announce_send;
 mod announce_worker;
 mod bootstrap;
 mod bridge;

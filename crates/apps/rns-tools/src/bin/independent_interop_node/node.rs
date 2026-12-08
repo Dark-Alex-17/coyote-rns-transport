@@ -120,7 +120,7 @@ pub async fn handle_request(
         "interfaces" => interfaces(transport).await,
         "set_interface_policy" => set_interface_policy(transport, &request.params).await,
         "stop_interface" => stop_interface(transport, &request.params).await,
-        "announce" => announce(transport, destination, &request.params).await,
+        "announce" => super::announce::announce(transport, destination, &request.params).await,
         "events" => events(state, &request.params).await,
         "has_path" => has_path(transport, &request.params).await,
         "expire_path" => expire_path(transport, &request.params).await,
@@ -215,17 +215,6 @@ async fn stop_interface(transport: &Transport, params: &Value) -> Result<Value, 
 async fn expire_path(transport: &Transport, params: &Value) -> Result<Value, String> {
     let destination_hash = address_param(params, "destination_hash")?;
     Ok(json!({"expired": transport.expire_path(&destination_hash).await}))
-}
-
-async fn announce(
-    transport: &Transport,
-    destination: &Arc<Mutex<SingleInputDestination>>,
-    params: &Value,
-) -> Result<Value, String> {
-    let app_data = optional_bytes(params, "app_data")?;
-    let sent = transport.try_send_announce(destination, app_data.as_deref()).await;
-    sent.map_err(|error| format!("announce not sent: {error}"))?;
-    Ok(json!({"announced": true}))
 }
 
 async fn events(state: &SharedState, params: &Value) -> Result<Value, String> {
@@ -490,6 +479,6 @@ fn required_bytes(params: &Value, name: &str) -> Result<Vec<u8>, String> {
     BASE64.decode(value).map_err(|error| format!("invalid base64 {name}: {error}"))
 }
 
-fn optional_bytes(params: &Value, name: &str) -> Result<Option<Vec<u8>>, String> {
+pub(super) fn optional_bytes(params: &Value, name: &str) -> Result<Option<Vec<u8>>, String> {
     params.get(name).map(|_| required_bytes(params, name)).transpose()
 }

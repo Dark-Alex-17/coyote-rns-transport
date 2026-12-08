@@ -356,9 +356,8 @@ fn spawn_destination_announce_scheduler(
         let mut interval = tokio::time::interval(Duration::from_secs(interval_secs));
         loop {
             interval.tick().await;
-            if let Err(error) = transport.try_send_announce(&destination, app_data.as_deref()).await {
-                log::warn!("[daemon] scheduled {role} announce not sent: {error}");
-            }
+            let what = format!("scheduled {role} announce");
+            try_announce_logged(&transport, &destination, app_data.as_deref(), &what).await;
         }
     });
 }

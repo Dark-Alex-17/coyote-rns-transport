@@ -15,6 +15,7 @@ use crate::bridge_rnode_management::{
 use crate::bridge_weave_control::{DaemonWeaveControlBinding, DaemonWeaveDisplayControlBridge};
 
 use crate::announce_persistence::PathTablePersistenceContext;
+use crate::announce_send::try_announce_logged;
 
 use rns_rpc::{
     AnnounceBridge, InterfaceRecord, MessagesStore, OutboundBridge, RemoteControlBridge,
@@ -540,18 +541,19 @@ pub(super) async fn bootstrap(args: Args) -> BootstrapContext {
             {
                 let propagation_app_data =
                     propagation_announce_app_data.clone();
-                if let Err(error) =
-                    transport.try_send_announce(destination, propagation_app_data.as_deref()).await
-                {
-                    log::warn!("[daemon] startup propagation announce not sent: {error}");
-                }
+                try_announce_logged(
+                    transport,
+                    destination,
+                    propagation_app_data.as_deref(),
+                    "startup propagation announce",
+                )
+                .await;
             }
             if let Some((transport, destination)) =
                 transport.as_ref().zip(control_destination.as_ref())
             {
-                if let Err(error) = transport.try_send_announce(destination, None).await {
-                    log::warn!("[daemon] startup control announce not sent: {error}");
-                }
+                try_announce_logged(transport, destination, None, "startup control announce")
+                    .await;
             }
         }
     }
@@ -561,9 +563,7 @@ pub(super) async fn bootstrap(args: Args) -> BootstrapContext {
         if let Some((transport, destination)) =
             transport.as_ref().zip(probe_destination.as_ref())
         {
-            if let Err(error) = transport.try_send_announce(destination, None).await {
-                log::warn!("[daemon] startup probe announce not sent: {error}");
-            }
+            try_announce_logged(transport, destination, None, "startup probe announce").await;
         }
     }
     if let Some(interval_secs) = propagation_node_config.node_announce_interval_secs {

@@ -116,14 +116,16 @@ Removed) bullet of its own, marked as such.
   on one grind only the latest is sent, the others returning `Ok(())`
   (`RNS/Transport.py:1529-1531`). `try_send_announce` returns
   `StampUnavailable` when the grind ended without a stamp or the transport
-  stopped first. `announce_destinations_to_shared_instance` skips a
-  destination deregistered while it waited for the stamp and sends nothing
-  more once the transport stops during a wait; it sends the destinations
-  that need no grind first and waits on the others together, so one grind
-  delays only its own destination. The registration announce likewise
-  skips a destination that is no longer registered once its stamp is
-  ready, where Python's registration thread announces whatever the
-  registration state (`RNS/Transport.py:3405-3406`, at RNS 1.6.2).
+  stopped before its result arrived. `announce_destinations_to_shared_instance`
+  and the registration announce skip a destination that is no longer
+  registered at the time the announce is built, after any stamp wait and,
+  for the registration announce, its 0.25 s delay, where Python's
+  registration thread announces whatever the registration state
+  (`RNS/Transport.py:3405-3406`, at RNS 1.6.2). The re-announce sends
+  nothing more once the transport stops during a wait; it sends the
+  destinations that need no grind first and each of the others as its
+  wait ends, so a grind no longer holds back destinations that are already
+  stamped, while the grinds themselves still run one at a time.
   A path request for a local destination whose stamp is still grinding
   goes unanswered, and the requester has to ask again; Python queues the
   path response and sends it once the stamp is ready
@@ -158,7 +160,9 @@ Removed) bullet of its own, marked as such.
   `StampPolicy::disabled()` included; run
   `StampPolicy::python_1_6_2().with_emit(false)` to keep the unstamped
   0.18.5 announce bytes while still enforcing received stamps, or
-  `StampPolicy::disabled()` to neither stamp nor enforce. Pinned by
+  `StampPolicy::disabled()` to neither stamp nor enforce; a valid stamp
+  block is still stripped from received app data under every policy.
+  Pinned by
   `transport/tests_parts/announce_emit_transport.rs` (a dropped
   `try_send_announce` that needs no grind still sent),
   `transport/tests_parts/announce_emit_throttle.rs` (an unsent throttled or
@@ -568,7 +572,7 @@ Removed) bullet of its own, marked as such.
   announce case with each case's ratchet
   public key (`null` without one), and keeps ratchets out of storage both
   when it builds the vectors and when `--verify` validates announces, where
-  Python would otherwise write `/ratchets` (`RNS/Identity.py:734`), with
+  Python would otherwise write `/ratchets` (`RNS/Identity.py:563-578`), with
   `--check` output unchanged. Pinned by
   `rns_1_6_2_stamps_parts/announce_receive.rs` (the ratchet parsed before
   the stamp block, which is stripped, and the stamp valid at the fixture
@@ -596,11 +600,14 @@ Removed) bullet of its own, marked as such.
   delivery, propagation, control, probe, service identity, startup,
   scheduled and discovery announces) go through one helper, the daemon's
   `announce_send` module, that waits at most 5 s for `try_send_announce`,
-  treats a deferred `Ok(())` as queued, logs `AnnounceThrottled` and a wait
-  that ends first, whose outcome is not known yet, at debug and any other
-  error at warn; the wait ending cancels neither the announce nor a pending
-  grind, and the transport logs a later failure. The scheduled announce
-  loops delay a missed tick instead of bursting to catch up. The rns-tools
+  treats a deferred `Ok(())` as queued, logs `AnnounceThrottled`,
+  `StampUnavailable`, which the transport also logs at debug and a
+  shutdown otherwise turns into a burst of warnings, and a wait that ends
+  first, whose outcome is not known yet, at debug and any other error at
+  warn; the wait ending cancels neither the announce nor a pending grind,
+  and the transport logs a later failure. The daemon's scheduled announce
+  loops and the `rncp`, `rngit` and `rnsh` announce timers delay a missed
+  tick instead of bursting to catch up. The rns-tools
   interop node's `announce` call waits at most 3 s, under the harness
   client's 5 s socket timeout, and replies
   `{"announced": true, "status": "queued"}`, `{"announced": false,

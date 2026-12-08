@@ -39,7 +39,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 `0556922b` and `9eb87c99`. The `announce receive` patch is fork commits
 `428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b`, `ee251ad7`,
 `45951ffd`, `da14fdae`, `3b06bd0f`, `ca3fe65c`, `2c205cae`, `ec77a9ba`,
-`b50359f4`, `b57d7f55` and `138f4725`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`, `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`, `66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55`, `ef7f5607`, `9f8f007a`, `da148adb` and `7c276d41`. The `connect cancel test` patch is fork commits `ab4cdb12`, `bf10de3b`, `b50359f4` and `138f4725`.
+`b50359f4`, `b57d7f55`, `138f4725` and `12bdefda`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`, `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`, `66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55`, `ef7f5607`, `9f8f007a`, `da148adb`, `7c276d41`, `f1fa97a0` and `12bdefda`. The `connect cancel test` patch is fork commits `ab4cdb12`, `bf10de3b`, `b50359f4` and `138f4725`.
 
 | File | Patch |
 | --- | --- |
@@ -67,6 +67,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/apps/rns-tools/src/bin/independent_interop_node/model.rs` | stamp policy |
 | `crates/apps/rns-tools/src/bin/independent_interop_node/node.rs` | stamp policy, announce emit transport |
 | `crates/apps/rns-tools/src/bin/rncp_parts/network.rs` | stamp policy, announce emit transport |
+| `crates/apps/rns-tools/src/bin/rncp_parts/server.rs` | announce emit transport |
 | `crates/apps/rns-tools/src/bin/rngit_parts/native_client.rs` | stamp policy |
 | `crates/apps/rns-tools/src/bin/rngit_parts/network.rs` | stamp policy, announce emit transport |
 | `crates/apps/rns-tools/src/bin/rngit_parts/network_identity.rs` | stamp policy |
@@ -410,7 +411,7 @@ release-docs contracts` step of `.github/workflows/ci.yml` and
 `.github/workflows/ci-full.yml` runs `stamp_policy_pins` and
 `stamp_policy_legacy_feature`.
 
-Fork commits `428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b`, `ee251ad7`, `45951ffd`, `da14fdae`, `3b06bd0f`, `ca3fe65c`, `2c205cae`, `ec77a9ba`, `b50359f4`, `b57d7f55` and `138f4725`: R5, announce receive.
+Fork commits `428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b`, `ee251ad7`, `45951ffd`, `da14fdae`, `3b06bd0f`, `ca3fe65c`, `2c205cae`, `ec77a9ba`, `b50359f4`, `b57d7f55`, `138f4725` and `12bdefda`: R5, announce receive.
 Received RNS 1.6.2 announce stamps (`RNS/Identity.py:840-897` at Python
 Reticulum commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`): the 18-byte
 block at the end of the app data is decoded, its stamp checked at the
@@ -528,9 +529,9 @@ the `remote_link_costs` field doc in `src/transport/mod.rs` and the README
 that a cost lasts until `deregister_destination`.
 Commit `2c205cae` moves the fixture generator's `_remember_ratchet` no-op
 into the `ratchets_not_stored` context manager, which generation and
-`validate_received`, and so `--verify`, share, so verifying a ratcheted
-announce no longer writes `/ratchets` (`RNS/Identity.py:734`); `--check`
-output is unchanged.
+`validate_received` share, as `--verify` does through the latter. Verifying
+a ratcheted announce therefore no longer writes `/ratchets`
+(`RNS/Identity.py:563-578`), and `--check` output is unchanged.
 Commit `ec77a9ba` has `InvalidAnnounceCache::rejection` leave an
 insufficient-stamp entry whose value meets the cost in place, so the
 `forget` after validation drops it (`RNS/Identity.py:700`) and a re-check
@@ -550,6 +551,11 @@ zero-cost check of `announce_receive.rs`; its stamper cite is under R7.
 Commit `138f4725` decodes each case's `ratchet` in `announce_receive.rs`
 strictly, null as none and a string as hex, panicking on anything else;
 its connect-cancel change is under R8.
+Commit `12bdefda` has the cleanup test of `remote_link_cost_retention.rs`
+check that every announced destination lost its path, not only the first,
+cites the generator's ratchet storage write as `RNS/Identity.py:563-578`
+and notes beside its `or None` that Python records an absent ratchet as
+`b""` (`RNS/Identity.py:817`); its other files are under R7.
 
 Fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`: R6, announce emit.
 RNS 1.6.2 announce stamps on the sending destination
@@ -632,7 +638,7 @@ Fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`,
 `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`,
 `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`,
 `66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55`, `ef7f5607`, `9f8f007a`,
-`da148adb` and `7c276d41`:
+`da148adb`, `7c276d41`, `f1fa97a0` and `12bdefda`:
 R7, announce emit transport. The transport grinds and sends the announce
 stamps of R6
 (`RNS/Destination.py:268-321`, `RNS/Transport.py:107-117`, `:1520-1563` at
@@ -820,8 +826,9 @@ Commit `da148adb` has `AnnounceEmitter::announce` return `StampUnavailable`
 on a stopped transport before it spawns an announce that needs no grind,
 as `start_or_join` does for one that does, and wait for that announce's
 reply on the same biased select on the cancel as the grind path, so a stop
-that lands after the send still reports it. A `Defer` gate reached after
-the stop drops its mark at debug in `announce_emit_parts/timebase.rs`
+reports the send only if its result had already arrived. A `Defer` gate
+reached after the stop drops its mark at debug in
+`announce_emit_parts/timebase.rs`
 instead of spawning into a task set `join_tasks` never joins.
 `announce_emit_stop.rs` pins that an announce of a destination under
 `StampPolicy::disabled()` after a stop returns at once, with the handler
@@ -829,6 +836,23 @@ held, and sends nothing.
 Commit `7c276d41` sets `MissedTickBehavior::Delay` on the three scheduled
 announce loops of `bootstrap_parts/configure_startup_rpc_token_auth.rs`,
 whose body can wait up to 5 s.
+Commit `f1fa97a0` says in the `announce_all_destinations_as_path_response`
+rustdoc, the README and the CHANGELOG that a grind no longer holds back
+destinations that are already stamped while the grinds still run one at a
+time, and that both shared-instance announces skip a destination no longer
+registered when the announce is built, after any stamp wait and the
+registration announce's 0.25 s delay, citing Python's registration thread
+as `RNS/Transport.py:3403-3407` at RNS 1.6.2. The stop rustdoc of
+`AnnounceEmitter::announce` and the `try_send_announce` `# Errors` in
+`src/transport/core.rs` say a stop reports an announce as sent only if its
+result had already arrived, and the README notes that
+`StampPolicy::disabled()` still strips a valid stamp block from received
+app data.
+Commit `12bdefda` has the daemon's `announce_send` log `StampUnavailable`
+at debug beside `AnnounceThrottled`, as the transport does, so a shutdown
+does not warn once per announce, and sets `MissedTickBehavior::Delay` on
+the announce timers of `rngit_parts/network.rs`, `rnsh_parts/network.rs`
+and `rncp_parts/server.rs`; its other files are under R5.
 
 Fork commits `ab4cdb12`, `bf10de3b`, `b50359f4` and `138f4725`: R8, connect cancel
 test. Test only, no library

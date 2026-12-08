@@ -82,6 +82,7 @@ impl Transport {
             blackholed_identities: HashMap::new(),
             announce_limits: AnnounceLimits::new(),
             packet_signal_cache: VecDeque::new(),
+            invalid_announces: Default::default(),
             network_identity: None,
             discovery_enabled: false,
             out_links: HashMap::new(),

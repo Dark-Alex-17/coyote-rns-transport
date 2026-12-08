@@ -278,6 +278,7 @@ pub(crate) struct TransportHandler {
 
     announce_limits: AnnounceLimits,
     packet_signal_cache: VecDeque<(Hash, PacketSignal)>,
+    invalid_announces: announce::InvalidAnnounceCache,
     network_identity: Option<PrivateIdentity>,
     discovery_enabled: bool,
 

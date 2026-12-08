@@ -45,6 +45,16 @@ async fn feed_stamped_fixture(transport: &Transport, iface: AddressHash, packet:
     handle_announce(packet, handler.lock().await, iface, crate::iface::IfaceSource::None).await;
 }
 
+async fn admit_before_queue(transport: &Transport, iface: AddressHash, packet: &Packet) -> bool {
+    super::announce::admit_announce_before_queue(
+        packet,
+        &transport.get_handler(),
+        iface,
+        crate::iface::IfaceSource::None,
+    )
+    .await
+}
+
 /// `prefix` followed by a known-format stamp block announcing link cost 12.5. Its stamp
 /// is filler, valid only under a policy whose announce cost is 0.0.
 fn cost_zero_stamped_app_data(prefix: &[u8]) -> Vec<u8> {
@@ -262,6 +272,49 @@ async fn a_stamp_drop_before_the_queue_records_no_protocol_violation() {
     .await;
     assert!(!admitted);
     assert_eq!(protocol_violations(&transport, iface).await, 1, "a bad signature still counts");
+}
+
+#[tokio::test]
+async fn a_dropped_announce_is_cached_and_its_replay_is_not_revalidated() {
+    install_test_logger();
+    let (transport, iface) = stamp_policy_transport(StampPolicy::python_1_6_2()).await;
+    let (_, packet) = stamp_fixture_announce("unstamped");
+    let before = stamp_drop_records_for(packet.destination).len();
+
+    assert!(!admit_before_queue(&transport, iface, &packet).await);
+    assert!(!admit_before_queue(&transport, iface, &packet).await, "the replay is refused");
+
+    let records = stamp_drop_records_for(packet.destination);
+    assert_eq!(records.len(), before + 1, "only the first copy is validated: {records:?}");
+    assert_eq!(protocol_violations(&transport, iface).await, 0);
+}
+
+#[tokio::test]
+async fn a_cached_entry_drops_a_valid_announce_without_validating() {
+    let (transport, iface) = stamp_policy_transport(StampPolicy::python_1_6_2()).await;
+    let (_, packet) = stamp_fixture_announce("stamped");
+    transport.get_handler().lock().await.invalid_announces.record(
+        super::announce::InvalidAnnounceKey::of(&packet),
+        super::announce::InvalidAnnounce::NoStamp,
+    );
+
+    assert!(!admit_before_queue(&transport, iface, &packet).await);
+    assert_eq!(protocol_violations(&transport, iface).await, 0);
+}
+
+#[tokio::test]
+async fn a_ratchet_flag_flip_forgery_does_not_poison_the_genuine_announce() {
+    let (transport, iface) = stamp_policy_transport(StampPolicy::python_1_6_2()).await;
+    let (_, genuine) = stamp_fixture_announce("stamped");
+    let mut forged = genuine.clone();
+    forged.header.context_flag = crate::packet::ContextFlag::Set;
+    assert_eq!(forged.hash(), genuine.hash(), "the packet hash ignores the context flag");
+
+    assert!(!admit_before_queue(&transport, iface, &forged).await);
+    assert_eq!(protocol_violations(&transport, iface).await, 1);
+    assert!(admit_before_queue(&transport, iface, &genuine).await, "the genuine announce");
+    assert!(!admit_before_queue(&transport, iface, &forged).await);
+    assert_eq!(protocol_violations(&transport, iface).await, 2, "a cached forgery still counts");
 }
 
 #[tokio::test]

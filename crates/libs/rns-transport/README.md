@@ -1803,12 +1803,17 @@ parity ledger; the `docs/status/*` matrices are not updated per fork task.
   RNS 1.6.2, commit `88bbf939`).
 - An announce dropped for its stamp before the queue never reaches the
   ingress announce limiter, the order Python checks in
-  (`RNS/Identity.py:891-897`), so a flood of unstamped or under-stamped
-  announces costs one signature and stamp check each without counting
-  toward the interface's ingress burst. Python also remembers the packet
-  hashes of up to 384 invalid announces and skips them on sight
-  (`RNS/Identity.py:709-722`, at RNS 1.6.2, commit `88bbf939`); this crate
-  has no such cache yet and validates every repeat.
+  (`RNS/Identity.py:891-897`), so a flood of distinct unstamped or
+  under-stamped announces costs one signature and stamp check each without
+  counting toward the interface's ingress burst. Like Python, the crate
+  remembers up to 384 announces dropped for their stamp, signature or
+  destination hash and refuses a repeat unchecked; its key is the packet
+  hash together with the context flag, so a copy with the ratchet flag
+  flipped is cached apart from the announce it was made from. Python keys
+  the cache by packet hash alone, which leaves out that flag
+  (`RNS/Identity.py:709-722`, `:757-778`, at RNS 1.6.2, commit `88bbf939`).
+  Announces dropped from a blackholed identity are not cached here; Python
+  caches them too.
 - The stamp receive above lives in this crate only. The workspace crate
   `rns-core` (`crates/libs/rns-core/src/destination_parts/module_core.rs`)
   has its own `AnnounceInfo`

@@ -1,14 +1,24 @@
+use super::invalid_announces::{InvalidAnnounce, InvalidAnnounceKey};
 use super::*;
 use crate::destination::{AnnounceInfo, AnnounceStampStatus};
 use crate::stamp::{cost_in_range, STAMP_COST_CAP};
 
-/// The stamp policy and interface manager, read under one handler lock that is
-/// released before the announce is validated.
+/// An announce that passed validation, or one the policy drops for its stamp.
+pub(in crate::transport) enum Admitted<'a> {
+    Announce(Box<AnnounceInfo<'a>>),
+    StampDropped(InvalidAnnounce),
+}
+
+/// The stamp policy, the interface manager and any cached reason to refuse `key`,
+/// read under one handler lock that is released before the announce is validated.
 pub(in crate::transport) async fn admission_context(
     handler_arc: &Arc<Mutex<TransportHandler>>,
-) -> (StampPolicy, Arc<Mutex<InterfaceManager>>) {
-    let handler = handler_arc.lock().await;
-    (handler.config.stamp_policy().clone(), handler.iface_manager.clone())
+    key: &InvalidAnnounceKey,
+) -> (StampPolicy, Arc<Mutex<InterfaceManager>>, Option<InvalidAnnounce>) {
+    let mut handler = handler_arc.lock().await;
+    let policy = handler.config.stamp_policy().clone();
+    let cached = handler.invalid_announces.rejection(key, policy.destination_cost());
+    (policy, handler.iface_manager.clone(), cached)
 }
 
 /// Whether `err` from [`validate_admitted_announce`] is the validator refusing our own
@@ -32,23 +42,23 @@ fn is_cost_fault(cost: f64, err: &RnsError) -> bool {
 }
 
 /// Validates `packet` at the policy's announce stamp cost and applies the policy's
-/// stamp enforcement (`RNS/Identity.py:891-897`). `Ok(None)` is an announce the policy
-/// drops for its stamp, already logged; an unstamped or under-stamped announce the policy
-/// does not enforce is returned with its app data unchanged.
+/// stamp enforcement (`RNS/Identity.py:891-897`). A stamp drop is already logged; an
+/// unstamped or under-stamped announce the policy does not enforce is returned with
+/// its app data unchanged.
 pub(in crate::transport) fn validate_admitted_announce<'a>(
     policy: &StampPolicy,
     packet: &'a Packet,
-) -> Result<Option<AnnounceInfo<'a>>, RnsError> {
+) -> Result<Admitted<'a>, RnsError> {
     let announce =
         DestinationAnnounce::validate_with_cost(packet, Some(policy.destination_cost()))?;
     if !policy.enforces() {
-        return Ok(Some(announce));
+        return Ok(Admitted::Announce(Box::new(announce)));
     }
     match announce.stamp_status() {
-        AnnounceStampStatus::Valid => Ok(Some(announce)),
+        AnnounceStampStatus::Valid => Ok(Admitted::Announce(Box::new(announce))),
         AnnounceStampStatus::Unstamped => {
             log::debug!("dropping announce for {}: no stamp", packet.destination);
-            Ok(None)
+            Ok(Admitted::StampDropped(InvalidAnnounce::NoStamp))
         }
         AnnounceStampStatus::Insufficient(value) => {
             log::debug!(
@@ -56,7 +66,7 @@ pub(in crate::transport) fn validate_admitted_announce<'a>(
                 packet.destination,
                 policy.destination_cost()
             );
-            Ok(None)
+            Ok(Admitted::StampDropped(InvalidAnnounce::InsufficientStamp(value)))
         }
     }
 }

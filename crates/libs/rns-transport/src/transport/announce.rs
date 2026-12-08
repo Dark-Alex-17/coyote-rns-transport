@@ -13,9 +13,14 @@ mod retransmit;
 pub(super) use retransmit::announce_retransmit_tick;
 #[cfg(test)]
 pub(super) use retransmit::{release_held_announces, retransmit_announces};
+#[path = "announce_parts/invalid_announces.rs"]
+mod invalid_announces;
+pub(super) use invalid_announces::{InvalidAnnounce, InvalidAnnounceCache, InvalidAnnounceKey};
 #[path = "announce_parts/stamp_admission.rs"]
 mod stamp_admission;
-use stamp_admission::{admission_context, is_policy_cost_fault, validate_admitted_announce};
+use stamp_admission::{
+    admission_context, is_policy_cost_fault, validate_admitted_announce, Admitted,
+};
 
 /// Identity-drift invariant (issue #517), matching reference Reticulum's
 /// `Identity.validate_announce`: the ONLY cross-announce binding for a
@@ -56,10 +61,28 @@ pub(super) async fn admit_announce_before_queue(
     iface: AddressHash,
     source: IfaceSource,
 ) -> bool {
-    let (stamp_policy, iface_manager) = admission_context(handler_arc).await;
+    let key = InvalidAnnounceKey::of(packet);
+    let (stamp_policy, iface_manager, cached) = admission_context(handler_arc, &key).await;
+    if let Some(reason) = cached {
+        if reason == InvalidAnnounce::Invalid {
+            iface_manager
+                .lock()
+                .await
+                .record_protocol_violation(iface, "invalid announce signature");
+        }
+        log::debug!(
+            "dropping cached invalid announce iface={} dst={} reason={reason:?}",
+            iface,
+            packet.destination
+        );
+        return false;
+    }
     let announce = match validate_admitted_announce(&stamp_policy, packet) {
-        Ok(Some(result)) => result,
-        Ok(None) => return false,
+        Ok(Admitted::Announce(result)) => *result,
+        Ok(Admitted::StampDropped(reason)) => {
+            handler_arc.lock().await.invalid_announces.record(key, reason);
+            return false;
+        }
         Err(err) if is_policy_cost_fault(&stamp_policy, &err) => return false,
         Err(err) => {
             iface_manager
@@ -71,11 +94,13 @@ pub(super) async fn admit_announce_before_queue(
                 iface,
                 packet.destination
             );
+            handler_arc.lock().await.invalid_announces.record(key, InvalidAnnounce::Invalid);
             return false;
         }
     };
 
     let mut handler = handler_arc.lock().await;
+    handler.invalid_announces.forget(&key);
     if handler.is_identity_blackholed(&announce.destination.identity.address_hash) {
         log::debug!(
             "dropping announce from blackholed identity {} before queue for {}",
@@ -323,8 +348,8 @@ pub(super) async fn handle_announce<'a>(
     source: IfaceSource,
 ) {
     let announce = match validate_admitted_announce(handler.config.stamp_policy(), packet) {
-        Ok(Some(result)) => result,
-        Ok(None) => return,
+        Ok(Admitted::Announce(result)) => *result,
+        Ok(Admitted::StampDropped(_)) => return,
         Err(err) if is_policy_cost_fault(handler.config.stamp_policy(), &err) => return,
         Err(err) => {
             log::trace!(
@@ -359,8 +384,8 @@ pub(super) async fn handle_ingress_limited_announce<'a>(
     source: IfaceSource,
 ) {
     let announce = match validate_admitted_announce(handler.config.stamp_policy(), packet) {
-        Ok(Some(result)) => result,
-        Ok(None) => return,
+        Ok(Admitted::Announce(result)) => *result,
+        Ok(Admitted::StampDropped(_)) => return,
         Err(err) if is_policy_cost_fault(handler.config.stamp_policy(), &err) => return,
         Err(err) => {
             log::warn!(

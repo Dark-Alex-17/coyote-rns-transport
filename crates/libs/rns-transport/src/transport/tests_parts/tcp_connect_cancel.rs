@@ -10,10 +10,12 @@ struct UnansweredEndpoint {
 const UNANSWERED_PROBE: Duration = Duration::from_millis(250);
 
 /// A loopback listener that never accepts, with its accept queue filled until the kernel
-/// drops further SYNs, as Linux does. macOS resets a connect to a full queue and Windows
-/// and the BSDs may refuse it instead; there, and wherever the queue never fills, an
-/// address on the loopback network that is not configured on `lo0`, 127.0.0.2, is used
-/// to drop the SYN. Either way the endpoint is checked to leave a connect unanswered.
+/// drops further SYNs. Linux takes this branch: it drops SYNs to a full queue, and it
+/// refuses a connect to 127.0.0.2 at once because the whole of 127.0.0.0/8 is local
+/// there. macOS resets a connect to a full queue, so it takes the other branch: 127.0.0.2
+/// is not configured on its `lo0`, and a SYN sent there gets no answer. Windows and the
+/// BSDs may refuse a full queue too; the fallback is checked to leave a connect
+/// unanswered, so a platform where neither branch holds fails here rather than later.
 async fn unanswered_loopback_endpoint() -> UnansweredEndpoint {
     let socket = tokio::net::TcpSocket::new_v4().expect("loopback socket");
     socket.bind(std::net::SocketAddr::from(([127, 0, 0, 1], 0))).expect("bind loopback");
@@ -39,7 +41,12 @@ async fn unanswered_loopback_endpoint() -> UnansweredEndpoint {
     }
     let unconfigured = std::net::SocketAddr::from(([127, 0, 0, 2], address.port()));
     let probe = timeout(UNANSWERED_PROBE, tokio::net::TcpStream::connect(unconfigured)).await;
-    assert!(probe.is_err(), "accept queue never filled and {unconfigured} answered: {probe:?}");
+    assert!(
+        probe.is_err(),
+        "accept queue never filled, so the fallback ran, and {unconfigured} answered at once \
+         (it is blackholed on macOS but refused on Linux, whose queue should have filled): \
+         {probe:?}"
+    );
     UnansweredEndpoint { address: unconfigured, _listener: None, _fillers: Vec::new() }
 }
 

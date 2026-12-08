@@ -70,7 +70,11 @@ fn received_announces_match_python_validate_announce() {
         assert_eq!(info.stamp_value, python["stamp_value"].as_f64(), "{name} stamp_value");
         assert_eq!(info.link_cost, python["lr_cost"].as_f64(), "{name} link_cost");
         assert_eq!(info.stamp_status(), expected_status(case), "{name} status");
-        let ratchet = case["ratchet"].as_str().map(|text| hex::decode(text).expect("ratchet hex"));
+        let ratchet = match &case["ratchet"] {
+            Value::Null => None,
+            Value::String(text) => Some(hex::decode(text).expect("ratchet hex")),
+            other => panic!("{name}: ratchet is null or a hex string, got {other}"),
+        };
         assert_eq!(info.ratchet.map(Vec::from), ratchet, "{name} ratchet");
 
         let default = DestinationAnnounce::validate(&packet).expect("default cost validates");

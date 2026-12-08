@@ -6,8 +6,8 @@ impl Transport {
     /// Announces every registered single destination to the shared instance
     /// as a path response, each with its registered app data, the way a
     /// Python client re-announces when its shared instance reappears
-    /// (`RNS/Transport.py:3705-3709`). Destinations that already hold what the
-    /// policy needs are announced first; one still waiting for its stamp is
+    /// (`RNS/Transport.py:4419-4423`, at RNS 1.6.2). Destinations that already
+    /// hold what the policy needs are announced first; one still waiting for its stamp is
     /// announced once the stamp is ready, so this returns after the grinds it
     /// waits on. Returns the number of announces handed to the
     /// transport; a destination whose packet fails to build is logged and

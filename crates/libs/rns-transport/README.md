@@ -1888,7 +1888,7 @@ parity ledger; the `docs/status/*` matrices are not updated per fork task.
   destinations that are already stamped; the grinds themselves still run one
   at a time. Python's registration thread announces
   after its 0.25 s sleep whatever the registration state, and its single
-  stamper sends queued announces in queue order (`RNS/Transport.py:3405-3406`,
+  stamper sends queued announces in queue order (`RNS/Transport.py:3403-3407`,
   `:1551-1563`, at RNS 1.6.2, commit `88bbf939`).
 - A destination's grind waits at most 300 s for the grinds of other
   destinations, then gives up and its announce fails until the next one

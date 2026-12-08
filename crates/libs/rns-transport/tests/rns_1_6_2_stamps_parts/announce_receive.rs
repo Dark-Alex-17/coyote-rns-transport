@@ -166,7 +166,7 @@ fn the_required_cost_decides_whether_a_stamp_is_stripped() {
 fn a_zero_required_cost_accepts_any_known_format_block() {
     let fixture = fixture();
     let announce = &fixture["announce"];
-    for name in ["stamped", "understamped", "lxmf-msgpack"] {
+    for name in ["stamped", "understamped", "lxmf-msgpack", "ratcheted-stamped"] {
         let case = case(announce, name);
         let packet = announce_packet(case);
         let info = DestinationAnnounce::validate_with_cost(&packet, Some(0.0)).expect(name);

@@ -48,7 +48,7 @@ pub(crate) struct AnnounceEmitter {
     policy: StampPolicy,
     grind: AnnounceGrind,
     /// One grind at a time, as Python's single stamper thread (`RNS/Transport.py:1520-1526`,
-    /// `:1550-1563`).
+    /// `:1551-1563`).
     grind_permit: Semaphore,
     /// How long a grind waits for `grind_permit` before it gives up without a stamp.
     grind_permit_wait: Duration,

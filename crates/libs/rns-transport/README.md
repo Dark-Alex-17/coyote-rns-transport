@@ -1797,9 +1797,11 @@ parity ledger; the `docs/status/*` matrices are not updated per fork task.
   that wants to close that gap itself.
 - `Transport::remote_link_cost` is kept in memory only: it lasts until
   `deregister_destination`, the one call that removes the output
-  destination an accepted announce registers, is dropped earlier only for a
-  destination left with neither a path nor an output destination, and is
-  `None` after a restart until the destination announces again. Python
+  destination an accepted announce registers, unless a later announce clears
+  it, is dropped earlier only for a destination left with neither a path nor
+  an output destination, so the costs held never outnumber the destinations
+  with a path or an output destination, and is `None` after a restart until
+  the destination announces again. Python
   stores the announced link cost with
   its known destinations and persists it
   (`RNS/Identity.py:109-124`, `:202-211`, at RNS 1.6.2, commit `88bbf939`).
@@ -1885,7 +1887,7 @@ parity ledger; the `docs/status/*` matrices are not updated per fork task.
 - A destination's grind waits at most 300 s for the grinds of other
   destinations, then gives up and its announce fails until the next one
   starts a new grind. Python's single stamper works through its queue with
-  no such bound (`RNS/Transport.py:1550-1563`, at RNS 1.6.2, commit
+  no such bound (`RNS/Transport.py:1551-1563`, at RNS 1.6.2, commit
   `88bbf939`).
 - Announce stamps are held in memory only, so every process start grinds
   them again. Python stores a ground stamp and loads it before grinding

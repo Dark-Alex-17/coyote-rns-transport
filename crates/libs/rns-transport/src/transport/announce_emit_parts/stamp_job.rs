@@ -2,7 +2,7 @@ use super::*;
 use crate::stamp::CancelToken;
 
 /// How long a grind waits behind the grinds of other destinations before it gives up.
-/// Python's single stamper has no such bound (`RNS/Transport.py:1550-1563`); this keeps
+/// Python's single stamper has no such bound (`RNS/Transport.py:1551-1563`); this keeps
 /// a grind that never ends from holding every other destination's first announce.
 pub(in crate::transport) const ANNOUNCE_GRIND_PERMIT_WAIT: Duration = Duration::from_secs(300);
 

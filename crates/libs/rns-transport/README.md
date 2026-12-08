@@ -1488,8 +1488,9 @@ only a cost whose destination has neither left. Only
 `deregister_destination` removes the output destination an accepted announce
 registered, so the cost of an announced destination lasts until
 `deregister_destination` unless a later announce clears it, and the costs held
-never outnumber the destinations with a path or an output destination. The
-cost is the
+never outnumber the destinations with a path or an output destination. That
+bound is only relative: the path table and the output destinations have no cap
+of their own, so the costs grow with them. The cost is the
 announced one, anywhere in `0.0..=100.0` (`STAMP_COST_CAP`); a caller grinding
 a link request stamp for the destination clamps it to `LINK_COST_CAP` first.
 

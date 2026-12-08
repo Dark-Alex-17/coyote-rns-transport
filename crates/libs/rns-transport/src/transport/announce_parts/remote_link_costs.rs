@@ -101,8 +101,10 @@ impl Transport {
     /// destination has neither. An accepted announce registers an output destination
     /// that only [`deregister_destination`](Self::deregister_destination) removes, so
     /// its cost lasts until that call unless a later announce clears it, and the costs
-    /// held never outnumber the destinations with a path or an output destination. An
-    /// announce records its cost after its signature, blackhole and identity-drift
+    /// held never outnumber the destinations with a path or an output destination.
+    /// That bound is only relative: the path table and the output destinations have no
+    /// cap of their own, so the costs grow with them. An announce records its cost
+    /// after its signature, blackhole and identity-drift
     /// checks pass and only when its path is accepted or the destination already has a
     /// path or an output destination, so a refused announce for an unknown destination
     /// records nothing. It is not kept across restarts.

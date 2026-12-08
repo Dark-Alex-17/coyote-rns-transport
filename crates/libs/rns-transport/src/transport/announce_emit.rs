@@ -192,10 +192,11 @@ impl AnnounceEmitter {
     }
 
     /// Sends `destination`'s announce once it has the stamp the policy needs, through the
-    /// same-second throttle. When the grind is still running the announce is left with it,
-    /// so a caller that stops waiting does not cancel it; a later announce of the same
-    /// destination replaces one still waiting, which then returns `Ok(())`. A caller still
-    /// waiting when the transport stops gets [`RnsError::StampUnavailable`].
+    /// same-second throttle. The send runs in the emitter's task set, or is left with the
+    /// grind still running, so a caller that stops waiting does not cancel it; a later
+    /// announce of the same destination replaces one still waiting for its grind, which
+    /// then returns `Ok(())`. A caller still waiting on a grind when the transport stops
+    /// gets [`RnsError::StampUnavailable`].
     #[deny(clippy::await_holding_invalid_type)]
     pub(crate) async fn announce(
         self: &Arc<Self>,
@@ -207,10 +208,20 @@ impl AnnounceEmitter {
             self.apply_stamp_policy(&mut guard);
             (guard.desc.address_hash, self.needs_grind(&guard))
         };
-        if !needs {
-            return self.emit(destination, app_data).await;
-        }
         let (reply, mut sent) = oneshot::channel();
+        if !needs {
+            let emitter = Arc::clone(self);
+            let destination = destination.clone();
+            let app_data = app_data.map(<[u8]>::to_vec);
+            self.spawn_task(async move {
+                let result = emitter.emit(&destination, app_data.as_deref()).await;
+                if let Err(result) = reply.send(result) {
+                    emitter.log_unsent(address, result);
+                }
+            });
+            // Only a stop budget that aborts the task drops the reply unsent.
+            return sent.await.unwrap_or(Err(RnsError::StampUnavailable));
+        }
         let announce = PendingAnnounce {
             destination: destination.clone(),
             address,

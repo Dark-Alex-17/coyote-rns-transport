@@ -1561,15 +1561,17 @@ one. Deregistering a destination does not cancel its grind. `send_announce`
 and `try_send_announce` wait for that grind, starting one for a destination
 that is not registered, and so do the shared-instance client's registration
 announce and `announce_destinations_to_shared_instance`. A caller that drops
-the future does not cancel the grind: the stamp is still set on the
-destination and the announce still sent. Of several announces waiting on one
+the future does not cancel the announce, with or without a grind: the
+announce is still sent, and a pending grind still sets its stamp on the
+destination. Of several announces waiting on one
 grind only the latest is sent, and the others return `Ok(())`.
 `try_send_announce` returns `StampUnavailable` when the grind ended without a
 stamp or the transport stopped first. The first announce of a destination
 therefore waits for its grind. Two transports of this crate at their defaults,
 and enforcing
-Python 1.6.2 peers, hear each other's announces; `StampPolicy::disabled()`
-keeps the unstamped 0.18.5 bytes.
+Python 1.6.2 peers, hear each other's announces. To keep the unstamped 0.18.5
+bytes, use `StampPolicy::python_1_6_2().with_emit(false)`, which still
+enforces received stamps, or `StampPolicy::disabled()`, which turns off both.
 
 `send_announce` and `try_send_announce` apply Python's same-second throttle
 (`RNS/Destination.py:299-311`) to announces that are not path responses,

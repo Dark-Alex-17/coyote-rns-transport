@@ -5,8 +5,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 /// How long a daemon announce waits for the transport before its caller moves on.
-/// Dropping the wait cancels neither the grind nor the announce
-/// (`Transport::try_send_announce`), so a stamp still grinding is sent once ready.
+/// Dropping the wait does not cancel the announce or a pending grind
+/// (`Transport::try_send_announce`); the transport finishes the send and logs a failure.
 pub(crate) const ANNOUNCE_SEND_WAIT: Duration = Duration::from_secs(5);
 
 #[derive(Debug)]
@@ -15,7 +15,7 @@ pub(crate) enum AnnounceSendOutcome {
     Queued,
     /// Dropped by the throttle because an announce of the destination is already deferred.
     Throttled,
-    /// Still waiting for its stamp when the wait ended.
+    /// Not finished when the wait ended, so whether it is sent is not known yet.
     Pending,
     Failed(RnsError),
 }
@@ -52,7 +52,7 @@ pub(crate) async fn try_announce_logged(
             "[daemon] {what} not sent: an announce of the destination is already deferred"
         ),
         AnnounceSendOutcome::Pending => log::debug!(
-            "[daemon] {what} still waits for its stamp after {ANNOUNCE_SEND_WAIT:?}; the transport sends it when ready"
+            "[daemon] {what} outcome unknown after {ANNOUNCE_SEND_WAIT:?}; the transport finishes it in the background"
         ),
         AnnounceSendOutcome::Failed(error) => log::warn!("[daemon] {what} not sent: {error}"),
     }

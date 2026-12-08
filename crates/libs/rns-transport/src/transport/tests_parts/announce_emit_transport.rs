@@ -167,6 +167,27 @@ async fn dropped_send_announce_future_still_caches_the_stamp_and_sends() {
 
 #[tokio::test]
 #[deny(clippy::await_holding_invalid_type)]
+async fn dropped_try_send_announce_future_without_a_grind_still_sends() {
+    let transport = emitting_transport(
+        "emit-dropped-unstamped",
+        StampPolicy::disabled(),
+        Arc::new(|_material, _value, _options| panic!("a disabled policy grinds nothing")),
+    );
+    let mut channel = capture_iface(&transport).await;
+    let destination = transport.register_destination(emit_fixture_destination()).await;
+
+    let handler = transport.handler.lock().await;
+    let waited =
+        timeout(Duration::from_millis(50), transport.try_send_announce(&destination, None)).await;
+    assert!(waited.is_err(), "the send waits for the handler");
+    drop(handler);
+
+    next_announce(&mut channel, EMIT_WAIT).await.expect("the announce is still sent");
+    transport.stop().await;
+}
+
+#[tokio::test]
+#[deny(clippy::await_holding_invalid_type)]
 async fn register_and_concurrent_announces_grind_once() {
     let gate = GatedGrind::default();
     let transport = emitting_transport("emit-single", StampPolicy::python_1_6_2(), gate.grind());

@@ -385,8 +385,8 @@ impl Transport {
     /// persisted, so this repeats on every start.
     /// A grind waits at most 300 s for its turn; when the grinds ahead of it take longer,
     /// it is not started and the waiting announce fails.
-    /// Dropping the future while a grind is pending does not cancel the grind or the
-    /// announce: the stamp is still set on the destination and the announce still sent.
+    /// Dropping the future does not cancel the announce, which is still sent, nor a
+    /// pending grind, whose stamp is still set on the destination.
     /// The destination need not be registered.
     /// Raising the target value drops a stamp the caller set below the policy's value, and
     /// a new one is ground; at the default policy value of 25, the floor, nothing is

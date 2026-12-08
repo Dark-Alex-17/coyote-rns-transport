@@ -7,9 +7,10 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::Mutex;
 
-/// How long the announce call waits before it replies. Dropping the wait cancels neither
-/// the grind nor the announce (`Transport::try_send_announce`).
-const ANNOUNCE_RPC_WAIT: Duration = Duration::from_secs(5);
+/// How long the announce call waits before it replies, kept under the harness client's
+/// 5 s socket timeout (`tools/scripts/independent_interop_support.py`). Dropping the wait
+/// does not cancel the announce or a pending grind (`Transport::try_send_announce`).
+const ANNOUNCE_RPC_WAIT: Duration = Duration::from_secs(3);
 
 pub async fn announce(
     transport: &Transport,
@@ -27,8 +28,8 @@ pub async fn announce(
 }
 
 /// The reply to an announce call, from its `try_send_announce` result or `None` when
-/// the wait ended first. A sent announce and one the same-second throttle deferred are
-/// both queued.
+/// the wait ended first, which replies `pending` because the outcome is not known yet.
+/// A sent announce and one the same-second throttle deferred are both queued.
 fn announce_reply(sent: Option<Result<(), RnsError>>) -> Result<Value, String> {
     match sent {
         Some(Ok(())) => Ok(json!({"announced": true, "status": "queued"})),
@@ -39,7 +40,7 @@ fn announce_reply(sent: Option<Result<(), RnsError>>) -> Result<Value, String> {
         Some(Err(error)) => Err(format!("announce not sent: {error}")),
         None => {
             log::debug!(
-                "announce still waits for its stamp after {ANNOUNCE_RPC_WAIT:?}; the transport sends it when ready"
+                "announce outcome unknown after {ANNOUNCE_RPC_WAIT:?}; the transport finishes it in the background"
             );
             Ok(json!({"announced": false, "status": "pending"}))
         }

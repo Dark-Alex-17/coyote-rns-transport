@@ -136,7 +136,8 @@ Removed) bullet of its own, marked as such.
   `transport/tests_parts/two_transport_shared_instance_stamped_announce.rs`
   and `rns_1_6_2_stamps_parts/announce_emit_transport.rs` (the one real
   grind, between two transports on the Python 1.6.2 policy over TCP
-  loopback); `transport/tests_parts/announce_stamp_enforcement.rs` turns
+  loopback, an ignored live test the live-tier step runs);
+  `transport/tests_parts/announce_stamp_enforcement.rs` turns
   emission off for the test that announces a hand-built block, and the
   inbound flood of `transport/tests_parts/two_transport_loopback_lifecycle_probe.rs`
   sends built announces directly, since the throttle would drop most of it.

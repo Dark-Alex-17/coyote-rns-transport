@@ -121,7 +121,7 @@ Removed) bullet of its own, marked as such.
   registered at the time the announce is built, after any stamp wait and,
   for the registration announce, its 0.25 s delay, where Python's
   registration thread announces whatever the registration state
-  (`RNS/Transport.py:3405-3406`, at RNS 1.6.2). The re-announce sends
+  (`RNS/Transport.py:3403-3407`, at RNS 1.6.2). The re-announce sends
   nothing more once the transport stops during a wait; it sends the
   destinations that need no grind first and each of the others as its
   wait ends, so a grind no longer holds back destinations that are already
@@ -605,9 +605,10 @@ Removed) bullet of its own, marked as such.
   shutdown otherwise turns into a burst of warnings, and a wait that ends
   first, whose outcome is not known yet, at debug and any other error at
   warn; the wait ending cancels neither the announce nor a pending grind,
-  and the transport logs a later failure. The daemon's scheduled announce
-  loops and the `rncp`, `rngit` and `rnsh` announce timers delay a missed
-  tick instead of bursting to catch up. The rns-tools
+  and the transport logs a later failure. The three scheduled announce
+  loops the daemon starts at bootstrap and the `rncp`, `rngit` and `rnsh`
+  announce timers delay a missed tick instead of bursting to catch up; the
+  announce schedulers of the `rns-rpc` daemon still burst. The rns-tools
   interop node's `announce` call waits at most 3 s, under the harness
   client's 5 s socket timeout, and replies
   `{"announced": true, "status": "queued"}`, `{"announced": false,
@@ -621,8 +622,10 @@ Removed) bullet of its own, marked as such.
   its client at a loopback endpoint that never answers, a listener whose
   accept queue is full, or `127.0.0.2` where the kernel resets or refuses a
   connect to a full queue or the queue never fills, probed before use,
-  instead of `192.0.2.1`, which a sandbox may route. Pinned by
-  `transport/tests_parts/tcp_connect_cancel.rs`.
+  instead of `192.0.2.1`, which a sandbox may route. When `127.0.0.2`
+  answers, the failure names which of the two led there and the likely
+  host condition, such as Linux with `net.ipv4.tcp_abort_on_overflow=1`.
+  Pinned by `transport/tests_parts/tcp_connect_cancel.rs`.
 - No behaviour change: `transport/announce.rs` is split, the relayed
   announce copies for local clients and waiting discovery requesters into
   `transport/announce_parts/relay_copies.rs`, which builds both from one

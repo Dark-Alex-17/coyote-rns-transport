@@ -39,7 +39,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 `0556922b` and `9eb87c99`. The `announce receive` patch is fork commits
 `428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b`, `ee251ad7`,
 `45951ffd`, `da14fdae`, `3b06bd0f`, `ca3fe65c`, `2c205cae`, `ec77a9ba`,
-`b50359f4`, `b57d7f55`, `138f4725` and `12bdefda`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`, `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`, `66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55`, `ef7f5607`, `9f8f007a`, `da148adb`, `7c276d41`, `f1fa97a0` and `12bdefda`. The `connect cancel test` patch is fork commits `ab4cdb12`, `bf10de3b`, `b50359f4` and `138f4725`.
+`b50359f4`, `b57d7f55`, `138f4725` and `12bdefda`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`, `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`, `66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55`, `ef7f5607`, `9f8f007a`, `da148adb`, `7c276d41`, `f1fa97a0`, `12bdefda`, `f83466e4` and `f5e3647e`. The `connect cancel test` patch is fork commits `ab4cdb12`, `bf10de3b`, `b50359f4`, `138f4725` and `9b2cc7f7`.
 
 | File | Patch |
 | --- | --- |
@@ -638,7 +638,7 @@ Fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`,
 `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`,
 `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`,
 `66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55`, `ef7f5607`, `9f8f007a`,
-`da148adb`, `7c276d41`, `f1fa97a0` and `12bdefda`:
+`da148adb`, `7c276d41`, `f1fa97a0`, `12bdefda`, `f83466e4` and `f5e3647e`:
 R7, announce emit transport. The transport grinds and sends the announce
 stamps of R6
 (`RNS/Destination.py:268-321`, `RNS/Transport.py:107-117`, `:1520-1563` at
@@ -759,7 +759,7 @@ destinations that need no grind first and wait on the others in a
 `registered_app_data`, which the registration announce now also runs after
 its stamp wait, skipping a destination deregistered meanwhile at debug;
 `two_transport_shared_instance_stamped_announce.rs` pins both and the
-README divergence register records them (`RNS/Transport.py:3405-3406` at
+README divergence register records them (`RNS/Transport.py:3403-3407` at
 RNS 1.6.2).
 Commit `aab75964` bounds a grind's wait for the grind permit with
 `ANNOUNCE_GRIND_PERMIT_WAIT` (300 s) in `announce_emit_parts/stamp_job.rs`,
@@ -835,7 +835,8 @@ instead of spawning into a task set `join_tasks` never joins.
 held, and sends nothing.
 Commit `7c276d41` sets `MissedTickBehavior::Delay` on the three scheduled
 announce loops of `bootstrap_parts/configure_startup_rpc_token_auth.rs`,
-whose body can wait up to 5 s.
+whose body can wait up to 5 s. The announce schedulers of `rns-rpc`'s
+`rpc/daemon/events.rs` are not changed and still burst to catch up.
 Commit `f1fa97a0` says in the `announce_all_destinations_as_path_response`
 rustdoc, the README and the CHANGELOG that a grind no longer holds back
 destinations that are already stamped while the grinds still run one at a
@@ -853,8 +854,16 @@ at debug beside `AnnounceThrottled`, as the transport does, so a shutdown
 does not warn once per announce, and sets `MissedTickBehavior::Delay` on
 the announce timers of `rngit_parts/network.rs`, `rnsh_parts/network.rs`
 and `rncp_parts/server.rs`; its other files are under R5.
+Commit `f83466e4` cites Python's registration announce as
+`RNS/Transport.py:3403-3407` in the README divergence register and its
+shared-instance re-announce as `:4419-4423` in the
+`announce_destinations_to_shared_instance` rustdoc, both at RNS 1.6.2.
+Commit `f5e3647e` splits the stop case of the `try_send_announce` `# Errors`
+in `src/transport/core.rs`: a stop that lands after the announce was handed
+over may leave it sent, and an announce issued after the stop is refused
+with nothing spawned or sent.
 
-Fork commits `ab4cdb12`, `bf10de3b`, `b50359f4` and `138f4725`: R8, connect cancel
+Fork commits `ab4cdb12`, `bf10de3b`, `b50359f4`, `138f4725` and `9b2cc7f7`: R8, connect cancel
 test. Test only, no library
 change. `transport_stop_cancels_a_client_connect_still_in_flight` in
 `crates/libs/rns-transport/src/transport/tests_parts/tcp_connect_cancel.rs`
@@ -870,6 +879,11 @@ file.
 Commit `138f4725` says in the doc and the probe's assert message that Linux
 takes the full-queue branch, since it refuses a connect to `127.0.0.2` at
 once, and macOS the `127.0.0.2` branch, where the SYN gets no answer.
+Commit `9b2cc7f7` records which filler exit reached the `127.0.0.2`
+fallback, a reset or refused filler or a queue that never filled after 64
+fillers, and names it, the address and the likely host condition, such as
+Linux with `net.ipv4.tcp_abort_on_overflow=1`, in the probe's assert
+message.
 
 ## 0.18.5 (upstream 0.14.0)
 

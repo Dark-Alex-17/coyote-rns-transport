@@ -101,7 +101,10 @@ Removed) bullet of its own, marked as such.
   waits for it within its budget), or without a stamp when the grind or its
   task fails, it returns a stamp of the wrong length, the stamp no longer
   reaches a target value changed meanwhile, or it waited 300 s for its
-  turn. A grind that ends without a
+  turn. A grind that ends cancelled is logged at debug, as Python logs an
+  aborted grind; one that ends past a deadline, which announce grinds do
+  not set, so only an injected grind can, is logged at warn. A grind that
+  ends without a
   stamp is not retried: the destination announces nothing until a later
   `send_announce`, `try_send_announce` or shared-instance announce starts a
   new one. Deregistering a destination does not cancel its grind. Under a
@@ -122,7 +125,8 @@ Removed) bullet of its own, marked as such.
   for the registration announce, its 0.25 s delay, where Python's
   registration thread announces whatever the registration state
   (`RNS/Transport.py:3403-3407`, at RNS 1.6.2). The re-announce sends
-  nothing more once the transport stops during a wait; it sends the
+  nothing more once the transport stops during a wait, names the
+  destination when a stamp wait's task fails, and sends the
   destinations that need no grind first and each of the others as its
   wait ends, so a grind no longer holds back destinations that are already
   stamped, while the grinds themselves still run one at a time.
@@ -559,14 +563,18 @@ Removed) bullet of its own, marked as such.
   required cost drops, which it does not today. The key is
   the packet hash together with the ratchet flag, so a copy with the flag
   flipped cannot poison the announce it was made from; Python keys by the
-  packet hash alone. Policy cost faults and blackholed identities are not
+  packet hash alone. A replay of a cached invalid signature records no
+  protocol violation, as Python's cache hit returns with no penalty, so a
+  flood of one bad packet counts against its interface once. Policy cost
+  faults and blackholed identities are not
   cached. Pinned by `transport/announce_parts/invalid_announces.rs` (the
   oldest entry evicted past 384, a re-recorded key kept in place with its
   new kind, the re-validation rule and the ratchet flag in the key) and
   `transport/tests_parts/announce_stamp_enforcement.rs` (a dropped
   announce's replay logged once, a cached entry dropping a later valid copy
   unchecked, a flag-flipped forgery leaving the genuine announce accepted,
-  and a cached insufficient stamp refused below the cost, accepted through
+  replays of a bad signature recording one protocol violation, and a cached
+  insufficient stamp refused below the cost, accepted through
   `admit_announce_before_queue` at it and then forgotten).
 - The stamp fixture generator adds the Python 1.6.2 `ratcheted-stamped`
   announce case with each case's ratchet
@@ -585,7 +593,9 @@ Removed) bullet of its own, marked as such.
   destination that only `deregister_destination` removes, so an announced
   link cost lasts until `deregister_destination` unless a later announce
   clears it, and the costs held never outnumber the destinations with a
-  path or an output destination. Announce app data is stored as given, as
+  path or an output destination. That bound is only relative: the path
+  table and the output destinations have no cap of their own. Announce app
+  data is stored as given, as
   Python's `Destination.set_default_app_data` does
   (`RNS/Destination.py:794-802`), and the size budget is checked when the
   announce is built, so oversize app data fails `try_send_announce` with
@@ -616,8 +626,11 @@ Removed) bullet of its own, marked as such.
   `{"announced": false, "status": "pending"}`, any other error failing the
   call as before. The `rncp`, `rngit` and `rnsh` announce timers log
   `AnnounceThrottled` at debug instead of reporting the announce as not
-  sent. Pinned by the daemon's `announce_send` unit tests and
-  `independent_interop_node/announce.rs`.
+  sent. Pinned by the daemon's `announce_send` unit tests and the interop
+  node's `announce_tests.rs` (the wait abandoned at exactly 5 s and 3 s
+  under a paused clock and reported pending at debug, the log level of
+  each outcome, and three back-to-back announces on a real transport
+  queued, queued, then throttled at debug, not warn).
 - Test-only, no library change: the transport connect-cancel test points
   its client at a loopback endpoint that never answers, a listener whose
   accept queue is full, or `127.0.0.2` where the kernel resets or refuses a
@@ -625,7 +638,8 @@ Removed) bullet of its own, marked as such.
   instead of `192.0.2.1`, which a sandbox may route. When `127.0.0.2`
   answers, the failure names which of the two led there and the likely
   host condition, such as Linux with `net.ipv4.tcp_abort_on_overflow=1`.
-  Pinned by `transport/tests_parts/tcp_connect_cancel.rs`.
+  The queue counts as full only after two filler connects in a row time
+  out. Pinned by `transport/tests_parts/tcp_connect_cancel.rs`.
 - No behaviour change: `transport/announce.rs` is split, the relayed
   announce copies for local clients and waiting discovery requesters into
   `transport/announce_parts/relay_copies.rs`, which builds both from one

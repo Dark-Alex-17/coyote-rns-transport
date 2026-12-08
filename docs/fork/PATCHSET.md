@@ -39,21 +39,24 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 `0556922b` and `9eb87c99`. The `announce receive` patch is fork commits
 `428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b`, `ee251ad7`,
 `45951ffd`, `da14fdae`, `3b06bd0f`, `ca3fe65c`, `2c205cae`, `ec77a9ba`,
-`b50359f4`, `b57d7f55`, `138f4725` and `12bdefda`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`, `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`, `66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55`, `ef7f5607`, `9f8f007a`, `da148adb`, `7c276d41`, `f1fa97a0`, `12bdefda`, `f83466e4` and `f5e3647e`. The `connect cancel test` patch is fork commits `ab4cdb12`, `bf10de3b`, `b50359f4`, `138f4725` and `9b2cc7f7`.
+`b50359f4`, `b57d7f55`, `138f4725`, `12bdefda`, `b250e36a` and `90654660`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`, `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`, `66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55`, `ef7f5607`, `9f8f007a`, `da148adb`, `7c276d41`, `f1fa97a0`, `12bdefda`, `f83466e4`, `f5e3647e`, `619f39f7`, `4f4680c7`, `ae9bf2c5` and `6ee9406d`. The `connect cancel test` patch is fork commits `ab4cdb12`, `bf10de3b`, `b50359f4`, `138f4725`, `9b2cc7f7` and `6e48b468`.
 
 | File | Patch |
 | --- | --- |
 | `.github/workflows/ci-full.yml` | ci macos runner, stamp policy |
 | `.github/workflows/ci.yml` | ci macos runner, stamp policy |
-| `crates/apps/reticulumd/Cargo.toml` | stamp policy |
+| `crates/apps/reticulumd/Cargo.toml` | stamp policy, announce emit transport |
 | `crates/apps/reticulumd/src/bin/reticulumd/announce_send.rs` | announce emit transport |
+| `crates/apps/reticulumd/src/bin/reticulumd/announce_send_tests.rs` | announce emit transport |
 | `crates/apps/reticulumd/src/bin/reticulumd/announce_worker.rs` | announce emit transport |
+| `crates/apps/reticulumd/src/bin/reticulumd/bootstrap_interface_startup_parts/shared_instance_attach_probe_tests.rs` | announce emit transport |
 | `crates/apps/reticulumd/src/bin/reticulumd/bootstrap_parts/configure_startup_rpc_token_auth.rs` | announce emit transport |
 | `crates/apps/reticulumd/src/bin/reticulumd/bootstrap_parts/module_core.rs` | announce emit transport |
 | `crates/apps/reticulumd/src/bin/reticulumd/bootstrap_transport.rs` | stamp policy |
 | `crates/apps/reticulumd/src/bin/reticulumd/bridge_announce.rs` | announce emit transport |
 | `crates/apps/reticulumd/src/bin/reticulumd/bridge_service_identity.rs` | announce emit transport |
 | `crates/apps/reticulumd/src/bin/reticulumd/main.rs` | announce emit transport |
+| `crates/apps/reticulumd/src/bin/reticulumd/test_log.rs` | announce emit transport |
 | `crates/apps/reticulumd/tests/fork_publish_contract_parts/ledger_contract.rs` | ci macos runner |
 | `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/release_0_18_5_probe.rs` | ci macos runner |
 | `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/request_layer_api_docs.rs` | announce receive |
@@ -62,6 +65,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/apps/reticulumd/tests/stamp_policy_pins.rs` | stamp policy |
 | `crates/apps/rns-tools/Cargo.toml` | stamp policy |
 | `crates/apps/rns-tools/src/bin/independent_interop_node/announce.rs` | announce emit transport |
+| `crates/apps/rns-tools/src/bin/independent_interop_node/announce_tests.rs` | announce emit transport |
 | `crates/apps/rns-tools/src/bin/independent_interop_node/events.rs` | stamp policy |
 | `crates/apps/rns-tools/src/bin/independent_interop_node/mod.rs` | announce emit transport |
 | `crates/apps/rns-tools/src/bin/independent_interop_node/model.rs` | stamp policy |
@@ -411,7 +415,7 @@ release-docs contracts` step of `.github/workflows/ci.yml` and
 `.github/workflows/ci-full.yml` runs `stamp_policy_pins` and
 `stamp_policy_legacy_feature`.
 
-Fork commits `428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b`, `ee251ad7`, `45951ffd`, `da14fdae`, `3b06bd0f`, `ca3fe65c`, `2c205cae`, `ec77a9ba`, `b50359f4`, `b57d7f55`, `138f4725` and `12bdefda`: R5, announce receive.
+Fork commits `428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b`, `ee251ad7`, `45951ffd`, `da14fdae`, `3b06bd0f`, `ca3fe65c`, `2c205cae`, `ec77a9ba`, `b50359f4`, `b57d7f55`, `138f4725`, `12bdefda`, `b250e36a` and `90654660`: R5, announce receive.
 Received RNS 1.6.2 announce stamps (`RNS/Identity.py:840-897` at Python
 Reticulum commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`): the 18-byte
 block at the end of the app data is decoded, its stamp checked at the
@@ -556,6 +560,14 @@ check that every announced destination lost its path, not only the first,
 cites the generator's ratchet storage write as `RNS/Identity.py:563-578`
 and notes beside its `or None` that Python records an absent ratchet as
 `b""` (`RNS/Identity.py:817`); its other files are under R7.
+Commit `b250e36a` has `admit_announce_before_queue` drop a replay of a
+cached invalid signature without recording a protocol violation again, as
+Python's cache hit returns with no penalty (`RNS/Identity.py:757-778`), so a
+flood of one bad packet counts against its interface once;
+`announce_stamp_enforcement.rs` pins it.
+Commit `90654660` states in the `Transport::remote_link_cost` rustdoc and
+the README that the costs are bounded only relative to the path table and
+the output destinations, which have no cap of their own.
 
 Fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`: R6, announce emit.
 RNS 1.6.2 announce stamps on the sending destination
@@ -638,7 +650,8 @@ Fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`,
 `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`,
 `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`,
 `66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55`, `ef7f5607`, `9f8f007a`,
-`da148adb`, `7c276d41`, `f1fa97a0`, `12bdefda`, `f83466e4` and `f5e3647e`:
+`da148adb`, `7c276d41`, `f1fa97a0`, `12bdefda`, `f83466e4`, `f5e3647e`,
+`619f39f7`, `4f4680c7`, `ae9bf2c5` and `6ee9406d`:
 R7, announce emit transport. The transport grinds and sends the announce
 stamps of R6
 (`RNS/Destination.py:268-321`, `RNS/Transport.py:107-117`, `:1520-1563` at
@@ -862,8 +875,24 @@ Commit `f5e3647e` splits the stop case of the `try_send_announce` `# Errors`
 in `src/transport/core.rs`: a stop that lands after the announce was handed
 over may leave it sent, and an announce issued after the stop is refused
 with nothing spawned or sent.
+Commit `619f39f7` splits the daemon's `try_announce_logged` into `bounded`,
+the wait, and `level_of`, the log level of an outcome, and tests both, the
+throttle on a real transport through the helper and the logged levels
+through a capture logger in the new `test_log.rs`, which the
+shared-instance attach probe tests now share; reticulumd's dev
+dependencies gain tokio's `test-util` for the paused-clock tests.
+Commit `4f4680c7` does the same for the interop node's `announce` call,
+whose log line now names the destination, in
+`independent_interop_node/announce_tests.rs`.
+Commit `ae9bf2c5` logs a grind that returns `DeadlineExpired`, which only
+an injected grind does, at warn in `announce_emit_parts/stamp_job.rs`, and
+keeps a cancelled one at debug; `announce_emit_seam.rs` pins both.
+Commit `6ee9406d` names the destination in the warning of a re-announce
+stamp wait whose task failed, and pins in
+`two_transport_shared_instance_stamped_announce.rs` that the re-announce
+skips a destination deregistered during its stamp wait.
 
-Fork commits `ab4cdb12`, `bf10de3b`, `b50359f4`, `138f4725` and `9b2cc7f7`: R8, connect cancel
+Fork commits `ab4cdb12`, `bf10de3b`, `b50359f4`, `138f4725`, `9b2cc7f7` and `6e48b468`: R8, connect cancel
 test. Test only, no library
 change. `transport_stop_cancels_a_client_connect_still_in_flight` in
 `crates/libs/rns-transport/src/transport/tests_parts/tcp_connect_cancel.rs`
@@ -884,6 +913,9 @@ fallback, a reset or refused filler or a queue that never filled after 64
 fillers, and names it, the address and the likely host condition, such as
 Linux with `net.ipv4.tcp_abort_on_overflow=1`, in the probe's assert
 message.
+Commit `6e48b468` treats the accept queue as full only after two filler
+connects in a row time out, so one filler a stalled host times out does
+not end the filling early.
 
 ## 0.18.5 (upstream 0.14.0)
 

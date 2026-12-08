@@ -361,8 +361,9 @@ Removed) bullet of its own, marked as such.
   `StampPolicy`, `StampPolicy::default()` unless set, and an optional
   Reticulum storage root under which stamps belong at
   `<root>/stamps/<hex>.dstamp`. Received announces read the policy (see
-  the received announce stamps entry below); no path request, link or
-  persistence path reads either yet. Pinned by the `transport/config.rs` unit tests
+  the received announce stamps entry below), and the announce emitter
+  reads the root for stamp files (see the stamp persistence entry below);
+  no path request or link path reads either yet. Pinned by the `transport/config.rs` unit tests
   (`stamp_policy_defaults_and_setter_round_trip`,
   `storage_path_is_unset_until_configured`).
 - The `test-harness-legacy-stamps` cargo feature, for test harnesses
@@ -602,9 +603,10 @@ Removed) bullet of its own, marked as such.
   file adopted without a grind, the encoding byte-identical to the
   fixture file, a missing file ground and written in Python's key order,
   no file touched without a root, an unwritable root warning),
-  `announce_emit_stamp_store_discard.rs` (garbage, version 2, a 13-byte
-  stamp and an under-target stamp each warned about, reground once and
-  overwritten) and `announce_emit_stamp_store_python.rs` (a Rust-written
+  `announce_emit_stamp_store_discard.rs` (garbage, version 2, no version,
+  no stamp, a msgpack array, an empty file, a file over the 1024-byte read
+  cap, a 13-byte stamp and an under-target stamp each warned about,
+  reground once and overwritten) and `announce_emit_stamp_store_python.rs` (a Rust-written
   file loaded by the pinned Python 1.6.2 `load_destination_stamp`).
 
 ### Changed

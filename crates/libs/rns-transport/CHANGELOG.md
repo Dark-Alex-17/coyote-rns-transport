@@ -138,8 +138,11 @@ Removed) bullet of its own, marked as such.
   later fails is logged, `AnnounceThrottled` and `StampUnavailable` at
   debug and anything else at warn; path responses are never throttled but
   count as
-  the last announce. A shared-instance announce that is not sent is logged
-  the same way. An announce built directly with
+  the last announce. A shared-instance announce is a path response, so it
+  is never throttled; one that is not sent is logged at debug for
+  `StampUnavailable` and at warn otherwise. An announce made after the
+  transport stops returns `StampUnavailable` and sends nothing, whether or
+  not it needs a grind. An announce built directly with
   `SingleInputDestination::announce` is not throttled but still sets the
   timebase, where Python throttles inside `Destination.announce` itself.
   Two transports of this crate at their
@@ -161,7 +164,8 @@ Removed) bullet of its own, marked as such.
   `transport/tests_parts/announce_emit_throttle.rs` (an unsent throttled or
   stampless announce logged at debug),
   `transport/tests_parts/announce_emit_stop.rs` (an announce after a stop
-  with a grind held, and a job aborted before its first poll),
+  with a grind held and one that needs no grind, and a job aborted before
+  its first poll),
   `transport/tests_parts/announce_emit_adversary.rs` (a dropped
   `send_announce` that alone starts the grind, and two Python 1.6.2
   transports exchanging an announce stamped only by the grind),
@@ -595,9 +599,10 @@ Removed) bullet of its own, marked as such.
   treats a deferred `Ok(())` as queued, logs `AnnounceThrottled` and a wait
   that ends first, whose outcome is not known yet, at debug and any other
   error at warn; the wait ending cancels neither the announce nor a pending
-  grind, and the transport logs a later failure. The rns-tools interop
-  node's `announce` call waits at most 3 s, under the harness client's 5 s
-  socket timeout, and replies
+  grind, and the transport logs a later failure. The scheduled announce
+  loops delay a missed tick instead of bursting to catch up. The rns-tools
+  interop node's `announce` call waits at most 3 s, under the harness
+  client's 5 s socket timeout, and replies
   `{"announced": true, "status": "queued"}`, `{"announced": false,
   "status": "throttled"}` or, when the outcome is not known yet,
   `{"announced": false, "status": "pending"}`, any other error failing the

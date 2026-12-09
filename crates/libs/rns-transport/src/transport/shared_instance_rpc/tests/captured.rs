@@ -192,6 +192,33 @@ fn path_state_reads_python_states_skips_unknown_numbers_and_rejects_wrong_types(
     assert_decode(&decode_row(with(&entry, "state", Some(Value::from(2.0)))), "state");
 }
 
+/// Each destination is unique to this test, so the process-wide record store
+/// holds nothing for it from any other test.
+#[test]
+fn path_state_warns_once_naming_the_hash_and_value_only_for_an_unrecognized_number() {
+    crate::transport::tests::install_test_logger();
+    let entry = costed_row().raw;
+    let unknown = AddressHash::new([0x7a; 16]);
+    let known = AddressHash::new([0x7b; 16]);
+    let for_destination = |destination: AddressHash, state: Value| {
+        with(&with(&entry, "hash", Some(Value::from(destination.as_slice()))), "state", Some(state))
+    };
+
+    decode_row(for_destination(unknown, Value::from(7))).expect("decodes");
+    let warnings = crate::transport::tests::path_state_warnings_for(unknown);
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert_eq!(warnings[0].0, log::Level::Warn);
+    assert!(warnings[0].1.contains(&unknown.to_hex_string()), "{warnings:?}");
+    assert!(warnings[0].1.contains("state=7"), "{warnings:?}");
+
+    for number in [0, 1, 2] {
+        decode_row(for_destination(known, Value::from(number))).expect("decodes");
+    }
+    assert_decode(&decode_row(for_destination(known, Value::from("x"))), "state");
+    let warnings = crate::transport::tests::path_state_warnings_for(known);
+    assert!(warnings.is_empty(), "{warnings:?}");
+}
+
 #[test]
 fn path_row_additive_fields_read_absent_and_nil_as_none_and_reject_wrong_types() {
     let entry = costed_row().raw;

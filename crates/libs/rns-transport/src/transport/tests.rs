@@ -128,6 +128,8 @@ include!("tests_parts/tcp_connect_cancel.rs");
 
 include!("tests_parts/two_transport_loopback_requests.rs");
 
+include!("tests_parts/test_logger.rs");
+
 include!("tests_parts/two_transport_loopback_requests_isolation.rs");
 
 include!("tests_parts/request_dispatch_closed_link.rs");

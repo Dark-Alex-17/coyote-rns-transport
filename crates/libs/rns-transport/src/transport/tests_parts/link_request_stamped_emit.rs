@@ -16,6 +16,17 @@ fn cheap_link_policy() -> StampPolicy {
         .expect("a finite link cost")
 }
 
+/// A one worker policy whose link grinds give up after `timeout`. The cost 100 legs use
+/// [`MIN_STAMP_TIMEOUT`] so they fail fast; the cost 2 legs use [`SENT_WITHIN`] so a slow
+/// runner does not fail them.
+fn timed_link_policy(timeout: Duration) -> StampPolicy {
+    cheap_link_policy().with_link_stamp_timeout(timeout).with_max_workers(1)
+}
+
+async fn set_stamp_policy(transport: &Transport, policy: StampPolicy) {
+    transport.get_handler().lock().await.config.set_stamp_policy(policy);
+}
+
 /// A broadcasting transport on `policy` and the channel its requests go out on.
 async fn stamped_link_transport(
     name: &str,
@@ -146,7 +157,7 @@ async fn a_default_cost_grind_runs_off_the_runtime_thread() {
 
 #[tokio::test]
 async fn a_link_grind_past_its_timeout_sends_nothing_and_frees_the_destination() {
-    let policy = cheap_link_policy().with_link_stamp_timeout(MIN_STAMP_TIMEOUT).with_max_workers(1);
+    let policy = timed_link_policy(MIN_STAMP_TIMEOUT);
     let (transport, mut channel) = stamped_link_transport("stamped-timeout", policy).await;
     let destination = unknown_remote_destination();
     remember_link_cost(&transport, destination, 100.0).await;
@@ -157,6 +168,7 @@ async fn a_link_grind_past_its_timeout_sends_nothing_and_frees_the_destination()
     no_link_request(&mut channel).await;
     assert!(out_link(&transport, &destination.address_hash).await.is_none(), "no link is kept");
 
+    set_stamp_policy(&transport, timed_link_policy(SENT_WITHIN)).await;
     remember_link_cost(&transport, destination, CHEAP_LINK_COST).await;
     let link = transport.link(destination).await.expect("a later link grinds anew");
     assert_eq!(link.lock().await.stamp_cost(), Some(CHEAP_LINK_COST));
@@ -290,11 +302,12 @@ async fn restarting_after_the_destination_announces_cost_zero_sends_a_plain_key(
 
 #[tokio::test]
 async fn a_restart_grind_past_its_timeout_leaves_the_link_and_sends_nothing() {
-    let policy = cheap_link_policy().with_link_stamp_timeout(MIN_STAMP_TIMEOUT).with_max_workers(1);
+    let policy = timed_link_policy(SENT_WITHIN);
     let (transport, mut channel) = stamped_link_transport("stamped-restart-timeout", policy).await;
     let destination = unknown_remote_destination();
     let link = transport.link(destination).await.expect("a stamped link");
     let request = sent_link_request(&mut channel).await;
+    set_stamp_policy(&transport, timed_link_policy(MIN_STAMP_TIMEOUT)).await;
     remember_link_cost(&transport, destination, 100.0).await;
 
     let result = transport.restart_link(&link).await;

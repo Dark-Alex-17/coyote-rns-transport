@@ -1669,13 +1669,17 @@ and the link's establishment timeout starts once the key is found. Calls to
 same link. A grind that runs past `link_stamp_timeout()`, fails or is
 cancelled by `Transport::stop` returns `RnsError::StampUnavailable`, sends
 nothing and keeps no link, as Python closes the link with `STAMP_FAILURE`
-(`RNS/Link.py:346-351`, `:388-390`). `Link::stamp_cost` reads the cost a
+(`RNS/Link.py:346-351`, `:388-390`); the calls waiting on a grind that fails
+all get `RnsError::StampUnavailable`. `Link::stamp_cost` reads the cost a
 link's key was ground at, and `Link::new_with_identity` builds an outbound
 link from given keys.
 
 `Transport::restart_link` starts an outbound link over and sends a new
 request with a freshly ground key, so the request has a new packet hash; a
-link that becomes active while that key grinds is left active. The sync
+link that becomes active while that key grinds is left active. A restart that
+fails leaves the link, its id and its key as they were, and a restart that
+finds a newer link to the destination in place of its own keeps the newer link
+and does not restart. The sync
 `Link::restart` keeps a stamped link's key and logs a warning naming
 `Transport::restart_link`.
 

@@ -22,8 +22,9 @@ enum LinkGrindState {
     Finished(Option<Arc<Mutex<Link>>>),
 }
 
-/// The link request grinds in flight, at most one per destination, so callers opening or
-/// restarting a link to one destination at the same time share one grind and one link.
+/// The link request grinds in flight, at most one per destination. Callers of `link` for
+/// one destination at the same time share one grind and one link; a `restart_link` waits
+/// for the grind in flight to end and then runs its own.
 ///
 /// The mutex is a leaf lock, never held across an `.await`.
 #[derive(Default)]

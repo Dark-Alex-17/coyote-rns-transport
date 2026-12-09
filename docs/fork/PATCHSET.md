@@ -39,7 +39,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 `0556922b` and `9eb87c99`. The `announce receive` patch is fork commits
 `428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b`, `ee251ad7`,
 `45951ffd`, `da14fdae`, `3b06bd0f`, `ca3fe65c`, `2c205cae`, `ec77a9ba`,
-`b50359f4`, `b57d7f55`, `138f4725`, `12bdefda`, `b250e36a` and `90654660`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`, `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`, `66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55`, `ef7f5607`, `9f8f007a`, `da148adb`, `7c276d41`, `f1fa97a0`, `12bdefda`, `f83466e4`, `f5e3647e`, `619f39f7`, `4f4680c7`, `ae9bf2c5` and `6ee9406d`. The `connect cancel test` patch is fork commits `ab4cdb12`, `bf10de3b`, `b50359f4`, `138f4725`, `9b2cc7f7` and `6e48b468`. The `stamp persistence` patch is fork commits `35e57326`, `69cd3e33`, `e3cdca48`, `4118adb6`, `7e2f0f40`, `5ef893e5` and `9719b46e`. The `stamped path requests` patch is fork commits `c54dcd81` and `23e555ff`.
+`b50359f4`, `b57d7f55`, `138f4725`, `12bdefda`, `b250e36a` and `90654660`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`, `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`, `66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55`, `ef7f5607`, `9f8f007a`, `da148adb`, `7c276d41`, `f1fa97a0`, `12bdefda`, `f83466e4`, `f5e3647e`, `619f39f7`, `4f4680c7`, `ae9bf2c5` and `6ee9406d`. The `connect cancel test` patch is fork commits `ab4cdb12`, `bf10de3b`, `b50359f4`, `138f4725`, `9b2cc7f7` and `6e48b468`. The `stamp persistence` patch is fork commits `35e57326`, `69cd3e33`, `e3cdca48`, `4118adb6`, `7e2f0f40`, `5ef893e5` and `9719b46e`. The `stamped path requests` patch is fork commits `c54dcd81`, `23e555ff` and `cf953902`.
 
 | File | Patch |
 | --- | --- |
@@ -978,7 +978,7 @@ left unstored and the new malformed files in
 passes the verify records to Python by absolute path, and states both
 branches of Python's ratchet persistence in the README.
 
-Fork commits `c54dcd81` and `23e555ff`: R10, stamped path requests. RNS 1.6.2 path
+Fork commits `c54dcd81`, `23e555ff` and `cf953902`: R10, stamped path requests. RNS 1.6.2 path
 request stamps (`RNS/Transport.py:2172-2232`, `:3919-3945`, `:4191-4265` at
 Python Reticulum commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`).
 Upstream site: `PathRequests::generate` and `decode` in
@@ -1024,6 +1024,10 @@ request is the path response for that request's tag, carries a caller's
 tag through the stamp queue, registers the fuzz target in the campaign and
 its contract test, and adds the usage probe
 `rns_1_6_2_stamps_parts/path_request_usage_probe.rs`.
+The third commit, `cf953902`, is test-only: the path request stamp tests
+return as soon as the expected packet arrives and check the requests that
+must be dropped together in one quiet window instead of one fixed window
+per request.
 
 ## 0.18.5 (upstream 0.14.0)
 

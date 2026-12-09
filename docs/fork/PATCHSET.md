@@ -39,7 +39,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 `0556922b` and `9eb87c99`. The `announce receive` patch is fork commits
 `428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b`, `ee251ad7`,
 `45951ffd`, `da14fdae`, `3b06bd0f`, `ca3fe65c`, `2c205cae`, `ec77a9ba`,
-`b50359f4`, `b57d7f55`, `138f4725`, `12bdefda`, `b250e36a` and `90654660`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`, `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`, `66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55`, `ef7f5607`, `9f8f007a`, `da148adb`, `7c276d41`, `f1fa97a0`, `12bdefda`, `f83466e4`, `f5e3647e`, `619f39f7`, `4f4680c7`, `ae9bf2c5` and `6ee9406d`. The `connect cancel test` patch is fork commits `ab4cdb12`, `bf10de3b`, `b50359f4`, `138f4725`, `9b2cc7f7` and `6e48b468`. The `stamp persistence` patch is fork commits `35e57326`, `69cd3e33`, `e3cdca48`, `4118adb6`, `7e2f0f40`, `5ef893e5` and `9719b46e`. The `stamped path requests` patch is fork commits `c54dcd81`, `23e555ff`, `cf953902`, `9715e398`, `00c62be7` and `4d765a34`. The `stamped link requests` patch is fork commits `7d2feb8c`, `b7df73fe` and `2b5fa26c`.
+`b50359f4`, `b57d7f55`, `138f4725`, `12bdefda`, `b250e36a` and `90654660`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`, `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`, `66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55`, `ef7f5607`, `9f8f007a`, `da148adb`, `7c276d41`, `f1fa97a0`, `12bdefda`, `f83466e4`, `f5e3647e`, `619f39f7`, `4f4680c7`, `ae9bf2c5` and `6ee9406d`. The `connect cancel test` patch is fork commits `ab4cdb12`, `bf10de3b`, `b50359f4`, `138f4725`, `9b2cc7f7` and `6e48b468`. The `stamp persistence` patch is fork commits `35e57326`, `69cd3e33`, `e3cdca48`, `4118adb6`, `7e2f0f40`, `5ef893e5` and `9719b46e`. The `stamped path requests` patch is fork commits `c54dcd81`, `23e555ff`, `cf953902`, `9715e398`, `00c62be7` and `4d765a34`. The `stamped link requests` patch is fork commits `7d2feb8c`, `b7df73fe`, `2b5fa26c` and `10479bc4`.
 
 | File | Patch |
 | --- | --- |
@@ -146,6 +146,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/transport/jobs_parts/tests.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/transport/lifecycle.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/link_stamp.rs` | stamped link requests |
+| `crates/libs/rns-transport/src/transport/link_stamp_parts/probe.rs` | stamped link requests |
 | `crates/libs/rns-transport/src/transport/link_stamp_parts/tests.rs` | stamped link requests |
 | `crates/libs/rns-transport/src/transport/links_parts/transport.rs` | announce emit transport, stamped link requests |
 | `crates/libs/rns-transport/src/transport/links_parts/transport_sections/await_path.rs` | stamped path requests |
@@ -183,6 +184,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_stamp_enforcement.rs` | announce receive, announce emit transport |
 | `crates/libs/rns-transport/src/transport/tests_parts/link_request_stamp_ingress.rs` | stamped link requests |
 | `crates/libs/rns-transport/src/transport/tests_parts/link_request_stamped_emit.rs` | stamped link requests |
+| `crates/libs/rns-transport/src/transport/tests_parts/link_request_stamped_race.rs` | stamped link requests |
 | `crates/libs/rns-transport/src/transport/tests_parts/module_prelude.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/transport/tests_parts/path_request_duplicate_scoping.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/transport/tests_parts/path_request_emit_refusal.rs` | announce emit, stamped path requests |
@@ -1073,7 +1075,7 @@ interface scope, queues nothing when the public request matches no
 interface, sends nothing when the transport stops while a stamp is ground,
 and states in the README that a relayed request drops a received stamp.
 
-Fork commits `7d2feb8c`, `b7df73fe` and `2b5fa26c`: R11, stamped link requests. RNS 1.6.2 link request
+Fork commits `7d2feb8c`, `b7df73fe`, `2b5fa26c` and `10479bc4`: R11, stamped link requests. RNS 1.6.2 link request
 stamps (`RNS/Link.py:189-198`, `:319-325`, `:346-390` at Python Reticulum
 commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`), where the request's
 X25519 key is itself a stamp over `destination hash || Ed25519 key` and the
@@ -1086,7 +1088,11 @@ random key, `Link::refresh_local_identity` in
 proved every well-formed request.
 Under a policy that emits, `Transport::link` grinds the key at the link
 cost the destination announced, else `default_link_cost()`, clamped to
-`LINK_COST_CAP` (`transport/link_stamp.rs`), on the blocking pool with no
+`LINK_COST_CAP` (`transport/link_stamp.rs`), which keeps it within the
+highest cost a Python destination sets (`RNS/Destination.py:423`); a
+destination announcing a cost that high still ends in
+`RnsError::StampUnavailable` at the link stamp timeout. The grind runs on
+the blocking pool with no
 lock held; calls for one destination share one grind and one link through
 a watch-channel claim per destination, and a grind that times out, fails
 or is cancelled returns `RnsError::StampUnavailable` and sends nothing
@@ -1114,6 +1120,22 @@ length rule as divergences. The grind timeout tests give their cost 2 legs a
 10 s timeout so only the cost 40 leg runs at `MIN_STAMP_TIMEOUT`, and the
 README states that every call waiting on a failed grind gets
 `StampUnavailable` and that a failed restart leaves its link untouched.
+Both `link` and `restart_link` grind through one private
+`Transport::grind_link_key`, where a test-only probe on `LinkGrinds`
+(`link_stamp_parts/probe.rs`) records each cost and can park a grind once
+it ends, which pins the clamp to 40 for both. A restart stores its link
+over an absent, closed or unchanged entry before it touches the link, so a
+link that replaced it is kept and the old one is left as it was. Both
+re-read the route after the claim and after the grind and return `NoPath`
+with nothing sent when the path went, keeping the key ground at the cost
+read first. A failed restart drops its claim unfinished, so a `link`
+waiting on it grinds its own key, while the waiters on a failed `link`
+share its `StampUnavailable`
+(`transport/tests_parts/link_request_stamped_race.rs`). The generator's
+`link_request` kind checks the unpack, the packet type, the destination
+hash, the data length and the stamp before `Link.validate_request`, each
+failure with its own reason, and the ignored test pins the understamped
+fixture case to `insufficient link request stamp`.
 
 ## 0.18.5 (upstream 0.14.0)
 

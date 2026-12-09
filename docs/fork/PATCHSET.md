@@ -30,7 +30,7 @@ per fork task.
 
 Every file changed since the `0.18.5` release and the patch each change
 belongs to. Patch ids: R1 is ci macos runner, R2 is stamp math,
-R3 is stamp grinder, R4 is stamp policy, R5 is announce receive, R6 is announce emit, R7 is announce emit transport, R8 is connect cancel test, R9 is stamp persistence, R10 is stamped path requests, R11 is stamped link requests. The `ci macos runner` patch is fork commits
+R3 is stamp grinder, R4 is stamp policy, R5 is announce receive, R6 is announce emit, R7 is announce emit transport, R8 is connect cancel test, R9 is stamp persistence, R10 is stamped path requests, R11 is stamped link requests, R12 is resource 1.6 deltas. The `ci macos runner` patch is fork commits
 `2e1cd507`, `2fd17928` and `6cc8c6e3`. The `stamp math` patch is fork
 commits `d4cfa857`, `f3e5e1e1`, `06da6014` and `9287dd1b`. The `stamp
 grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
@@ -39,7 +39,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 `0556922b` and `9eb87c99`. The `announce receive` patch is fork commits
 `428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b`, `ee251ad7`,
 `45951ffd`, `da14fdae`, `3b06bd0f`, `ca3fe65c`, `2c205cae`, `ec77a9ba`,
-`b50359f4`, `b57d7f55`, `138f4725`, `12bdefda`, `b250e36a` and `90654660`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`, `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`, `66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55`, `ef7f5607`, `9f8f007a`, `da148adb`, `7c276d41`, `f1fa97a0`, `12bdefda`, `f83466e4`, `f5e3647e`, `619f39f7`, `4f4680c7`, `ae9bf2c5` and `6ee9406d`. The `connect cancel test` patch is fork commits `ab4cdb12`, `bf10de3b`, `b50359f4`, `138f4725`, `9b2cc7f7` and `6e48b468`. The `stamp persistence` patch is fork commits `35e57326`, `69cd3e33`, `e3cdca48`, `4118adb6`, `7e2f0f40`, `5ef893e5` and `9719b46e`. The `stamped path requests` patch is fork commits `c54dcd81`, `23e555ff`, `cf953902`, `9715e398`, `00c62be7` and `4d765a34`. The `stamped link requests` patch is fork commits `7d2feb8c`, `b7df73fe`, `2b5fa26c` and `10479bc4`.
+`b50359f4`, `b57d7f55`, `138f4725`, `12bdefda`, `b250e36a` and `90654660`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`, `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`, `66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55`, `ef7f5607`, `9f8f007a`, `da148adb`, `7c276d41`, `f1fa97a0`, `12bdefda`, `f83466e4`, `f5e3647e`, `619f39f7`, `4f4680c7`, `ae9bf2c5` and `6ee9406d`. The `connect cancel test` patch is fork commits `ab4cdb12`, `bf10de3b`, `b50359f4`, `138f4725`, `9b2cc7f7` and `6e48b468`. The `stamp persistence` patch is fork commits `35e57326`, `69cd3e33`, `e3cdca48`, `4118adb6`, `7e2f0f40`, `5ef893e5` and `9719b46e`. The `stamped path requests` patch is fork commits `c54dcd81`, `23e555ff`, `cf953902`, `9715e398`, `00c62be7` and `4d765a34`. The `stamped link requests` patch is fork commits `7d2feb8c`, `b7df73fe`, `2b5fa26c` and `10479bc4`. The `resource 1.6 deltas` patch is fork commit `8f6a6e5d`.
 
 | File | Patch |
 | --- | --- |
@@ -60,7 +60,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/apps/reticulumd/tests/fork_publish_contract_parts/ledger_contract.rs` | ci macos runner |
 | `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/release_0_18_5_probe.rs` | ci macos runner |
 | `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/request_layer_api_docs.rs` | announce receive |
-| `crates/apps/reticulumd/tests/fuzz_campaign_contract.rs` | announce receive, stamped path requests |
+| `crates/apps/reticulumd/tests/fuzz_campaign_contract.rs` | announce receive, stamped path requests, resource 1.6 deltas |
 | `crates/apps/reticulumd/tests/stamp_policy_legacy_feature.rs` | stamp policy |
 | `crates/apps/reticulumd/tests/stamp_policy_pins.rs` | stamp policy |
 | `crates/apps/rns-tools/Cargo.toml` | stamp policy |
@@ -81,12 +81,14 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/lxmf-runtime/examples/in_process_sdk_benchmark.rs` | stamp policy |
 | `crates/libs/lxmf-runtime/src/tests.rs` | stamp policy |
 | `crates/libs/lxmf-runtime/src/tests_link_delivery.rs` | stamp policy |
-| `crates/libs/rns-transport/CHANGELOG.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests, stamped link requests |
+| `crates/libs/rns-transport/CHANGELOG.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas |
 | `crates/libs/rns-transport/Cargo.toml` | stamp policy |
-| `crates/libs/rns-transport/README.md` | stamp policy, announce receive, announce emit, announce emit transport, stamp persistence, stamped path requests, stamped link requests |
-| `crates/libs/rns-transport/fuzz/Cargo.toml` | announce receive, stamped path requests |
+| `crates/libs/rns-transport/README.md` | stamp policy, announce receive, announce emit, announce emit transport, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas |
+| `crates/libs/rns-transport/benches/link_hotpaths.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/fuzz/Cargo.toml` | announce receive, stamped path requests, resource 1.6 deltas |
 | `crates/libs/rns-transport/fuzz/fuzz_targets/announce_stamp_ext_decode.rs` | announce receive |
 | `crates/libs/rns-transport/fuzz/fuzz_targets/path_request_stamp_ext_decode.rs` | stamped path requests |
+| `crates/libs/rns-transport/fuzz/fuzz_targets/resource_request_decode.rs` | resource 1.6 deltas |
 | `crates/libs/rns-transport/src/destination.rs` | announce receive, announce emit |
 | `crates/libs/rns-transport/src/destination/link_parts/link.rs` | stamped link requests |
 | `crates/libs/rns-transport/src/destination/link_parts/link_sections/link_stamp.rs` | stamped link requests |
@@ -107,6 +109,27 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/error.rs` | announce emit, announce emit transport, stamped link requests |
 | `crates/libs/rns-transport/src/iface_parts/interfacemanager_send.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/lib.rs` | stamp math |
+| `crates/libs/rns-transport/src/resource.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource/manager.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource/manager_parts/hash_update.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource/manager_polling.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource/manager_segments.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource/manager_start.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource/receiver.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource/receiver_parts/hashmap.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource/receiver_request.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource/request_wire.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource/sender.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource/sender_parts/advertisement.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource/sender_parts/hashmap_update.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource/tests.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource/tests_hmu_less.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource/tests_link_scope_outbound.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource/tests_mtu.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource/tests_split_unconfirmed.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource/tests_split_unconfirmed_served.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource/tests_timeouts.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource/tests_timeouts_lifecycle.rs` | resource 1.6 deltas |
 | `crates/libs/rns-transport/src/stamp.rs` | stamp math, stamp grinder, stamp policy, announce receive, announce emit, stamped path requests |
 | `crates/libs/rns-transport/src/stamp_parts/announce_ext.rs` | announce receive, announce emit |
 | `crates/libs/rns-transport/src/stamp_parts/announce_ext_tests.rs` | announce receive, announce emit |
@@ -185,7 +208,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/transport/tests_parts/link_request_stamp_ingress.rs` | stamped link requests |
 | `crates/libs/rns-transport/src/transport/tests_parts/link_request_stamped_emit.rs` | stamped link requests |
 | `crates/libs/rns-transport/src/transport/tests_parts/link_request_stamped_race.rs` | stamped link requests |
-| `crates/libs/rns-transport/src/transport/tests_parts/module_prelude.rs` | stamped path requests |
+| `crates/libs/rns-transport/src/transport/tests_parts/module_prelude.rs` | stamped path requests, resource 1.6 deltas |
 | `crates/libs/rns-transport/src/transport/tests_parts/path_request_duplicate_scoping.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/transport/tests_parts/path_request_emit_refusal.rs` | announce emit, stamped path requests |
 | `crates/libs/rns-transport/src/transport/tests_parts/path_request_stamped_emit.rs` | stamped path requests |
@@ -193,6 +216,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/transport/tests_parts/remote_link_cost_retention_sites.rs` | announce receive |
 | `crates/libs/rns-transport/src/transport/tests_parts/rns_1_5_ingress_admission.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/transport/tests_parts/roaming_path_response_suppression.rs` | stamped path requests |
+| `crates/libs/rns-transport/src/transport/tests_parts/send_packet_outcome_and_resource_request_responses.rs` | resource 1.6 deltas |
 | `crates/libs/rns-transport/src/transport/tests_parts/tcp_connect_cancel.rs` | connect cancel test |
 | `crates/libs/rns-transport/src/transport/tests_parts/two_transport_loopback_lifecycle.rs` | announce emit |
 | `crates/libs/rns-transport/src/transport/tests_parts/two_transport_loopback_lifecycle_probe.rs` | announce emit transport |
@@ -219,7 +243,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/tests/path_interface_usage_probe2.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/request_receipt_readme.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/resolve_destination_deadline_api.rs` | stamp policy |
-| `crates/libs/rns-transport/tests/rns_1_6_2_stamps.rs` | stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, stamped path requests, stamped link requests |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps.rs` | stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, stamped path requests, stamped link requests, resource 1.6 deltas |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_python.rs` | announce emit |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_python_rebuild.rs` | announce emit |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_transport.rs` | announce emit transport |
@@ -232,6 +256,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/policy_default.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/python_rebuild_announce.py` | announce emit |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/python_verify.rs` | stamp math, stamp grinder, announce emit, stamped path requests |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/resource_request_empty.rs` | resource 1.6 deltas |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/usage_probe.rs` | stamp grinder |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/usage_probe_isolation.rs` | stamp grinder |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_probe.rs` | stamp math, stamp grinder |
@@ -245,11 +270,11 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/tests/support/client_transport.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/support/tcp_server_on.rs` | stamp policy |
 | `crates/libs/test-support/fixtures/rns_1_6_2_stamps.json` | stamp math, announce receive, stamped path requests |
-| `docs/fork/PATCHSET.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests, stamped link requests |
-| `docs/runbooks/fuzzing-campaign.md` | announce receive, stamped path requests |
-| `tools/scripts/fuzz-campaign.sh` | announce receive, stamped path requests |
+| `docs/fork/PATCHSET.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas |
+| `docs/runbooks/fuzzing-campaign.md` | announce receive, stamped path requests, resource 1.6 deltas |
+| `tools/scripts/fuzz-campaign.sh` | announce receive, stamped path requests, resource 1.6 deltas |
 | `tools/scripts/generate_rns_1_6_2_stamp_vectors.py` | stamp math, announce receive, announce emit, stamp persistence, stamped path requests, stamped link requests |
-| `xtask/src/main_parts/run_key_management_check.rs` | stamped path requests |
+| `xtask/src/main_parts/run_key_management_check.rs` | stamped path requests, resource 1.6 deltas |
 
 Fork commits `2e1cd507`, `2fd17928` and `6cc8c6e3`: R1, ci macos runner. CI only, no
 library change.
@@ -1136,6 +1161,40 @@ share its `StampUnavailable`
 hash, the data length and the stamp before `Link.validate_request`, each
 failure with its own reason, and the ignored test pins the understamped
 fixture case to `insufficient link request stamp`.
+
+Fork commit `8f6a6e5d`: R12, resource 1.6 deltas. RNS 1.6.2 resource
+transfers whose advertisement carries no hashmap (`RNS/Resource.py:140-142`,
+`:500-516`, `:947-991`, `:1009-1093`, `:1355-1381` at Python Reticulum
+commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`), and the application
+flag (`RNS/Resource.py:186`, `:796`, `:1343`, `:1353`).
+Upstream site: `ResourceRequest` in `src/resource.rs`, which knew only the
+`0x00` and `0xFF` request forms,
+`ResourceSender::new_segment_with_options_mtu_and_compression` and
+`ResourceSender::handle_request_into` in `src/resource/sender.rs`, which
+always packed hashmap segment zero into the advertisement and dropped a
+hashmap update that failed to encode, `ResourceReceiver::build_request` in
+`src/resource/receiver_request.rs`, and
+`ResourceReceiver::handle_hash_update` in `src/resource/receiver.rs`, which
+applied any update.
+`ResourceRequest` now carries a `HashmapStatus` of `NotExhausted`,
+`Exhausted { last_map_hash }` or `Empty` (`src/resource/request_wire.rs`)
+and decodes as Python does, any first byte other than `0xFF` and `0xFE`
+being not exhausted. A sender whose packed advertisement exceeds the link
+MDU (`RNS/Link.py:626`) drops its hashmap, and fails when the advertisement
+is still too large (`src/resource/sender_parts/advertisement.rs`); it
+answers `0xFE` with the hashmap update for segment zero and fails on a
+requested segment with no hashes
+(`src/resource/sender_parts/hashmap_update.rs`). A receiver holding no
+hashmap sends `0xFE` and the resource hash, takes its stride from the first
+segment zero update, asks again after an empty segment zero update, and
+fails the transfer with `InboundFailed` and a receiver cancel on an empty
+update for any later segment (`src/resource/receiver_parts/hashmap.rs`,
+`src/resource/manager_parts/hash_update.rs`). An exhausted request with no
+last map hash is sent as not exhausted with a warning rather than as `0xFF`
+and zeros. `ResourceAdvertisement::app_flag` reads bit `0x40` and
+`PreparedSend::set_app_flag` sets it on a send and every later segment of a
+split send; the README lists the flag's absence from `Complete` as a
+divergence. The fuzz target `resource_request_decode` joins the campaign.
 
 ## 0.18.5 (upstream 0.14.0)
 

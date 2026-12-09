@@ -233,8 +233,10 @@ Removed) bullet of its own, marked as such.
   request forms of RNS 1.6.2 (`RNS/Resource.py:140-142`); `wants_hashmap()`
   is true for the last two. `decode` reads a `0xFE` first byte as `Empty`
   and, as Python does, any first byte other than `0xFF` and `0xFE` as
-  `NotExhausted`; an exhausted request can no longer be encoded with a zero
-  last map hash. Migration: write `hashmap: HashmapStatus::NotExhausted`
+  `NotExhausted`. An exhausted request no longer falls back to a zero last
+  map hash when none is given: the caller supplies `last_map_hash`, and a
+  receiver with no last mapped hash sends `NotExhausted` and logs a warning
+  instead. Migration: write `hashmap: HashmapStatus::NotExhausted`
   for `hashmap_exhausted: false, last_map_hash: None` and
   `hashmap: HashmapStatus::Exhausted { last_map_hash }` for
   `hashmap_exhausted: true, last_map_hash: Some(last_map_hash)`; where

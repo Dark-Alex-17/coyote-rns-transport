@@ -58,9 +58,9 @@ pub enum FrameDecodeError {
         /// Elements the input carries.
         found: usize,
     },
-    /// Never returned: [`RequestFrame::decode`] reads `requested_at` from any
-    /// msgpack integer or float and refuses anything else with
-    /// [`FrameDecodeError::RequestedAtNotNumeric`].
+    /// Fork-only and never returned: [`RequestFrame::decode`] reads
+    /// `requested_at` from any msgpack integer or float and refuses anything
+    /// else with [`FrameDecodeError::RequestedAtNotNumeric`].
     #[deprecated(note = "never returned; match `RequestedAtNotNumeric` instead")]
     #[error("requested_at is not a float64")]
     RequestedAtNotF64,

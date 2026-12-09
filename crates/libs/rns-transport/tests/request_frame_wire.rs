@@ -11,6 +11,10 @@
 //! umsgpack.packb([ts, ph, data]).hex()
 //! umsgpack.packb([request_id, body]).hex()
 //! ```
+//!
+//! The exceptions are the `requested_at` width vectors, built by hand because
+//! umsgpack picks the narrowest integer width itself, and the int-stamped
+//! request read from the RNS 1.6.2 fixture.
 
 use std::time::{Duration, Instant};
 
@@ -183,12 +187,15 @@ fn request_frame_refuses_wrong_shapes() {
         RequestFrame::decode(&four),
         Err(FrameDecodeError::WrongArity { expected: 3, found: 4 })
     );
-    // Timestamp as int (umsgpack would never emit this).
+    // Timestamp as int, as Reticulum-Go and `umsgpack.packb([1, ph, None])` send it.
     let int_ts = hex("9301c410a2815deccd7e741285784132e2e477dcc0");
-    assert_eq!(RequestFrame::decode(&int_ts), Err(FrameDecodeError::RequestedAtNotF64));
+    assert_eq!(RequestFrame::decode(&int_ts).map(|frame| frame.requested_at()), Ok(1.0));
     // Timestamp as float32.
     let f32_ts = hex("93ca3f800000c410a2815deccd7e741285784132e2e477dcc0");
-    assert_eq!(RequestFrame::decode(&f32_ts), Err(FrameDecodeError::RequestedAtNotF64));
+    assert_eq!(RequestFrame::decode(&f32_ts).map(|frame| frame.requested_at()), Ok(1.0));
+    // Timestamp as a string.
+    let str_ts = hex("93a131c410a2815deccd7e741285784132e2e477dcc0");
+    assert_eq!(RequestFrame::decode(&str_ts), Err(FrameDecodeError::RequestedAtNotNumeric));
     // Path hash 15 bytes.
     let short_hash = hex("93cb41d954fc40200000c40fa2815deccd7e741285784132e2e477c0");
     assert_eq!(RequestFrame::decode(&short_hash), Err(FrameDecodeError::HashNotBin16));
@@ -207,6 +214,107 @@ fn request_frame_refuses_wrong_shapes() {
     assert!(RequestFrame::decode(&[]).is_err());
     // The good frame still decodes.
     assert!(RequestFrame::decode(&good).is_ok());
+}
+
+/// `[requested_at, ph, None]` with `requested_at` written as `encoded`.
+fn request_stamped(encoded: &str) -> Vec<u8> {
+    hex(&format!("93{encoded}c410{PATH_HASH_HEX}c0"))
+}
+
+#[test]
+fn request_frame_accepts_requested_at_in_every_msgpack_number_width() {
+    let cases: [(&str, &str, f64); 17] = [
+        ("positive fixint", "07", 7.0),
+        ("uint8", "ccff", 255.0),
+        ("uint16", "cd0100", 256.0),
+        ("uint32", "ce6553f100", 1700000000.0),
+        ("uint64", "cf000000006553f100", 1700000000.0),
+        ("uint64 max", "cfffffffffffffffff", u64::MAX as f64),
+        // 2^53 + 1 has no f64 and rounds to 2^53.
+        ("uint64 past 2^53", "cf0020000000000001", 9007199254740992.0),
+        ("negative fixint", "ff", -1.0),
+        ("int8", "d080", -128.0),
+        ("int16", "d18000", -32768.0),
+        ("int32", "d280000000", -2147483648.0),
+        ("int64", "d3000000006553f100", 1700000000.0),
+        ("int64 min", "d38000000000000000", i64::MIN as f64),
+        ("float32", "ca3fc00000", 1.5),
+        ("float32 integral", "ca4ecaa7e2", 1700000000.0),
+        ("float64", "cb41d954fc40200000", TS),
+        ("float64 negative", "cbbff0000000000000", -1.0),
+    ];
+    for (name, encoded, expected) in cases {
+        let frame = RequestFrame::decode(&request_stamped(encoded))
+            .unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert_eq!(frame.requested_at(), expected, "{name}");
+        assert_eq!(frame.path_hash(), PathHash::of(PATH), "{name}");
+        assert_eq!(frame.data(), &Value::Nil, "{name}");
+    }
+}
+
+#[test]
+fn request_frame_refuses_a_requested_at_that_is_not_a_number() {
+    let cases = [
+        ("nil", "c0"),
+        ("true", "c3"),
+        ("false", "c2"),
+        ("fixstr", "a131"),
+        ("str8", "d90131"),
+        ("bin8", "c40101"),
+        ("array", "9101"),
+        ("map", "8101c0"),
+        ("fixext1", "d40100"),
+    ];
+    for (name, encoded) in cases {
+        assert_eq!(
+            RequestFrame::decode(&request_stamped(encoded)),
+            Err(FrameDecodeError::RequestedAtNotNumeric),
+            "{name}"
+        );
+    }
+    assert_eq!(
+        FrameDecodeError::RequestedAtNotNumeric.to_string(),
+        "requested_at is not a msgpack integer or float"
+    );
+}
+
+fn request_interop_fixture() -> serde_json::Value {
+    let fixture: serde_json::Value =
+        serde_json::from_str(include_str!("../../test-support/fixtures/rns_1_6_2_stamps.json"))
+            .expect("RNS 1.6.2 fixture");
+    fixture["request_interop"].clone()
+}
+
+fn fixture_hex(value: &serde_json::Value) -> Vec<u8> {
+    hex(value.as_str().expect("hex string"))
+}
+
+/// `umsgpack.packb([1700000000, ph, "int stamped"])` from RNS 1.6.2, the shape a
+/// Reticulum-Go requester sends: its id is `truncated_hash` over exactly these bytes
+/// (`RNS/Link.py:1002`). Decoding and re-encoding writes a float64 stamp, and Python gives
+/// that re-encoding another id, so the id can only come from the received bytes.
+#[test]
+fn an_int_stamped_python_request_keeps_its_python_id_and_decodes() {
+    let vector = request_interop_fixture();
+    let packed = fixture_hex(&vector["packed"]);
+    let python_id = vector["request_id"].as_str().expect("request_id");
+
+    assert_eq!(RequestId::of_packed_request(&packed).to_string(), python_id);
+
+    let frame = RequestFrame::decode(&packed).expect("int-stamped request decodes");
+    let requested_at = vector["requested_at"].as_u64().expect("integer requested_at");
+    assert_eq!(frame.requested_at(), requested_at as f64);
+    assert_eq!(frame.requested_at(), 1700000000.0);
+    let path = vector["path"].as_str().expect("path");
+    assert_eq!(frame.path_hash(), PathHash::of(path));
+    assert_eq!(frame.path_hash().to_string(), vector["path_hash"].as_str().expect("path_hash"));
+    assert_eq!(frame.data(), &Value::from(vector["data"].as_str().expect("data")));
+
+    let reencoded = frame.encode();
+    assert_eq!(reencoded, fixture_hex(&vector["float_packed"]));
+    let reencoded_id = RequestId::of_packed_request(&reencoded);
+    assert_eq!(reencoded_id.to_string(), vector["float_request_id"].as_str().expect("float id"));
+    assert_ne!(reencoded_id.to_string(), python_id);
 }
 
 fn response_id() -> RequestId {

@@ -58,9 +58,17 @@ pub enum FrameDecodeError {
         /// Elements the input carries.
         found: usize,
     },
-    /// Fork-only: `requested_at` is not a `float64` (marker `0xcb`).
+    /// Never returned: [`RequestFrame::decode`] reads `requested_at` from any
+    /// msgpack integer or float and refuses anything else with
+    /// [`FrameDecodeError::RequestedAtNotNumeric`].
+    #[deprecated(note = "never returned; match `RequestedAtNotNumeric` instead")]
     #[error("requested_at is not a float64")]
     RequestedAtNotF64,
+    /// Fork-only: `requested_at` is not a msgpack integer or float. Python
+    /// passes `unpacked_request[0]` to the handler unchecked
+    /// (`RNS/Link.py:919`, `:942` at RNS 1.6.2).
+    #[error("requested_at is not a msgpack integer or float")]
+    RequestedAtNotNumeric,
     /// Fork-only: the path hash or request id is not a 16-byte `bin`.
     #[error("hash is not a 16-byte bin")]
     HashNotBin16,
@@ -125,15 +133,18 @@ impl RequestFrame {
         ]))
     }
 
-    /// Reads a request frame. Exactly three elements; `requested_at` must be
-    /// `float64` (a `float32` or an integer is refused) and the path hash a
-    /// 16-byte `bin`. Fork-only: Python hands the bytes to
-    /// `umsgpack.unpackb` with no shape check (`RNS/Link.py:1003`).
+    /// Reads a request frame. Exactly three elements; `requested_at` may be
+    /// any msgpack integer or float and is read as `f64` seconds, and the
+    /// path hash must be a 16-byte `bin`. An integer of magnitude above
+    /// 2^53 that has no exact `f64` is rounded to the nearest one. Python
+    /// takes whatever value `umsgpack.unpackb` yields (`RNS/Link.py:919` at
+    /// RNS 1.6.2); Reticulum-Go stamps an integer. Fork-only: Python hands
+    /// the bytes to `umsgpack.unpackb` with no shape check
+    /// (`RNS/Link.py:1003`), and refusing a non-numeric `requested_at` is
+    /// the crate's own rule.
     pub fn decode(input: &[u8]) -> Result<Self, FrameDecodeError> {
         let [requested_at, path_hash, data] = read_array(input)?;
-        let Value::F64(requested_at) = requested_at else {
-            return Err(FrameDecodeError::RequestedAtNotF64);
-        };
+        let requested_at = requested_at.as_f64().ok_or(FrameDecodeError::RequestedAtNotNumeric)?;
         let path_hash = PathHash::new(bin16(&path_hash)?);
         Ok(Self { requested_at, path_hash, data })
     }

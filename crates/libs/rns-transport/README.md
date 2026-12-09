@@ -168,6 +168,15 @@ oversize one is rejected there, which the requester sees as
 receipt. Once an accepted request Resource is assembled the same handler
 runs, with the request id recomputed from the assembled bytes.
 
+`InboundRequest::requested_at` is the requester's timestamp, read from any
+msgpack integer or float, so a request Reticulum-Go stamps with an integer
+is answered like one Python stamps with `time.time()`. A request whose
+timestamp is not a number is dropped with a debug log (see Known
+divergences). No request-age window applies, as in Python, which has none:
+Reticulum-Go drops a request stamped more than 300 s in the past or more
+than 60 s in the future (its `pkg/link/constants.go:63`, `:67`), and this
+crate answers it.
+
 `set_max_response_size`, `clear_max_response_size` and `max_response_size`
 on the destination bound the size of a response it sends; with no limit set
 every size goes out. The cap covers the responses the dispatcher sends for
@@ -1778,6 +1787,10 @@ parity ledger; the `docs/status/*` matrices are not updated per fork task.
 - `Transport::request` on a link that is not `Active`, `Stale` included, is
   refused with `RnsError::ConnectionError`. Python drops a packet only on a
   `CLOSED` link (`RNS/Packet.py:294-297`).
+- A received request whose `requested_at` is not a msgpack integer or float
+  is dropped before any handler runs, logged at debug. Python hands
+  `unpacked_request[0]` to the handler whatever its type
+  (`RNS/Link.py:919`, `:942`, at RNS 1.6.2, commit `88bbf939`).
 - `LinkEvent::PacketProven` is gated on the per-link record of sent plain
   Data packet hashes; `DeliveryReceipt` is not gated and fires for every
   validly signed link proof, replays and Channel frames included. Python

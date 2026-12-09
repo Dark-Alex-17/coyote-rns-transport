@@ -528,6 +528,31 @@ def resource_request_vector() -> dict:
             "hashmap_is_empty": RNS.Resource.HASHMAP_IS_EMPTY}
 
 
+def request_interop_vector() -> dict:
+    """A request stamped with an integer `requested_at`, as Reticulum-Go sends it, and the
+    id Python gives the same request as a resource (`RNS/Link.py:1002`). The float-stamped
+    twin is what a receiver re-encoding the decoded frame would hash instead."""
+    import RNS
+    from RNS.vendor import umsgpack
+
+    path = "/echo"
+    path_hash = RNS.Identity.truncated_hash(path.encode("utf-8"))
+    data = "int stamped"
+    requested_at = 1700000000
+    packed = umsgpack.packb([requested_at, path_hash, data])
+    float_packed = umsgpack.packb([float(requested_at), path_hash, data])
+    unpacked = umsgpack.unpackb(packed)
+    if unpacked != [requested_at, path_hash, data] or type(unpacked[0]) is not int:
+        raise ValueError("umsgpack did not round trip the int-stamped request")
+    request_id = RNS.Identity.truncated_hash(packed)
+    float_request_id = RNS.Identity.truncated_hash(float_packed)
+    if request_id == float_request_id:
+        raise ValueError("the int and float stamped requests share an id")
+    return {"path": path, "path_hash": path_hash.hex(), "data": data, "requested_at": requested_at,
+            "packed": packed.hex(), "request_id": request_id.hex(),
+            "float_packed": float_packed.hex(), "float_request_id": float_request_id.hex()}
+
+
 def generate(reference: Path) -> dict:
     sources = load_reference(reference)
     prepare_transport()
@@ -542,7 +567,7 @@ def generate(reference: Path) -> dict:
         "stamps": stamp_vectors(rng, extra), "products": product_vectors(rng), "targets": target_vectors(rng),
         "announce": announce, "path_request": path_request, "link_request": link_request,
         "dstamp": dstamp_vector(destination, announce), "discovery": discovery_vectors(),
-        "resource_request": resource_request_vector(),
+        "resource_request": resource_request_vector(), "request_interop": request_interop_vector(),
     }
 
 

@@ -1034,6 +1034,36 @@ Removed) bullet of its own, marked as such.
   `transport/path_requests_parts/stamp_ingress_tests.rs`,
   `transport/tests_parts/path_request_stamped_emit.rs` and
   `rns_1_6_2_stamps_parts/path_request_usage_probe.rs`.
+- `RequestFrame::decode` reads `requested_at` from any msgpack integer
+  (positive or negative fixint, 8- to 64-bit signed or unsigned) or
+  `float32` as `f64` seconds, where before anything but a `float64` was
+  refused with `FrameDecodeError::RequestedAtNotF64`
+  (`destination/request/frame.rs`). Python hands the handler whatever
+  number `umsgpack.unpackb` yields (`RNS/Link.py:919`, at RNS 1.6.2, commit
+  `88bbf939`) and Reticulum-Go stamps a request with an int64
+  (`pkg/link/request_receipt.go:36`), so an int-stamped request is now
+  answered, under the id derived from the bytes received. An integer of
+  magnitude above 2^53 is rounded to the nearest `f64`. A `requested_at`
+  that is not a number is refused with the new
+  `FrameDecodeError::RequestedAtNotNumeric`, an addition to the
+  `#[non_exhaustive]` enum; `RequestedAtNotF64` is kept, deprecated and no
+  longer returned. `RequestFrame::encode` still writes a `float64`. The
+  crate applies no request-age window, as Python applies none, where
+  Reticulum-Go drops a request more than 300 s old or more than 60 s in the
+  future (`pkg/link/constants.go:63`, `:67`). Pinned by
+  `tests/request_frame_wire.rs` (one vector per integer and float width,
+  the non-numeric refusals, and an int-stamped request packed by RNS 1.6.2
+  with the id Python gives it, read from the fixture's new
+  `request_interop` group), `destination/request/tests.rs` and
+  `transport/tests_parts/two_transport_loopback_requests_int_requested_at.rs`
+  (the handler sees that request's id and `requested_at` in packet and
+  Resource form).
+- Test-only, no library change: a link request whose key is a valid
+  Python 1.6.2 stamp is proven when stamps are not required, under a
+  policy that does not enforce link request stamps, a disabled policy and
+  a destination link cost of 0, as the understamped one already was
+  (`transport/path_parts/link_request_stamp.rs`). Pinned by
+  `transport/tests_parts/link_request_stamp_ingress.rs`.
 
 ## 0.18.5 - 2026-11-23
 

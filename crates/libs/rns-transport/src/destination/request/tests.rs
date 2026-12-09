@@ -180,7 +180,7 @@ fn a_response_frame_agrees_with_unpack_response_envelope() {
 }
 
 #[test]
-fn requested_at_is_refused_unless_it_is_a_float64() {
+fn requested_at_is_any_msgpack_number_and_nothing_else() {
     let mut single = vec![0x93, 0xca];
     single.extend_from_slice(&1.5_f32.to_be_bytes());
     single.extend_from_slice(&[0xc4, 0x10]);
@@ -189,9 +189,13 @@ fn requested_at_is_refused_unless_it_is_a_float64() {
     let mut integer = vec![0x93, 0x01, 0xc4, 0x10];
     integer.extend_from_slice(&hash16(PATH_HASH_OF_X));
     integer.push(0xc0);
+    let mut nil = vec![0x93, 0xc0, 0xc4, 0x10];
+    nil.extend_from_slice(&hash16(PATH_HASH_OF_X));
+    nil.push(0xc0);
 
-    assert_eq!(RequestFrame::decode(&single), Err(FrameDecodeError::RequestedAtNotF64));
-    assert_eq!(RequestFrame::decode(&integer), Err(FrameDecodeError::RequestedAtNotF64));
+    assert_eq!(RequestFrame::decode(&single).map(|frame| frame.requested_at()), Ok(1.5));
+    assert_eq!(RequestFrame::decode(&integer).map(|frame| frame.requested_at()), Ok(1.0));
+    assert_eq!(RequestFrame::decode(&nil), Err(FrameDecodeError::RequestedAtNotNumeric));
     assert!(RequestFrame::decode(&request_around(0, &[0xc0])).is_ok());
 }
 

@@ -115,3 +115,21 @@ async fn an_understamped_link_request_is_proven_when_stamps_are_not_required() {
         &request,
     );
 }
+
+#[tokio::test]
+async fn a_python_stamped_link_request_is_proven_when_stamps_are_not_required() {
+    let address = link_fixture_destination().desc.address_hash;
+    let request = link_fixture_request(&address, "valid");
+    let not_enforcing = StampPolicy::python_1_6_2().with_enforce_link_requests(false);
+    assert_proven("not enforcing", feed_link_fixture(not_enforcing, None, "valid").await, &request);
+    assert_proven(
+        "disabled",
+        feed_link_fixture(StampPolicy::disabled(), None, "valid").await,
+        &request,
+    );
+    assert_proven(
+        "link cost 0",
+        feed_link_fixture(StampPolicy::python_1_6_2(), Some(0.0), "valid").await,
+        &request,
+    );
+}

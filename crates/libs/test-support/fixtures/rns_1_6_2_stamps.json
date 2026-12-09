@@ -4717,5 +4717,15 @@
     "request_data": "fe40f7fd3ee02935898f4ae3bc6efa221b975711f9d89b952828001d74123db2a1",
     "context": 3,
     "hashmap_is_empty": 254
+  },
+  "request_interop": {
+    "path": "/echo",
+    "path_hash": "cb9c1f54d8102d68b7a40c2376e1f0e8",
+    "data": "int stamped",
+    "requested_at": 1700000000,
+    "packed": "93ce6553f100c410cb9c1f54d8102d68b7a40c2376e1f0e8ab696e74207374616d706564",
+    "request_id": "63101ce76904c28d5eb6caa0d0f639f3",
+    "float_packed": "93cb41d954fc40000000c410cb9c1f54d8102d68b7a40c2376e1f0e8ab696e74207374616d706564",
+    "float_request_id": "baca2e79950ee314ab3ec5b6129abd0c"
   }
 }

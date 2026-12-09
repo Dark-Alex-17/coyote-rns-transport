@@ -616,6 +616,43 @@ Removed) bullet of its own, marked as such.
   (a Rust-written file loaded by the pinned Python 1.6.2
   `load_destination_stamp`; ignored by default, as it needs the pinned
   Python checkout).
+- RNS 1.6.2 path request stamps. The public `stamp::PathRequestStampExt`
+  encodes, splits and validates the 16-byte `0xC1 | flags | stamp` block
+  a stamped path request carries after its tag
+  (`RNS/Transport.py:3939`, `:4191-4232`), with the
+  `PATH_REQUEST_*_LENGTH` constants and `PATH_REQUEST_EXT_MARKER`.
+  Received path requests are taken only at 32, 48 or 64 bytes, and an
+  enforcing policy drops one whose stamp is missing or below `pr_cost`
+  (`RNS/Transport.py:2172-2232`). Every path request the transport writes
+  carries its identity hash in the body, while the header transport field
+  is set only on a transport instance (`RNS/Transport.py:3919-3945`).
+  When the stamp policy emits, as `StampPolicy::python_1_6_2()` does, the
+  transport sends the 64-byte stamped request, ground at `pr_value` on the
+  blocking pool with no transport lock held: `Transport::request_path`
+  grinds before it sends, and the re-requests for an expired path or a
+  closed pending link are queued, at most 64 and one per destination, for
+  the `stamped-path-requests` worker. A grind that passes
+  `pr_stamp_timeout`, fails or is cancelled sends nothing and logs a
+  warning naming the destination, and `Transport::request_path` returns
+  an empty `TxDispatchTrace` (`RNS/Transport.py:4254-4258`). With emission
+  off the 48-byte unstamped request is sent as before. Relayed path
+  requests stay unstamped; the README lists that and the missing stamp
+  cache as divergences. The stamp fixture generator records Python's three
+  request forms and gains a `path_request` `--verify` kind, and the fuzz
+  target `path_request_stamp_ext_decode` covers the split. Pinned by
+  `stamp_parts/path_request_ext_tests.rs`,
+  `transport/path_requests_parts/stamp_ingress_tests.rs` (Python's 48 and
+  64-byte requests byte for byte, the enforcing and lenient receivers),
+  `transport/path_requests_parts/stamped_queue.rs` (deduplication, the
+  64-entry cap, `take_all`), `transport/tests_parts/path_request_stamped_emit.rs`
+  (an expired-path re-request sent stamped at 15.8 by the worker, the
+  public call stamped with emission on and 48 bytes with it off, a timed
+  out grind sending nothing, a `Duration::MAX` timeout still sending),
+  `rns_1_6_2_stamps_parts/path_request_ingress.rs` (an enforcing transport
+  answering only Python's stamped request) and
+  `rns_1_6_2_stamps_parts/python_verify.rs` (a request the transport
+  emitted validated by the pinned Python 1.6.2; ignored by default, as it
+  needs the pinned Python checkout).
 
 ### Changed
 

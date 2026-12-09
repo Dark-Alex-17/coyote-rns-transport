@@ -236,8 +236,6 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/transport/tests_parts/two_transport_shared_instance_stamped_announce.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/tests_parts/unknown_path_request_answered_by_announce.rs` | stamped path requests |
 | `crates/libs/rns-transport/tests/announce_admission_mixed_iface_probe.rs` | stamp policy |
-| `crates/libs/rns-transport/tests/request_frame_wire.rs` | request timestamp interop |
-| `crates/libs/rns-transport/tests/request_receipt_api.rs` | request timestamp interop |
 | `crates/libs/rns-transport/tests/announce_admission_reconnect_probe.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/announce_admission_unix_probe.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/announce_admission_usage_probe.rs` | stamp policy |
@@ -253,6 +251,8 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/tests/outbound_outcome_api.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/path_interface_api.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/path_interface_usage_probe2.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/request_frame_wire.rs` | request timestamp interop |
+| `crates/libs/rns-transport/tests/request_receipt_api.rs` | request timestamp interop |
 | `crates/libs/rns-transport/tests/request_receipt_readme.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/resolve_destination_deadline_api.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps.rs` | stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, stamped path requests, stamped link requests, resource 1.6 deltas |

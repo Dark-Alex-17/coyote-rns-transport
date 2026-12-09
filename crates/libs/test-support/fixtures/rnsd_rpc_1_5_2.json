@@ -1,11 +1,11 @@
 {
   "reference": "ea98db4f53dcf0defc0e71a16e60d28b1229c4e6",
   "reference_version": "1.5.2",
-  "captured_at": "2026-12-09T19:01:13+00:00",
-  "command": "RETICULUM_PY_REPO=/Users/aclarke/code/coyote/.rns-audit/reticulum python tools/scripts/capture_rnsd_rpc_replies.py",
+  "captured_at": "2026-12-09T20:14:35+00:00",
+  "command": "RETICULUM_PY_REPO=$RETICULUM_PY_REPO python tools/scripts/capture_rnsd_rpc_replies.py",
   "python": "3.14.6",
   "layout": "one msgpack map from RPC call name to that call's reply, the reply bytes as rnsd sent them",
-  "topology": "captured rnsd with a TCPServerInterface, dialled by a peer rnsd over TCPClientInterface; both run enable_transport and publish_blackhole, with a stamps destination_cost and destination_value of 12",
+  "topology": "captured rnsd with a TCPServerInterface, dialled by a peer rnsd over TCPClientInterface; both run enable_transport and publish_blackhole, with a [stamps] block that RNS 1.5.2 ignores, as it has no destination_cost or destination_value",
   "parts": {
     "path_table": {
       "request": {

@@ -1068,7 +1068,8 @@ tunnel an interface carries (RNS 1.6.2 `RNS/Reticulum.py:1933-1947`) read
 the same way, `None` when absent or nil: `tunnel_id` as bytes,
 `remote_transport_id` as an `AddressHash`, `rem_impl` as a `String`,
 `rem_vers` as `Vec<u64>`, `rem_is_tn` as `bool`, and `rem_dst_cost` and
-`rem_pr_cost` as `f64`. `RpcEndpoint`, `RpcError`,
+`rem_pr_cost` as `f64`. A wrong type, or a `remote_transport_id` that is
+not a 16-byte bin, is `RpcError::Decode`. `RpcEndpoint`, `RpcError`,
 `InterfaceStats` and `InterfaceStat` are `#[non_exhaustive]`: match the
 enums with a wildcard arm and destructure the structs with `..`. The call
 takes one fresh connection and runs connect, handshake, request and reply
@@ -1210,7 +1211,9 @@ A `PathRow` reads the six keys every rnsd sends, `hash`, `timestamp`,
 `state` as the `#[non_exhaustive]` `PathState` (`Unknown`, `Unresponsive`,
 `Responsive` for Python's 0, 1 and 2). A state number outside those three
 reads `None`, is logged at warn with the destination hash, and stays in
-`raw`. A wrong type is `RpcError::Decode`.
+`raw`. A wrong type is `RpcError::Decode`. `interface_hash` equals the
+`hash` key in the `raw` map of the `InterfaceStat` for the row's
+`interface`.
 
 The problem they solve is roaming. A laptop that moves from the LAN to a
 phone's hotspot leaves rnsd holding a 1-hop row for its correspondent over

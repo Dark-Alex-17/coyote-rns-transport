@@ -2,6 +2,7 @@ use std::time::{Duration, Instant};
 
 use rmpv::Value;
 
+use super::asserts::assert_decode;
 use super::*;
 use crate::hash::AddressHash;
 

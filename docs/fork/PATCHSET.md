@@ -196,6 +196,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/transport/shared_instance_rpc.rs` | rpc additive fields |
 | `crates/libs/rns-transport/src/transport/shared_instance_rpc/decode.rs` | rpc additive fields |
 | `crates/libs/rns-transport/src/transport/shared_instance_rpc/path_row.rs` | rpc additive fields |
+| `crates/libs/rns-transport/src/transport/shared_instance_rpc/tests/asserts.rs` | rpc additive fields |
 | `crates/libs/rns-transport/src/transport/shared_instance_rpc/tests/captured.rs` | rpc additive fields |
 | `crates/libs/rns-transport/src/transport/shared_instance_rpc/tests/mod.rs` | rpc additive fields |
 | `crates/libs/rns-transport/src/transport/shared_instance_rpc/tests/paths.rs` | rpc additive fields |

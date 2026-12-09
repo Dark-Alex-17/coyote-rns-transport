@@ -20,9 +20,11 @@ msgpack map from call name to that reply, spliced in byte for byte; the JSON sid
 the reference, the capture time, the command line and the request behind each key.
 """
 import argparse
+import atexit
 import contextlib
 import datetime
 import json
+import multiprocessing
 import os
 from pathlib import Path
 import platform
@@ -40,13 +42,27 @@ REFERENCES = {
 }
 # The additive path-row and interface keys first appear in 1.6.0.
 ADDITIVE_FIELDS_SINCE = (1, 6)
-FIXTURES = Path("crates/libs/test-support/fixtures")
+# Versions before this one do not read the `[stamps]` config block.
+STAMPS_CONFIG_SINCE = (1, 6)
+REPO = Path(__file__).resolve().parents[2]
+FIXTURES = REPO / "crates/libs/test-support/fixtures"
 DEFAULT_TIMEOUT = 120.0
 POLL_INTERVAL = 1.0
 STOP_GRACE = 5.0
 # The 1.6.2 default announce stamp target of 25.0 (`RNS/Transport.py:200-201`) costs about a
 # minute of single-core grinding per announce, often more; a cost of 12 keeps it instant.
 STAMPS_CONFIG = "[stamps]\n  destination_cost = 12\n  destination_value = 12\n"
+STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM)
+
+
+def exit_on_signal(signum, frame):
+    sys.exit(128 + signum)
+
+
+def install_stop_handlers() -> None:
+    """Make SIGINT and SIGTERM unwind through the context managers, which stop rnsd and remove the temp dir."""
+    for signum in STOP_SIGNALS:
+        signal.signal(signum, exit_on_signal)
 
 
 def load_reference(reference: Path) -> str:
@@ -106,19 +122,30 @@ class Rnsd:
             self.process = subprocess.Popen(
                 [sys.executable, "-m", "RNS.Utilities.rnsd", "--config", str(self.configdir)],
                 cwd=self.configdir, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                start_new_session=True,
             )
+        # A second signal can cut `__exit__` short; this still takes the whole group down at exit.
+        atexit.register(self.kill)
         return self
 
     def __exit__(self, *exc):
-        if self.process is None or self.process.poll() is not None:
-            return False
-        self.process.terminate()
-        try:
-            self.process.wait(timeout=STOP_GRACE)
-        except subprocess.TimeoutExpired:
-            self.process.kill()
-            self.process.wait()
+        if self.process.poll() is None:
+            self.signal_group(signal.SIGTERM)
+            try:
+                self.process.wait(timeout=STOP_GRACE)
+            except subprocess.TimeoutExpired:
+                self.kill()
+        atexit.unregister(self.kill)
         return False
+
+    def kill(self) -> None:
+        if self.process.poll() is None:
+            self.signal_group(signal.SIGKILL)
+            self.process.wait()
+
+    def signal_group(self, signum: int) -> None:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(self.process.pid, signum)
 
     def log_tail(self, lines: int = 30) -> str:
         return "\n".join(self.log_path.read_text(errors="replace").splitlines()[-lines:])
@@ -168,7 +195,10 @@ CAPTURES = (
 def missing_content(replies: dict, additive_fields: bool) -> list:
     """What the decoded replies still lack; empty once they are worth keeping."""
     rows = replies["path_table"]
-    spawned = [i for i in replies["interface_stats"]["interfaces"] if i.get("parent_interface_name")]
+    spawned = [
+        i for i in replies["interface_stats"]["interfaces"]
+        if i.get("type") == "TCPClientInterface" and i.get("parent_interface_name")
+    ]
     missing = []
     if not rows:
         missing.append("a path row")
@@ -189,8 +219,9 @@ def capture(reticulum, additive_fields: bool, deadline: float, instances: list) 
         try:
             raw = {name: function(reticulum) for name, function, _, _ in CAPTURES}
             missing = missing_content({name: umsgpack.unpackb(reply) for name, reply in raw.items()}, additive_fields)
-        except ConnectionRefusedError:
-            # rnsd opens the shared instance port before its RPC listener (RNS 1.6.2 `RNS/Reticulum.py:377`, `:407`).
+        except (ConnectionError, EOFError, multiprocessing.AuthenticationError):
+            # rnsd opens the shared instance port before its RPC listener (RNS 1.6.2 `RNS/Reticulum.py:377`, `:407`),
+            # so the first calls can be refused or dropped while it starts.
             missing = ["an RPC listener"]
         if not missing:
             return raw
@@ -214,6 +245,18 @@ def splice_map(raw: dict) -> bytes:
     return bytes(out)
 
 
+def minor_version(version: str) -> tuple:
+    return tuple(int(part) for part in version.split(".")[:2])
+
+
+def reproduce_command(timeout: float) -> str:
+    """The command line with the checkout as a placeholder; `reference` and `reference_version` pin the sources."""
+    command = [Path(sys.executable).name, str(Path(__file__).resolve().relative_to(REPO))]
+    if timeout != DEFAULT_TIMEOUT:
+        command += ["--timeout", str(timeout)]
+    return "RETICULUM_PY_REPO=$RETICULUM_PY_REPO " + shlex.join(command)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--reticulum-repo", type=Path, default=os.environ.get("RETICULUM_PY_REPO"),
@@ -225,16 +268,24 @@ def main() -> int:
     if args.reticulum_repo is None:
         parser.error("pass --reticulum-repo or set RETICULUM_PY_REPO")
 
-    # SIGTERM unwinds through the context managers below, so the rnsd children stop with it.
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(128 + signal.SIGTERM))
+    install_stop_handlers()
     reference = args.reticulum_repo.resolve()
     head = load_reference(reference)
     import RNS
 
     version = RNS.__version__
-    additive_fields = tuple(int(part) for part in version.split(".")[:2]) >= ADDITIVE_FIELDS_SINCE
+    additive_fields = minor_version(version) >= ADDITIVE_FIELDS_SINCE
     output = args.output or FIXTURES / f"rnsd_rpc_{version.replace('.', '_')}.msgpack"
     sidecar = args.sidecar or output.with_suffix(".json")
+    for path in (output, sidecar):
+        if not path.parent.is_dir():
+            parser.error(f"{path.parent} is not a directory")
+    if minor_version(version) >= STAMPS_CONFIG_SINCE:
+        stamps = "with a stamps destination_cost and destination_value of 12"
+    else:
+        stamps = f"with a [stamps] block that RNS {version} ignores, as it has no destination_cost or destination_value"
+    # RNS.Reticulum hooks SIGINT and SIGTERM to RNS.exit(), whose os._exit(0) skips every cleanup here.
+    RNS.Reticulum.sigint_handler = RNS.Reticulum.sigterm_handler = staticmethod(exit_on_signal)
 
     shared_port, control_port, listen_port = free_ports(3)
     with tempfile.TemporaryDirectory(prefix="rnsd-rpc-capture-") as tmp:
@@ -253,25 +304,22 @@ def main() -> int:
             wait_for_listener(shared_port, deadline, server.process, server.label)
             with Rnsd(reference, workdir, "peer", transport_config(False), peer_interfaces) as peer:
                 reticulum = RNS.Reticulum(configdir=str(server.configdir), loglevel=RNS.LOG_WARNING)
+                install_stop_handlers()
                 if not reticulum.is_connected_to_shared_instance:
                     raise RuntimeError("the capture client did not attach to the captured rnsd")
                 raw = capture(reticulum, additive_fields, deadline, [server, peer])
                 captured_at = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
 
-    command = [Path(sys.executable).name, *sys.argv]
-    if "RETICULUM_PY_REPO" in os.environ:
-        command.insert(0, f"RETICULUM_PY_REPO={os.environ['RETICULUM_PY_REPO']}")
     output.write_bytes(splice_map(raw))
     sidecar.write_text(json.dumps({
         "reference": head,
         "reference_version": version,
         "captured_at": captured_at,
-        "command": shlex.join(command),
+        "command": reproduce_command(args.timeout),
         "python": platform.python_version(),
         "layout": "one msgpack map from RPC call name to that call's reply, the reply bytes as rnsd sent them",
         "topology": "captured rnsd with a TCPServerInterface, dialled by a peer rnsd over TCPClientInterface; "
-                    "both run enable_transport and publish_blackhole, with a stamps destination_cost and "
-                    "destination_value of 12",
+                    f"both run enable_transport and publish_blackhole, {stamps}",
         "parts": {name: {"request": request, "client_api": api} for name, _, request, api in CAPTURES},
     }, indent=2) + "\n")
     print(f"wrote {output} and {sidecar}")

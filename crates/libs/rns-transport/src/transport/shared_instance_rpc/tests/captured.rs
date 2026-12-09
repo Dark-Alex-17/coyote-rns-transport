@@ -5,6 +5,7 @@
 
 use rmpv::Value;
 
+use super::asserts::assert_decode;
 use super::*;
 use crate::hash::AddressHash;
 use crate::transport::shared_instance_rpc::PathState;

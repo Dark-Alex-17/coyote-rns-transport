@@ -632,24 +632,36 @@ Removed) bullet of its own, marked as such.
   grinds before it sends, and the re-requests for an expired path or a
   closed pending link are queued, at most 64 and one per destination, for
   the `stamped-path-requests` worker. A grind that passes
-  `pr_stamp_timeout`, fails or is cancelled sends nothing and logs a
-  warning naming the destination, and `Transport::request_path` returns
-  an empty `TxDispatchTrace` (`RNS/Transport.py:4254-4258`). With emission
-  off the 48-byte unstamped request is sent as before. Relayed path
-  requests stay unstamped; the README lists that and the missing stamp
-  cache as divergences. The stamp fixture generator records Python's three
-  request forms and gains a `path_request` `--verify` kind, and the fuzz
-  target `path_request_stamp_ext_decode` covers the split. Pinned by
-  `stamp_parts/path_request_ext_tests.rs`,
+  `pr_stamp_timeout` or fails sends nothing and logs a warning naming the
+  destination; one cancelled by `Transport::stop` sends nothing and logs at
+  debug. Either way `Transport::request_path` returns an empty
+  `TxDispatchTrace` (`RNS/Transport.py:4254-4258`). A queued re-request
+  keeps the tag its caller passed. With emission off the 48-byte unstamped
+  request is sent; see Changed for the request that used to be 32 bytes.
+  Relayed path requests stay unstamped; the README lists that and the
+  missing stamp cache as divergences. The stamp fixture generator records
+  Python's three request forms and gains a `path_request` `--verify` kind.
+  The fuzz target `path_request_stamp_ext_decode` covers the split; the
+  fuzz campaign script and runbook list it, and the stable
+  `fuzz_smoke_path_request_stamp_ext_decoder_does_not_panic` smoke test,
+  which `cargo run -p xtask -- sdk-fuzz-check` runs, applies the same oracle to
+  every length up to 80 bytes with marker and flags variants. Pinned by
+  `stamp_parts/path_request_ext_tests.rs` (a block with the relay flags
+  `0xFF` still validating, and the smoke test),
   `transport/path_requests_parts/stamp_ingress_tests.rs` (Python's 48 and
   64-byte requests byte for byte, the enforcing and lenient receivers),
-  `transport/path_requests_parts/stamped_queue.rs` (deduplication, the
-  64-entry cap, `take_all`), `transport/tests_parts/path_request_stamped_emit.rs`
+  `transport/path_requests_parts/stamped_queue.rs` (deduplication keeping
+  the first entry with its interface and tag, the 64-entry cap,
+  `take_all`), `transport/tests_parts/path_request_stamped_emit.rs`
   (an expired-path re-request sent stamped at 15.8 by the worker, the
   public call stamped with emission on and 48 bytes with it off, a timed
   out grind sending nothing, a `Duration::MAX` timeout still sending),
   `rns_1_6_2_stamps_parts/path_request_ingress.rs` (an enforcing transport
-  answering only Python's stamped request) and
+  answering only Python's stamped request, with the announce its
+  destination caches for that request's tag),
+  `rns_1_6_2_stamps_parts/path_request_usage_probe.rs` (the emitted layout,
+  a fresh tag per request, timeouts, and every ingress length, marker,
+  flags and stamp edge under the enforcing and lenient receivers) and
   `rns_1_6_2_stamps_parts/python_verify.rs` (a request the transport
   emitted validated by the pinned Python 1.6.2; ignored by default, as it
   needs the pinned Python checkout).
@@ -793,6 +805,17 @@ Removed) bullet of its own, marked as such.
   benchmark example and the transport-building unit tests of
   `lxmf-runtime` (its `tests` and `tests_link_delivery` modules) set
   `StampPolicy::disabled()` explicitly.
+- A path request sent by an instance that is not a transport grows from
+  32 to 48 bytes: the body now always carries the instance's identity hash
+  between the destination and the tag, as Python 1.6.2 writes it
+  (`RNS/Transport.py:3919-3922`, `transport/path_requests_parts/emit.rs`).
+  A received path request of any length other than 32, 48 or 64 bytes is
+  now dropped under every stamp policy, enforcing or not; before, any
+  request longer than a destination hash was taken and its tag cut to 16
+  bytes (`transport/path_requests_parts/request_decode.rs`). Pinned by
+  `transport/path_requests_parts/stamp_ingress_tests.rs`,
+  `transport/tests_parts/path_request_stamped_emit.rs` and
+  `rns_1_6_2_stamps_parts/path_request_usage_probe.rs`.
 
 ## 0.18.5 - 2026-11-23
 

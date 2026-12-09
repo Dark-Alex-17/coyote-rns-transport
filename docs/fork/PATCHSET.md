@@ -39,7 +39,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 `0556922b` and `9eb87c99`. The `announce receive` patch is fork commits
 `428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b`, `ee251ad7`,
 `45951ffd`, `da14fdae`, `3b06bd0f`, `ca3fe65c`, `2c205cae`, `ec77a9ba`,
-`b50359f4`, `b57d7f55`, `138f4725`, `12bdefda`, `b250e36a` and `90654660`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`, `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`, `66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55`, `ef7f5607`, `9f8f007a`, `da148adb`, `7c276d41`, `f1fa97a0`, `12bdefda`, `f83466e4`, `f5e3647e`, `619f39f7`, `4f4680c7`, `ae9bf2c5` and `6ee9406d`. The `connect cancel test` patch is fork commits `ab4cdb12`, `bf10de3b`, `b50359f4`, `138f4725`, `9b2cc7f7` and `6e48b468`. The `stamp persistence` patch is fork commits `35e57326`, `69cd3e33`, `e3cdca48`, `4118adb6`, `7e2f0f40`, `5ef893e5` and `9719b46e`. The `stamped path requests` patch is fork commit `c54dcd81`.
+`b50359f4`, `b57d7f55`, `138f4725`, `12bdefda`, `b250e36a` and `90654660`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`, `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`, `66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55`, `ef7f5607`, `9f8f007a`, `da148adb`, `7c276d41`, `f1fa97a0`, `12bdefda`, `f83466e4`, `f5e3647e`, `619f39f7`, `4f4680c7`, `ae9bf2c5` and `6ee9406d`. The `connect cancel test` patch is fork commits `ab4cdb12`, `bf10de3b`, `b50359f4`, `138f4725`, `9b2cc7f7` and `6e48b468`. The `stamp persistence` patch is fork commits `35e57326`, `69cd3e33`, `e3cdca48`, `4118adb6`, `7e2f0f40`, `5ef893e5` and `9719b46e`. The `stamped path requests` patch is fork commits `c54dcd81` and `23e555ff`.
 
 | File | Patch |
 | --- | --- |
@@ -60,7 +60,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/apps/reticulumd/tests/fork_publish_contract_parts/ledger_contract.rs` | ci macos runner |
 | `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/release_0_18_5_probe.rs` | ci macos runner |
 | `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/request_layer_api_docs.rs` | announce receive |
-| `crates/apps/reticulumd/tests/fuzz_campaign_contract.rs` | announce receive |
+| `crates/apps/reticulumd/tests/fuzz_campaign_contract.rs` | announce receive, stamped path requests |
 | `crates/apps/reticulumd/tests/stamp_policy_legacy_feature.rs` | stamp policy |
 | `crates/apps/reticulumd/tests/stamp_policy_pins.rs` | stamp policy |
 | `crates/apps/rns-tools/Cargo.toml` | stamp policy |
@@ -209,6 +209,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_receive.rs` | announce receive, announce emit |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/grinder.rs` | stamp grinder |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/path_request_ingress.rs` | stamped path requests |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/path_request_usage_probe.rs` | stamped path requests |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/policy_default.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/python_rebuild_announce.py` | announce emit |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/python_verify.rs` | stamp math, stamp grinder, announce emit, stamped path requests |
@@ -226,9 +227,10 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/tests/support/tcp_server_on.rs` | stamp policy |
 | `crates/libs/test-support/fixtures/rns_1_6_2_stamps.json` | stamp math, announce receive, stamped path requests |
 | `docs/fork/PATCHSET.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests |
-| `docs/runbooks/fuzzing-campaign.md` | announce receive |
-| `tools/scripts/fuzz-campaign.sh` | announce receive |
+| `docs/runbooks/fuzzing-campaign.md` | announce receive, stamped path requests |
+| `tools/scripts/fuzz-campaign.sh` | announce receive, stamped path requests |
 | `tools/scripts/generate_rns_1_6_2_stamp_vectors.py` | stamp math, announce receive, announce emit, stamp persistence, stamped path requests |
+| `xtask/src/main_parts/run_key_management_check.rs` | stamped path requests |
 
 Fork commits `2e1cd507`, `2fd17928` and `6cc8c6e3`: R1, ci macos runner. CI only, no
 library change.
@@ -976,7 +978,7 @@ left unstored and the new malformed files in
 passes the verify records to Python by absolute path, and states both
 branches of Python's ratchet persistence in the README.
 
-Fork commit `c54dcd81`: R10, stamped path requests. RNS 1.6.2 path
+Fork commits `c54dcd81` and `23e555ff`: R10, stamped path requests. RNS 1.6.2 path
 request stamps (`RNS/Transport.py:2172-2232`, `:3919-3945`, `:4191-4265` at
 Python Reticulum commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`).
 Upstream site: `PathRequests::generate` and `decode` in
@@ -986,28 +988,42 @@ only, `TransportHandler::request_path` in `src/transport/handler.rs` and
 `src/transport/links_parts/transport_sections/close_channel.rs`.
 The public `stamp::PathRequestStampExt` (`stamp_parts/path_request_ext.rs`)
 encodes, splits and validates the 16-byte `0xC1 | flags | stamp` block.
-Ingress accepts only the 32, 48 and 64-byte forms, and an enforcing policy
-drops a request whose stamp misses `pr_cost`
+Ingress accepts only the 32, 48 and 64-byte forms under every policy, where
+any request longer than a destination hash used to be taken with its tag cut
+to 16 bytes, and an enforcing policy drops a request whose stamp misses
+`pr_cost`
 (`path_requests_parts/request_decode.rs`, `inbound_processing.rs`). Every
 generated request body carries the instance's identity hash, while the
 header transport field is set only on a transport instance
-(`path_requests_parts/emit.rs`). When the policy emits, the public
+(`path_requests_parts/emit.rs`), so an instance that is not a transport
+sends 48 bytes where it sent 32 (`RNS/Transport.py:3919-3922`). When the
+policy emits, the public
 `request_path` picks the tag, grinds the stamp at `pr_value` on the
 blocking pool with no handler guard held and sends the 64-byte request;
 the expired-path and closed-link re-requests the handler makes under its
-guard are recorded and queued on a 64-entry, destination-deduplicated
+guard are recorded, as Python records them before queueing
+(`RNS/Transport.py:3933-3934`), and queued with their caller's tag on a
+64-entry, destination-deduplicated
 queue (`path_requests_parts/stamped_queue.rs`) that the
 `stamped-path-requests` worker (`jobs_parts/stamped_path_requests.rs`)
-grinds and sends. A grind that passes `pr_stamp_timeout`, fails or is
-cancelled sends nothing and logs a warning naming the destination
+grinds and sends. A grind that passes `pr_stamp_timeout` or fails sends
+nothing and logs a warning naming the destination
 (`path_requests_parts/stamp_grind.rs`), as Python cancels the emission
-(`RNS/Transport.py:4254-4258`). `generate_recursive` relays stay
+(`RNS/Transport.py:4254-4258`); one cancelled by `Transport::stop` sends
+nothing and logs at debug. `generate_recursive` relays stay
 unstamped and no stamp cache is kept; the README lists both divergences.
 `tools/scripts/generate_rns_1_6_2_stamp_vectors.py` records Python's 32, 48
 and 64-byte requests in the fixture and gains a `path_request` verify kind,
 through which an ignored test has pinned Python 1.6.2 validate a request
 the transport emitted; the fuzz target `path_request_stamp_ext_decode`
-covers the split.
+covers the split, and `tools/scripts/fuzz-campaign.sh`,
+`docs/runbooks/fuzzing-campaign.md` and the `sdk-fuzz-check` xtask, through
+a stable smoke test running the same oracle, list it.
+The second commit, `23e555ff`, proves that the answer to Python's stamped
+request is the path response for that request's tag, carries a caller's
+tag through the stamp queue, registers the fuzz target in the campaign and
+its contract test, and adds the usage probe
+`rns_1_6_2_stamps_parts/path_request_usage_probe.rs`.
 
 ## 0.18.5 (upstream 0.14.0)
 

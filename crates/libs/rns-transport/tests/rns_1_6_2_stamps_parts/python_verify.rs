@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use rns_transport::hash::AddressHash;
 use rns_transport::identity::PrivateIdentity;
+use rns_transport::packet::Packet;
 use rns_transport::rand_core::OsRng;
 use rns_transport::stamp::{self, PathRequestStampExt, StampPolicy, PATH_REQUEST_STAMPED_LENGTH};
 use rns_transport::transport::{Transport, TransportConfig};
@@ -13,8 +14,7 @@ use tokio::net::TcpListener;
 use tokio::time::timeout;
 
 use super::accept_within::accept_within;
-use super::packets_in::packets_in;
-use super::read_for::read_for;
+use super::path_request_ingress::{read_until, ANSWER_DEADLINE};
 use super::spawn_plain_client::spawn_plain_client;
 use super::wait_until::wait_until;
 use super::{bytes, cost, fixture, PINNED_RETICULUM};
@@ -22,8 +22,6 @@ use super::{bytes, cost, fixture, PINNED_RETICULUM};
 /// The cost the understamped Rust stamp must miss.
 const UNDERSTAMPED_COST: f64 = 12.5;
 const RECONNECT_WAIT: Duration = Duration::from_secs(60);
-/// Long enough for a sent request to reach the stream on a loaded host.
-const READ_WINDOW: Duration = Duration::from_secs(2);
 const STOP_WAIT: Duration = Duration::from_secs(10);
 
 fn repo_root() -> PathBuf {
@@ -193,10 +191,13 @@ async fn emitted_path_request(destination: AddressHash) -> Vec<u8> {
 
     let dispatch = transport.request_path(&destination, None, None).await;
     assert_eq!(dispatch.sent_ifaces, 1, "the stamped request is sent on the client");
-    let requests: Vec<_> = packets_in(&read_for(&mut stream, READ_WINDOW).await)
-        .into_iter()
-        .filter(|packet| packet.data.len() == PATH_REQUEST_STAMPED_LENGTH)
-        .collect();
+    let is_stamped = |packet: &Packet| packet.data.len() == PATH_REQUEST_STAMPED_LENGTH;
+    let requests: Vec<_> =
+        read_until(&mut stream, ANSWER_DEADLINE, |packets| packets.iter().any(is_stamped))
+            .await
+            .into_iter()
+            .filter(is_stamped)
+            .collect();
     assert_eq!(requests.len(), 1, "one stamped path request on the stream");
     timeout(STOP_WAIT, transport.stop()).await.expect("transport stop completes");
     requests[0].data.as_slice().to_vec()

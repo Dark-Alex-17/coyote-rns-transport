@@ -16,10 +16,10 @@ use rns_transport::packet::{Packet, PacketContext, PacketType};
 use rns_transport::rand_core::OsRng;
 use rns_transport::stamp::{StampPolicy, PATH_REQUEST_LENGTH};
 use rns_transport::transport::{Transport, TransportConfig};
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::Mutex;
-use tokio::time::timeout;
+use tokio::time::{timeout, Instant};
 
 use super::accept_within::accept_within;
 use super::packets_in::packets_in;
@@ -29,8 +29,11 @@ use super::wait_until::wait_until;
 use super::{bytes, fixture};
 
 const RECONNECT_WAIT: Duration = Duration::from_secs(60);
-/// Long enough for a request on the stream to be answered on a loaded host.
-const ANSWER_WINDOW: Duration = Duration::from_secs(2);
+/// Long enough for a request to be answered, or sent, on a loaded host.
+pub(super) const ANSWER_DEADLINE: Duration = Duration::from_secs(20);
+/// How long the stream must stay silent after the expected packets, so an extra one is
+/// seen too.
+const QUIET_WINDOW: Duration = Duration::from_millis(500);
 const STOP_WAIT: Duration = Duration::from_secs(10);
 
 /// A transport on `policy` holding the announce fixture's destination, its plain client
@@ -66,24 +69,91 @@ pub(super) fn request_with_data(data: &[u8]) -> Vec<u8> {
     [&raw[..header], data].concat()
 }
 
+/// Reads `stream` until the packets on it satisfy `done` or `deadline` passes, then for
+/// [`QUIET_WINDOW`] more, and returns every packet read. Reading on through the quiet
+/// window keeps a frame split across reads whole.
+#[deny(clippy::await_holding_invalid_type)]
+pub(super) async fn read_until(
+    stream: &mut TcpStream,
+    deadline: Duration,
+    done: impl Fn(&[Packet]) -> bool,
+) -> Vec<Packet> {
+    let mut raw = Vec::new();
+    let mut buf = [0u8; 1024];
+    let give_up = Instant::now() + deadline;
+    while !done(&packets_in(&raw)) {
+        let left = give_up.saturating_duration_since(Instant::now());
+        match timeout(left, stream.read(&mut buf)).await {
+            Err(_) => break,
+            Ok(Ok(0)) => panic!("the client closed the stream"),
+            Ok(Ok(read)) => raw.extend_from_slice(&buf[..read]),
+            Ok(Err(err)) => panic!("the read failed: {err}"),
+        }
+    }
+    raw.extend(read_for(stream, QUIET_WINDOW).await);
+    packets_in(&raw)
+}
+
+fn is_path_response_to(packet: &Packet, destination: AddressHash) -> bool {
+    packet.header.packet_type == PacketType::Announce
+        && packet.context == PacketContext::PathResponse
+        && packet.destination == destination
+}
+
 /// Sends `raw` on `stream` and returns the path responses for `destination` that come
-/// back.
+/// back, reading until `want` of them arrive.
 #[deny(clippy::await_holding_invalid_type)]
 pub(super) async fn path_responses_to(
     stream: &mut TcpStream,
     raw: &[u8],
     destination: AddressHash,
+    want: usize,
 ) -> Vec<Packet> {
     let frame = Hdlc::frame(raw).expect("a path request frame");
     stream.write_all(&frame).await.expect("write the path request");
-    packets_in(&read_for(stream, ANSWER_WINDOW).await)
-        .into_iter()
-        .filter(|packet| {
-            packet.header.packet_type == PacketType::Announce
-                && packet.context == PacketContext::PathResponse
-                && packet.destination == destination
-        })
-        .collect()
+    let packets = read_until(stream, ANSWER_DEADLINE, |packets| {
+        packets.iter().filter(|packet| is_path_response_to(packet, destination)).count() >= want
+    })
+    .await;
+    packets.into_iter().filter(|packet| is_path_response_to(packet, destination)).collect()
+}
+
+/// Sends every named request in `requests` back to back and returns one line per request
+/// that was answered, or nothing when the batch drew no path response for `destination`.
+/// A replayed tag is a duplicate to the transport that saw it, so on an answer each
+/// request is re-sent to its own fresh transport on `policy` to name the culprit.
+#[deny(clippy::await_holding_invalid_type)]
+pub(super) async fn answered_of(
+    stream: &mut TcpStream,
+    destination: AddressHash,
+    policy: &StampPolicy,
+    requests: &[(&str, Vec<u8>)],
+) -> Vec<String> {
+    for (_, raw) in requests {
+        let frame = Hdlc::frame(raw).expect("a path request frame");
+        stream.write_all(&frame).await.expect("write the path request");
+    }
+    let answered = packets_in(&read_for(stream, QUIET_WINDOW).await)
+        .iter()
+        .filter(|packet| is_path_response_to(packet, destination))
+        .count();
+    if answered == 0 {
+        return Vec::new();
+    }
+    let mut culprits = Vec::new();
+    for (name, raw) in requests {
+        let (transport, _handle, mut alone) =
+            answering_transport("pr-dropped-recheck", policy.clone()).await;
+        let got = path_responses_to(&mut alone, raw, destination, 0).await.len();
+        if got != 0 {
+            culprits.push(format!("{name}: {got} answers, want 0"));
+        }
+        timeout(STOP_WAIT, transport.stop()).await.expect("transport stop completes");
+    }
+    if culprits.is_empty() {
+        culprits.push(format!("the batch drew {answered} answers, no request alone does"));
+    }
+    culprits
 }
 
 /// An unstamped 48-byte request for `destination` with a tag no other request uses.
@@ -98,8 +168,8 @@ fn unstamped_request(destination: AddressHash, tag_byte: u8) -> Vec<u8> {
 #[deny(clippy::await_holding_invalid_type)]
 async fn an_enforcing_transport_answers_only_the_stamped_request() {
     let answerable = fixture()["path_request"]["answerable"].clone();
-    let (transport, handle, mut stream) =
-        answering_transport("pr-enforcing", StampPolicy::python_1_6_2().with_emit(false)).await;
+    let policy = StampPolicy::python_1_6_2().with_emit(false);
+    let (transport, handle, mut stream) = answering_transport("pr-enforcing", policy.clone()).await;
     let destination = handle.lock().await.desc.address_hash;
     assert_eq!(
         destination.as_slice(),
@@ -109,17 +179,13 @@ async fn an_enforcing_transport_answers_only_the_stamped_request() {
 
     let stamped = bytes(&answerable, "data");
     let oversized = request_with_data(&[&stamped[..PATH_REQUEST_LENGTH], &[0x00]].concat());
-    assert!(
-        path_responses_to(&mut stream, &oversized, destination).await.is_empty(),
-        "a 49-byte request is dropped"
-    );
-    assert!(
-        path_responses_to(&mut stream, &unstamped_request(destination, 0x48), destination)
-            .await
-            .is_empty(),
-        "an unstamped request is dropped"
-    );
-    let answers = path_responses_to(&mut stream, &bytes(&answerable, "raw"), destination).await;
+    let dropped = [
+        ("a 49-byte request", oversized),
+        ("an unstamped request", unstamped_request(destination, 0x48)),
+    ];
+    let answered = answered_of(&mut stream, destination, &policy, &dropped).await;
+    assert!(answered.is_empty(), "dropped requests were answered: {answered:#?}");
+    let answers = path_responses_to(&mut stream, &bytes(&answerable, "raw"), destination, 1).await;
     assert_eq!(answers.len(), 1, "the stamped request is answered");
 
     // The destination caches each path response under its request tag, so asking it for
@@ -147,7 +213,7 @@ async fn a_transport_that_does_not_enforce_answers_an_unstamped_request() {
     let destination = handle.lock().await.desc.address_hash;
 
     assert_eq!(
-        path_responses_to(&mut stream, &unstamped_request(destination, 0x49), destination)
+        path_responses_to(&mut stream, &unstamped_request(destination, 0x49), destination, 1)
             .await
             .len(),
         1,

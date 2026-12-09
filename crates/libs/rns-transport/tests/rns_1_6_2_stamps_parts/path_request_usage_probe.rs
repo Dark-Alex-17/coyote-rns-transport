@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 
 use rns_transport::hash::AddressHash;
 use rns_transport::identity::PrivateIdentity;
-use rns_transport::packet::{HeaderType, PacketType};
+use rns_transport::packet::{HeaderType, Packet, PacketType};
 use rns_transport::rand_core::OsRng;
 use rns_transport::stamp::{
     generate_stamp, GrindOptions, PathRequestStampExt, StampLength, StampPolicy,
@@ -26,15 +26,15 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::time::timeout;
 
 use super::accept_within::accept_within;
-use super::packets_in::packets_in;
-use super::path_request_ingress::{answering_transport, path_responses_to, request_with_data};
-use super::read_for::read_for;
+use super::path_request_ingress::{
+    answered_of, answering_transport, path_responses_to, read_until, request_with_data,
+    ANSWER_DEADLINE,
+};
 use super::spawn_plain_client::spawn_plain_client;
 use super::wait_until::wait_until;
 use super::{found, SAFETY_DEADLINE, UNREACHABLE_COST};
 
 const RECONNECT_WAIT: Duration = Duration::from_secs(60);
-const SEND_WINDOW: Duration = Duration::from_secs(2);
 const STOP_WAIT: Duration = Duration::from_secs(10);
 /// High enough that a corrupted stamp almost never still validates, low enough to grind
 /// in a few hundred hashes.
@@ -65,13 +65,25 @@ async fn requesting_transport(
     (transport, identity, stream)
 }
 
-/// Whether each DATA packet on `stream` during the window whose body starts with
-/// `destination` is HEADER_1 without a transport field, and its data.
-async fn requests_for(stream: &mut TcpStream, destination: AddressHash) -> Vec<(bool, Vec<u8>)> {
-    packets_in(&read_for(stream, SEND_WINDOW).await)
+fn is_request_for(packet: &Packet, destination: AddressHash) -> bool {
+    packet.header.packet_type == PacketType::Data
+        && packet.data.as_slice().starts_with(destination.as_slice())
+}
+
+/// Whether each DATA packet on `stream` whose body starts with `destination` is HEADER_1
+/// without a transport field, and its data, reading until `want` of them arrive.
+async fn requests_for(
+    stream: &mut TcpStream,
+    destination: AddressHash,
+    want: usize,
+) -> Vec<(bool, Vec<u8>)> {
+    let packets = read_until(stream, ANSWER_DEADLINE, |packets| {
+        packets.iter().filter(|packet| is_request_for(packet, destination)).count() >= want
+    })
+    .await;
+    packets
         .iter()
-        .filter(|packet| packet.header.packet_type == PacketType::Data)
-        .filter(|packet| packet.data.as_slice().starts_with(destination.as_slice()))
+        .filter(|packet| is_request_for(packet, destination))
         .map(|packet| {
             let plain =
                 packet.header.header_type == HeaderType::Type1 && packet.transport.is_none();
@@ -89,7 +101,7 @@ async fn usage_probe_request_path_emits_the_python_1_6_2_stamped_layout() {
 
     let trace = transport.request_path(&destination, None, None).await;
     assert!(trace.sent_ifaces + trace.queued_ifaces >= 1, "the stamped request is dispatched");
-    let sent = requests_for(&mut stream, destination).await;
+    let sent = requests_for(&mut stream, destination, 1).await;
     assert_eq!(sent.len(), 1, "exactly one request on the wire: {sent:?}");
     let (plain, data) = &sent[0];
     assert!(*plain, "HEADER_1, no transport field on a non-transport instance");
@@ -101,7 +113,7 @@ async fn usage_probe_request_path_emits_the_python_1_6_2_stamped_layout() {
     assert!(ext.validate(&request[..16], &request[32..48], PROBE_COST), "stamp valid at pr_value");
 
     let _ = transport.request_path(&destination, None, None).await;
-    let again = requests_for(&mut stream, destination).await;
+    let again = requests_for(&mut stream, destination, 1).await;
     assert_eq!(again.len(), 1);
     assert_ne!(again[0].1[32..48], data[32..48], "a fresh tag per request");
 
@@ -116,7 +128,7 @@ async fn usage_probe_request_path_without_emission_sends_48_bytes_with_identity(
     let destination = AddressHash::new_from_rand(OsRng);
 
     let _ = transport.request_path(&destination, None, None).await;
-    let sent = requests_for(&mut stream, destination).await;
+    let sent = requests_for(&mut stream, destination, 1).await;
     assert_eq!(sent.len(), 1, "{sent:?}");
     assert!(sent[0].0, "HEADER_1, no transport field");
     assert_eq!(sent[0].1.len(), PATH_REQUEST_LENGTH);
@@ -141,22 +153,43 @@ async fn usage_probe_timed_out_grind_sends_nothing_and_max_timeout_still_sends()
         .expect("a timed out grind returns");
     assert!(started.elapsed() < Duration::from_secs(5), "returned near the stamp timeout");
     assert_eq!(trace, Default::default(), "an empty trace");
-    assert!(requests_for(&mut stream, destination).await.is_empty(), "nothing sent");
+    assert!(requests_for(&mut stream, destination, 0).await.is_empty(), "nothing sent");
     timeout(STOP_WAIT, transport.stop()).await.expect("transport stop completes");
 
     let unbounded = probe_policy().with_pr_stamp_timeout(Duration::MAX);
     let (transport, _identity, mut stream) =
         requesting_transport("pr-probe-maxtimeout", unbounded).await;
     let _ = transport.request_path(&destination, None, None).await;
-    let sent = requests_for(&mut stream, destination).await;
+    let sent = requests_for(&mut stream, destination, 1).await;
     assert_eq!(sent.len(), 1, "Duration::MAX timeout still sends");
     assert_eq!(sent[0].1.len(), PATH_REQUEST_STAMPED_LENGTH);
     timeout(STOP_WAIT, transport.stop()).await.expect("transport stop completes");
 }
 
-/// The path responses for `destination` that answer a request carrying `data`.
-async fn answers(stream: &mut TcpStream, data: &[u8], destination: AddressHash) -> usize {
-    path_responses_to(stream, &request_with_data(data), destination).await.len()
+/// One line per case in `cases` whose request carrying its data drew a number of path
+/// responses for `destination` other than its want. Cases that want none are sent as one
+/// batch to a receiver on `policy`.
+#[deny(clippy::await_holding_invalid_type)]
+async fn wrong_answers(
+    stream: &mut TcpStream,
+    destination: AddressHash,
+    policy: &StampPolicy,
+    cases: &[(&str, Vec<u8>, usize)],
+) -> Vec<String> {
+    let dropped: Vec<(&str, Vec<u8>)> = cases
+        .iter()
+        .filter(|(_, _, want)| *want == 0)
+        .map(|(name, data, _)| (*name, request_with_data(data)))
+        .collect();
+    let mut wrong = answered_of(stream, destination, policy, &dropped).await;
+    for (name, data, want) in cases.iter().filter(|(_, _, want)| *want > 0) {
+        let got =
+            path_responses_to(stream, &request_with_data(data), destination, *want).await.len();
+        if got != *want {
+            wrong.push(format!("{name}: {got} answers, want {want}"));
+        }
+    }
+    wrong
 }
 
 fn grind(destination: &[u8], tag: &[u8]) -> [u8; 14] {
@@ -199,7 +232,8 @@ fn stamped(destination: AddressHash, tag: u8, marker: u8, flags: u8, corrupt: bo
 #[deny(clippy::await_holding_invalid_type)]
 async fn usage_probe_enforcing_ingress_edges() {
     let policy = probe_policy().with_emit(false);
-    let (transport, handle, mut stream) = answering_transport("pr-probe-enforce", policy).await;
+    let (transport, handle, mut stream) =
+        answering_transport("pr-probe-enforce", policy.clone()).await;
     let dst = handle.lock().await.desc.address_hash;
 
     let cases: Vec<(&str, Vec<u8>, usize)> = vec![
@@ -225,13 +259,7 @@ async fn usage_probe_enforcing_ingress_edges() {
         ("64, valid, relayed flags 0xFF", stamped(dst, 0x0A, 0xC1, 0xFF, false), 1),
         ("64, valid stamp", stamped(dst, 0x0B, 0xC1, 0x00, false), 1),
     ];
-    let mut wrong = Vec::new();
-    for (name, data, want) in &cases {
-        let got = answers(&mut stream, data, dst).await;
-        if got != *want {
-            wrong.push(format!("{name}: {got} answers, want {want}"));
-        }
-    }
+    let wrong = wrong_answers(&mut stream, dst, &policy, &cases).await;
     assert!(wrong.is_empty(), "enforcing receiver: {wrong:#?}");
     timeout(STOP_WAIT, transport.stop()).await.expect("transport stop completes");
 }
@@ -240,7 +268,8 @@ async fn usage_probe_enforcing_ingress_edges() {
 #[deny(clippy::await_holding_invalid_type)]
 async fn usage_probe_lenient_ingress_edges() {
     let policy = probe_policy().with_emit(false).enforce(false);
-    let (transport, handle, mut stream) = answering_transport("pr-probe-lenient", policy).await;
+    let (transport, handle, mut stream) =
+        answering_transport("pr-probe-lenient", policy.clone()).await;
     let dst = handle.lock().await.desc.address_hash;
 
     let cases: Vec<(&str, Vec<u8>, usize)> = vec![
@@ -251,13 +280,7 @@ async fn usage_probe_lenient_ingress_edges() {
         ("64, corrupt stamp", stamped(dst, 0x15, 0xC1, 0x00, true), 1),
         ("64, valid stamp", stamped(dst, 0x16, 0xC1, 0x00, false), 1),
     ];
-    let mut wrong = Vec::new();
-    for (name, data, want) in &cases {
-        let got = answers(&mut stream, data, dst).await;
-        if got != *want {
-            wrong.push(format!("{name}: {got} answers, want {want}"));
-        }
-    }
+    let wrong = wrong_answers(&mut stream, dst, &policy, &cases).await;
     assert!(wrong.is_empty(), "lenient receiver: {wrong:#?}");
     timeout(STOP_WAIT, transport.stop()).await.expect("transport stop completes");
 }

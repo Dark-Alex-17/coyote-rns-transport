@@ -39,7 +39,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 `0556922b` and `9eb87c99`. The `announce receive` patch is fork commits
 `428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b`, `ee251ad7`,
 `45951ffd`, `da14fdae`, `3b06bd0f`, `ca3fe65c`, `2c205cae`, `ec77a9ba`,
-`b50359f4`, `b57d7f55`, `138f4725`, `12bdefda`, `b250e36a` and `90654660`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`, `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`, `66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55`, `ef7f5607`, `9f8f007a`, `da148adb`, `7c276d41`, `f1fa97a0`, `12bdefda`, `f83466e4`, `f5e3647e`, `619f39f7`, `4f4680c7`, `ae9bf2c5` and `6ee9406d`. The `connect cancel test` patch is fork commits `ab4cdb12`, `bf10de3b`, `b50359f4`, `138f4725`, `9b2cc7f7` and `6e48b468`. The `stamp persistence` patch is fork commits `35e57326`, `69cd3e33`, `e3cdca48`, `4118adb6`, `7e2f0f40`, `5ef893e5` and `9719b46e`. The `stamped path requests` patch is fork commits `c54dcd81`, `23e555ff`, `cf953902` and `9715e398`.
+`b50359f4`, `b57d7f55`, `138f4725`, `12bdefda`, `b250e36a` and `90654660`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`, `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`, `66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55`, `ef7f5607`, `9f8f007a`, `da148adb`, `7c276d41`, `f1fa97a0`, `12bdefda`, `f83466e4`, `f5e3647e`, `619f39f7`, `4f4680c7`, `ae9bf2c5` and `6ee9406d`. The `connect cancel test` patch is fork commits `ab4cdb12`, `bf10de3b`, `b50359f4`, `138f4725`, `9b2cc7f7` and `6e48b468`. The `stamp persistence` patch is fork commits `35e57326`, `69cd3e33`, `e3cdca48`, `4118adb6`, `7e2f0f40`, `5ef893e5` and `9719b46e`. The `stamped path requests` patch is fork commits `c54dcd81`, `23e555ff`, `cf953902`, `9715e398` and `00c62be7`.
 
 | File | Patch |
 | --- | --- |
@@ -99,6 +99,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/discovery/announce.rs` | stamp math |
 | `crates/libs/rns-transport/src/discovery/announce_tests.rs` | stamp math |
 | `crates/libs/rns-transport/src/error.rs` | announce emit, announce emit transport |
+| `crates/libs/rns-transport/src/iface_parts/interfacemanager_send.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/lib.rs` | stamp math |
 | `crates/libs/rns-transport/src/stamp.rs` | stamp math, stamp grinder, stamp policy, announce receive, announce emit, stamped path requests |
 | `crates/libs/rns-transport/src/stamp_parts/announce_ext.rs` | announce receive, announce emit |
@@ -138,6 +139,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/transport/jobs_parts/stamped_path_requests.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/transport/lifecycle.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/links_parts/transport.rs` | announce emit transport |
+| `crates/libs/rns-transport/src/transport/links_parts/transport_sections/await_path.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/transport/links_parts/transport_sections/close_channel.rs` | announce receive, announce emit transport, stamped path requests |
 | `crates/libs/rns-transport/src/transport/links_parts/transport_sections/register_destination.rs` | announce emit transport, stamp persistence |
 | `crates/libs/rns-transport/src/transport/links_parts/transport_sections/shared_instance_announce.rs` | announce emit transport |
@@ -978,7 +980,7 @@ left unstored and the new malformed files in
 passes the verify records to Python by absolute path, and states both
 branches of Python's ratchet persistence in the README.
 
-Fork commits `c54dcd81`, `23e555ff`, `cf953902` and `9715e398`: R10, stamped path requests. RNS 1.6.2 path
+Fork commits `c54dcd81`, `23e555ff`, `cf953902`, `9715e398` and `00c62be7`: R10, stamped path requests. RNS 1.6.2 path
 request stamps (`RNS/Transport.py:2172-2232`, `:3919-3945`, `:4191-4265` at
 Python Reticulum commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`).
 Upstream site: `PathRequests::generate` and `decode` in
@@ -998,15 +1000,22 @@ header transport field is set only on a transport instance
 (`path_requests_parts/emit.rs`), so an instance that is not a transport
 sends 48 bytes where it sent 32 (`RNS/Transport.py:3919-3922`). When the
 policy emits, the public
-`request_path` picks the tag, grinds the stamp at `pr_value` on the
-blocking pool with no handler guard held and sends the 64-byte request;
-the expired-path and closed-link re-requests the handler makes under its
-guard are recorded, as Python records them before queueing
-(`RNS/Transport.py:3933-3934`), and queued with their caller's tag on a
+`request_path` no longer grinds inline: like the expired-path and
+closed-link re-requests the handler makes under its guard, it queues the
+request with its caller's tag under a short handler guard and returns at
+once with a trace counting only the interfaces it matched
+(`InterfaceManager::path_request_matched_ifaces` in
+`src/iface_parts/interfacemanager_send.rs`), and `await_path` takes its deadline before the
+request (`links_parts/transport_sections/await_path.rs`). A request starts
+its cooldown only when the queue accepts it, as Python records it before
+queueing (`RNS/Transport.py:3933-3934`), and the worker's send does not
+record it again. Requests are queued on a
 64-entry, destination-deduplicated
 queue (`path_requests_parts/stamped_queue.rs`) that the
-`stamped-path-requests` worker (`jobs_parts/stamped_path_requests.rs`)
-grinds and sends. A grind that passes `pr_stamp_timeout` or fails sends
+`stamped-path-requests` worker (`jobs_parts/stamped_path_requests.rs`),
+Python's single stamper (`RNS/Transport.py:1550-1561`), grinds at
+`pr_value` on the blocking pool with no guard held and sends, along the
+route its sender would have used. A grind that passes `pr_stamp_timeout` or fails sends
 nothing and logs a warning naming the destination
 (`path_requests_parts/stamp_grind.rs`), as Python cancels the emission
 (`RNS/Transport.py:4254-4258`); one cancelled by `Transport::stop` sends
@@ -1031,6 +1040,12 @@ per request.
 The fourth commit, `9715e398`, says in the `TransportConfig::set_stamp_policy`
 rustdoc (`src/transport/config.rs`) that path requests now read the policy,
 and counts five transport targets in the fuzz campaign contract message.
+The fifth commit, `00c62be7`, queues the public `request_path` for the
+stamp worker instead of grinding inline, so `await_path`,
+`resolve_destination` and `Transport::link` keep their deadlines; it
+records the cooldown only when the queue accepts the request, sends
+without recording it again, and pins a caller-chosen tag and the Python
+verifier's rejection message.
 
 ## 0.18.5 (upstream 0.14.0)
 

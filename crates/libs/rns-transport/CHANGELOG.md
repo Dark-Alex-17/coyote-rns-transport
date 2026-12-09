@@ -628,14 +628,20 @@ Removed) bullet of its own, marked as such.
   is set only on a transport instance (`RNS/Transport.py:3919-3945`).
   When the stamp policy emits, as `StampPolicy::python_1_6_2()` does, the
   transport sends the 64-byte stamped request, ground at `pr_value` on the
-  blocking pool with no transport lock held: `Transport::request_path`
-  grinds before it sends, and the re-requests for an expired path or a
-  closed pending link are queued, at most 64 and one per destination, for
-  the `stamped-path-requests` worker. A grind that passes
+  blocking pool with no transport lock held. `Transport::request_path` and
+  the re-requests for an expired path or a closed pending link are queued,
+  at most 64 and one per destination, for the `stamped-path-requests`
+  worker, Python's single stamper (`RNS/Transport.py:1550-1561`), which
+  grinds and sends them; `Transport::request_path` does not grind inline,
+  returns at once with a `TxDispatchTrace` that counts only the interfaces
+  the request matched, in `matched_ifaces`, and `await_path` takes its
+  deadline before the request. A queued request starts its cooldown
+  only when the queue accepts it, as Python records the request before it
+  queues it (`RNS/Transport.py:3933-3934`), and the worker's send does not
+  record it again; a duplicate or a full queue leaves it alone. A grind that passes
   `pr_stamp_timeout` or fails sends nothing and logs a warning naming the
   destination; one cancelled by `Transport::stop` sends nothing and logs at
-  debug. Either way `Transport::request_path` returns an empty
-  `TxDispatchTrace` (`RNS/Transport.py:4254-4258`). A queued re-request
+  debug (`RNS/Transport.py:4254-4258`). A queued request
   keeps the tag its caller passed. With emission off the 48-byte unstamped
   request is sent; see Changed for the request that used to be 32 bytes.
   Relayed path requests stay unstamped; the README lists that and the
@@ -651,11 +657,15 @@ Removed) bullet of its own, marked as such.
   `transport/path_requests_parts/stamp_ingress_tests.rs` (Python's 48 and
   64-byte requests byte for byte, the enforcing and lenient receivers),
   `transport/path_requests_parts/stamped_queue.rs` (deduplication keeping
-  the first entry with its interface and tag, the 64-entry cap,
-  `take_all`), `transport/tests_parts/path_request_stamped_emit.rs`
+  the first entry with its route and tag, `push` reporting acceptance, the
+  64-entry cap, `take_all`), `transport/tests_parts/path_request_stamped_emit.rs`
   (an expired-path re-request sent stamped at 15.8 by the worker, the
-  public call stamped with emission on and 48 bytes with it off, a timed
-  out grind sending nothing, a `Duration::MAX` timeout still sending),
+  public call queued with the caller's tag and sent stamped by the worker
+  with emission on and 48 bytes with it off, its trace matching no interface
+  for an unknown `on_iface`, its cooldown set at queue time
+  with a repeat call sending nothing more, a full queue leaving the cooldown
+  alone, a timed out grind sending nothing, a `Duration::MAX` timeout still
+  sending, `await_path` keeping its deadline while the stamp grinds),
   `rns_1_6_2_stamps_parts/path_request_ingress.rs` (an enforcing transport
   answering only Python's stamped request, with the announce its
   destination caches for that request's tag),
@@ -663,7 +673,8 @@ Removed) bullet of its own, marked as such.
   a fresh tag per request, timeouts, and every ingress length, marker,
   flags and stamp edge under the enforcing and lenient receivers) and
   `rns_1_6_2_stamps_parts/python_verify.rs` (a request the transport
-  emitted validated by the pinned Python 1.6.2; ignored by default, as it
+  emitted validated by the pinned Python 1.6.2, and an understamped one
+  refused with Python's own rejection message; ignored by default, as it
   needs the pinned Python checkout).
 
 ### Changed

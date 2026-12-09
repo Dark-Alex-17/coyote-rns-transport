@@ -1,0 +1,24 @@
+{
+  "reference": "88bbf939a8e2a3b61f2504d011cfd685c9de290c",
+  "reference_version": "1.6.2",
+  "captured_at": "2026-12-09T19:00:56+00:00",
+  "command": "RETICULUM_PY_REPO=/tmp/rns-up python tools/scripts/capture_rnsd_rpc_replies.py",
+  "python": "3.15.0",
+  "layout": "one msgpack map from RPC call name to that call's reply, the reply bytes as rnsd sent them",
+  "topology": "captured rnsd with a TCPServerInterface, dialled by a peer rnsd over TCPClientInterface; both run enable_transport and publish_blackhole, with a stamps destination_cost and destination_value of 12",
+  "parts": {
+    "path_table": {
+      "request": {
+        "get": "path_table",
+        "max_hops": null
+      },
+      "client_api": "RNS.Reticulum.get_path_table"
+    },
+    "interface_stats": {
+      "request": {
+        "get": "interface_stats"
+      },
+      "client_api": "RNS.Reticulum.get_interface_stats"
+    }
+  }
+}

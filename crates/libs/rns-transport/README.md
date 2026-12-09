@@ -76,7 +76,7 @@ their own are in the [Patch list](#patch-list)):
   `get_interface_stats` RPC.
 - [Driving rnsd's path table](#driving-rnsds-path-table): `path_table`,
   `next_hop_interface_name`, `drop_path`, `drop_all_via`,
-  `first_hop_timeout`, `drop_path_settled` and `PathRow` in
+  `first_hop_timeout`, `drop_path_settled`, `PathRow` and `PathState` in
   `rns_transport::transport::shared_instance_rpc`, the client side of the
   path requests rnsd serves rnpath; in-process, `Transport::path_interface`
   and `PathIface` in `rns_transport::transport`, the interface one path
@@ -1063,7 +1063,12 @@ for iface in stats.interfaces.iter().filter(|iface| iface.kind == "AutoInterface
 top-level map as `raw: rmpv::Value`; each `InterfaceStat` reads `name`,
 `short_name`, `kind` (Python's `type`), `online` (Python's `status`),
 `peers` and `clients` as `Option<u64>` (`None` for an absent or nil key),
-`rxb`, `txb`, and its own map as `raw`. `RpcEndpoint`, `RpcError`,
+`rxb`, `txb`, and its own map as `raw`. The keys RNS 1.6.2 adds for the
+tunnel an interface carries (RNS 1.6.2 `RNS/Reticulum.py:1933-1947`) read
+the same way, `None` when absent or nil: `tunnel_id` as bytes,
+`remote_transport_id` as an `AddressHash`, `rem_impl` as a `String`,
+`rem_vers` as `Vec<u64>`, `rem_is_tn` as `bool`, and `rem_dst_cost` and
+`rem_pr_cost` as `f64`. `RpcEndpoint`, `RpcError`,
 `InterfaceStats` and `InterfaceStat` are `#[non_exhaustive]`: match the
 enums with a wildcard arm and destructure the structs with `..`. The call
 takes one fresh connection and runs connect, handshake, request and reply
@@ -1197,6 +1202,15 @@ and `drop_all_via` send when attached to a shared instance
 (`RNS/Utilities/rnpath.py:255`, `:406`, `:427`). Each call is one fresh
 connection under the caller's timeout, with the same `RpcEndpoint`,
 `RpcKey` and `RpcError` as `interface_stats` above.
+
+A `PathRow` reads the six keys every rnsd sends, `hash`, `timestamp`,
+`via`, `hops`, `expires` and `interface`, and the five RNS 1.6.2 adds
+(RNS 1.6.2 `RNS/Reticulum.py:2051-2057`), each `None` when absent or nil:
+`value`, `used` and `lr_cost` as `f64`, `interface_hash` as bytes, and
+`state` as the `#[non_exhaustive]` `PathState` (`Unknown`, `Unresponsive`,
+`Responsive` for Python's 0, 1 and 2). A state number outside those three
+reads `None`, is logged at warn with the destination hash, and stays in
+`raw`. A wrong type is `RpcError::Decode`.
 
 The problem they solve is roaming. A laptop that moves from the LAN to a
 phone's hotspot leaves rnsd holding a 1-hop row for its correspondent over

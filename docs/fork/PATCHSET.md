@@ -30,7 +30,7 @@ per fork task.
 
 Every file changed since the `0.18.5` release and the patch each change
 belongs to. Patch ids: R1 is ci macos runner, R2 is stamp math,
-R3 is stamp grinder, R4 is stamp policy, R5 is announce receive, R6 is announce emit, R7 is announce emit transport, R8 is connect cancel test, R9 is stamp persistence, R10 is stamped path requests, R11 is stamped link requests, R12 is resource 1.6 deltas. The `ci macos runner` patch is fork commits
+R3 is stamp grinder, R4 is stamp policy, R5 is announce receive, R6 is announce emit, R7 is announce emit transport, R8 is connect cancel test, R9 is stamp persistence, R10 is stamped path requests, R11 is stamped link requests, R12 is resource 1.6 deltas, R13 is rpc additive fields. The `ci macos runner` patch is fork commits
 `2e1cd507`, `2fd17928` and `6cc8c6e3`. The `stamp math` patch is fork
 commits `d4cfa857`, `f3e5e1e1`, `06da6014` and `9287dd1b`. The `stamp
 grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
@@ -81,9 +81,9 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/lxmf-runtime/examples/in_process_sdk_benchmark.rs` | stamp policy |
 | `crates/libs/lxmf-runtime/src/tests.rs` | stamp policy |
 | `crates/libs/lxmf-runtime/src/tests_link_delivery.rs` | stamp policy |
-| `crates/libs/rns-transport/CHANGELOG.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas |
+| `crates/libs/rns-transport/CHANGELOG.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields |
 | `crates/libs/rns-transport/Cargo.toml` | stamp policy |
-| `crates/libs/rns-transport/README.md` | stamp policy, announce receive, announce emit, announce emit transport, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas |
+| `crates/libs/rns-transport/README.md` | stamp policy, announce receive, announce emit, announce emit transport, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields |
 | `crates/libs/rns-transport/benches/link_hotpaths.rs` | resource 1.6 deltas |
 | `crates/libs/rns-transport/fuzz/Cargo.toml` | announce receive, stamped path requests, resource 1.6 deltas |
 | `crates/libs/rns-transport/fuzz/fuzz_targets/announce_stamp_ext_decode.rs` | announce receive |
@@ -193,6 +193,12 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/transport/path_requests_parts/stamp_ingress_tests.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/transport/path_requests_parts/stamped_queue.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/transport/reticulum_announce_cache.rs` | announce receive |
+| `crates/libs/rns-transport/src/transport/shared_instance_rpc.rs` | rpc additive fields |
+| `crates/libs/rns-transport/src/transport/shared_instance_rpc/decode.rs` | rpc additive fields |
+| `crates/libs/rns-transport/src/transport/shared_instance_rpc/path_row.rs` | rpc additive fields |
+| `crates/libs/rns-transport/src/transport/shared_instance_rpc/tests/captured.rs` | rpc additive fields |
+| `crates/libs/rns-transport/src/transport/shared_instance_rpc/tests/mod.rs` | rpc additive fields |
+| `crates/libs/rns-transport/src/transport/shared_instance_rpc/tests/paths.rs` | rpc additive fields |
 | `crates/libs/rns-transport/src/transport/tests.rs` | announce receive, announce emit, announce emit transport, stamp persistence, stamped path requests, stamped link requests |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_app_data_budget.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_adversary.rs` | announce emit transport |
@@ -270,8 +276,13 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/tests/support/client_transport.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/support/tcp_server_on.rs` | stamp policy |
 | `crates/libs/test-support/fixtures/rns_1_6_2_stamps.json` | stamp math, announce receive, stamped path requests |
-| `docs/fork/PATCHSET.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas |
+| `crates/libs/test-support/fixtures/rnsd_rpc_1_5_2.json` | rpc additive fields |
+| `crates/libs/test-support/fixtures/rnsd_rpc_1_5_2.msgpack` | rpc additive fields |
+| `crates/libs/test-support/fixtures/rnsd_rpc_1_6_2.json` | rpc additive fields |
+| `crates/libs/test-support/fixtures/rnsd_rpc_1_6_2.msgpack` | rpc additive fields |
+| `docs/fork/PATCHSET.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields |
 | `docs/runbooks/fuzzing-campaign.md` | announce receive, stamped path requests, resource 1.6 deltas |
+| `tools/scripts/capture_rnsd_rpc_replies.py` | rpc additive fields |
 | `tools/scripts/fuzz-campaign.sh` | announce receive, stamped path requests, resource 1.6 deltas |
 | `tools/scripts/generate_rns_1_6_2_stamp_vectors.py` | stamp math, announce receive, announce emit, stamp persistence, stamped path requests, stamped link requests |
 | `xtask/src/main_parts/run_key_management_check.rs` | stamped path requests, resource 1.6 deltas |

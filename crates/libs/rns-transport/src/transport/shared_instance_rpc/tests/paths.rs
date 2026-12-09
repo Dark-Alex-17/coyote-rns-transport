@@ -50,13 +50,6 @@ const DROP_ALL_VIA_REQUEST_HEAD: &[u8] = b"\x82\xa4drop\xa7all_via\xb0destinatio
 const FIRST_HOP_TIMEOUT_REQUEST_HEAD: &[u8] =
     b"\x82\xa3get\xb1first_hop_timeout\xb0destination_hash\xc4\x10";
 
-fn assert_decode<T: std::fmt::Debug>(result: &Result<T, RpcError>, names: &str) {
-    match result {
-        Err(RpcError::Decode(text)) => assert!(text.contains(names), "{text:?} lacks {names:?}"),
-        other => panic!("expected Decode naming {names:?}, got {other:?}"),
-    }
-}
-
 /// A row the way `get_path_table` builds it (`RNS/Reticulum.py:1642-1645`),
 /// with `overrides` replacing or (via `None`) removing keys.
 fn row(overrides: Vec<(&str, Option<Value>)>) -> Value {

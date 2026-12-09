@@ -22,6 +22,7 @@ use tokio::net::TcpStream;
 #[cfg(unix)]
 use tokio::net::UnixStream;
 
+use crate::hash::AddressHash;
 #[cfg(unix)]
 use crate::iface::local::LocalUnixEndpoint;
 
@@ -33,7 +34,7 @@ mod paths;
 #[cfg(test)]
 mod tests;
 
-pub use path_row::PathRow;
+pub use path_row::{PathRow, PathState};
 pub use paths::{
     drop_all_via, drop_path, drop_path_settled, first_hop_timeout, next_hop_interface_name,
     path_table,
@@ -302,6 +303,31 @@ pub struct InterfaceStat {
     pub rxb: u64,
     /// Bytes sent, `interface.txb` (`RNS/Reticulum.py:1533`).
     pub txb: u64,
+    /// `interface.tunnel_id or interface.local_tunnel_id`, the 32-byte tunnel
+    /// hash tunnel synthesis set (RNS 1.6.2 `RNS/Reticulum.py:1933`,
+    /// `RNS/Transport.py:3186`, `:3204`, `:3290`); `None` when absent, nil or
+    /// no tunnel was made.
+    pub tunnel_id: Option<Vec<u8>>,
+    /// The transport identity hash of the node at the far end of the tunnel
+    /// (RNS 1.6.2 `RNS/Reticulum.py:1934`, `RNS/Transport.py:3291`).
+    pub remote_transport_id: Option<AddressHash>,
+    /// The remote's implementation name from tunnel synthesis, such as `RNS`
+    /// (RNS 1.6.2 `RNS/Reticulum.py:1943`, `RNS/Transport.py:3280`). This and
+    /// the other `rem_` fields are nil on a shared-medium interface
+    /// (RNS 1.6.2 `RNS/Reticulum.py:1936-1941`).
+    pub rem_impl: Option<String>,
+    /// The remote's version, one integer per dotted component
+    /// (RNS 1.6.2 `RNS/Reticulum.py:1944`, `RNS/Discovery.py:1021-1031`).
+    pub rem_vers: Option<Vec<u64>>,
+    /// Whether the remote runs transport (RNS 1.6.2 `RNS/Reticulum.py:1945`,
+    /// `RNS/Transport.py:3284`).
+    pub rem_is_tn: Option<bool>,
+    /// The remote's quantized destination stamp cost
+    /// (RNS 1.6.2 `RNS/Reticulum.py:1946`, `RNS/Transport.py:3282`).
+    pub rem_dst_cost: Option<f64>,
+    /// The remote's quantized path request stamp cost
+    /// (RNS 1.6.2 `RNS/Reticulum.py:1947`, `RNS/Transport.py:3283`).
+    pub rem_pr_cost: Option<f64>,
     /// This entry's whole map as received, `hash`, `mtu`, `mode` and the
     /// rest included (`RNS/Reticulum.py:1407-1568`).
     pub raw: rmpv::Value,

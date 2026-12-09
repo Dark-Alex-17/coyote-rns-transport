@@ -844,6 +844,40 @@ Removed) bullet of its own, marked as such.
   request to re-encode and decode unchanged; the fuzz campaign runs it and
   `cargo run -p xtask -- sdk-fuzz-check` runs its smoke test. Pinned by
   `resource/tests_hmu_less.rs` and `fuzz_campaign_contract.rs`.
+- The keys RNS 1.6.2 adds to the shared instance's `path_table` and
+  `interface_stats` replies (RNS 1.6.2 `RNS/Reticulum.py:2051-2057`,
+  `:1933-1947`) are decoded on `transport::shared_instance_rpc`. `PathRow`
+  (`transport/shared_instance_rpc/path_row.rs`) gains `value`, `used` and
+  `lr_cost` as `Option<f64>`, `interface_hash` as `Option<Vec<u8>>` and
+  `state` as `Option<PathState>`, the new `#[non_exhaustive]` enum
+  `PathState` (`Unknown`, `Unresponsive`, `Responsive` for Python's
+  `STATE_*` 0, 1 and 2, RNS 1.6.2 `RNS/Transport.py:220-222`) exported
+  beside `PathRow`. `InterfaceStat`
+  (`transport/shared_instance_rpc.rs`, decoded in
+  `transport/shared_instance_rpc/decode.rs`) gains `tunnel_id` as
+  `Option<Vec<u8>>`, `remote_transport_id` as `Option<AddressHash>`,
+  `rem_impl` as `Option<String>`, `rem_vers` as `Option<Vec<u64>>`,
+  `rem_is_tn` as `Option<bool>`, and `rem_dst_cost` and `rem_pr_cost` as
+  `Option<f64>`. Both structs were already `#[non_exhaustive]`, so the
+  fields are additive. An absent or nil key reads `None`, as from an RNS
+  1.5 server; a wrong type or a 15-byte `remote_transport_id` is
+  `RpcError::Decode`, as a malformed `hops` already is. A non-negative
+  `state` outside 0, 1 and 2 reads `None` and logs a warning naming the
+  destination hash and the value, which `raw` keeps, so a state a newer
+  rnsd adds does not fail the whole reply. The fixtures
+  `crates/libs/test-support/fixtures/rnsd_rpc_1_6_2.msgpack`
+  and `rnsd_rpc_1_5_2.msgpack`, each with a `.json` sidecar naming the
+  reference commit, version, capture time, command line and the request
+  behind each part, are the reply bytes of real Python rnsd captured by
+  `tools/scripts/capture_rnsd_rpc_replies.py --reticulum-repo <checkout>`,
+  which runs a captured rnsd and a peer rnsd tunnelled to it over TCP from
+  temporary config directories and stops both on every exit path. Pinned by
+  `shared_instance_rpc/tests/captured.rs` (the 1.6.2 capture's costed path
+  row and tunnel interface with every new field present, the row's
+  `interface_hash` equal to its interface's `hash`, nil on the untunnelled
+  interfaces, the 1.5.2 capture decoding with every new field `None`, the
+  three states, an unrecognized state reading `None`, wrong-typed states
+  rejected, and absent, nil and wrong-typed values for each new key).
 
 ### Changed
 

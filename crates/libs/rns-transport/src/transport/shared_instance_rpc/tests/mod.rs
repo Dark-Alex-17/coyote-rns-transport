@@ -7,6 +7,7 @@ use super::framing::{recv_frame, send_frame};
 use super::handshake::{deliver_challenge, mac, verify_mac, ChallengeForm, Digest};
 use super::*;
 
+mod captured;
 mod mock_server;
 mod paths;
 use mock_server::{Answer, MockServer, Reply, Script, ServerForm};
@@ -101,6 +102,13 @@ fn assert_io_unexpected_eof<T: std::fmt::Debug>(result: &Result<T, RpcError>) {
         result.as_ref().err().and_then(RpcError::io_kind),
         Some(std::io::ErrorKind::UnexpectedEof)
     );
+}
+
+fn assert_decode<T: std::fmt::Debug>(result: &Result<T, RpcError>, names: &str) {
+    match result {
+        Err(RpcError::Decode(text)) => assert!(text.contains(names), "{text:?} lacks {names:?}"),
+        other => panic!("expected Decode naming {names:?}, got {other:?}"),
+    }
 }
 
 fn assert_decoded(stats: &InterfaceStats) {

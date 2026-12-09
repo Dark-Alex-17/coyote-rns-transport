@@ -226,6 +226,21 @@ Removed) bullet of its own, marked as such.
   Pinned by `transport/tests_parts/link_request_stamped_emit.rs`,
   `transport/tests_parts/link_request_stamped_race.rs` and
   `transport/tests_parts/link_request_stamp_ingress.rs`.
+- `resource::ResourceRequest` replaces its `hashmap_exhausted: bool` and
+  `last_map_hash: Option<[u8; 4]>` fields with `hashmap: HashmapStatus`
+  (`src/resource/request_wire.rs`), a new `#[non_exhaustive]` enum of
+  `NotExhausted`, `Exhausted { last_map_hash }` and `Empty`, the three
+  request forms of RNS 1.6.2 (`RNS/Resource.py:140-142`); `wants_hashmap()`
+  is true for the last two. `decode` reads a `0xFE` first byte as `Empty`
+  and, as Python does, any first byte other than `0xFF` and `0xFE` as
+  `NotExhausted`; an exhausted request can no longer be encoded with a zero
+  last map hash. Migration: write `hashmap: HashmapStatus::NotExhausted`
+  for `hashmap_exhausted: false, last_map_hash: None` and
+  `hashmap: HashmapStatus::Exhausted { last_map_hash }` for
+  `hashmap_exhausted: true, last_map_hash: Some(last_map_hash)`; where
+  `hashmap_exhausted` was read, call `wants_hashmap()` or match on
+  `hashmap` with a wildcard arm. Pinned by `resource/tests_hmu_less.rs`
+  and `rns_1_6_2_stamps_parts/resource_request_empty.rs`.
 
 ### Added
 
@@ -771,6 +786,52 @@ Removed) bullet of its own, marked as such.
   checkout). The fixture generator's `link_request` kind checks the framing
   and the stamp before `Link.validate_request`, each failure exiting with
   its own reason.
+- RNS 1.6.2 advertisements without a hashmap. A sender whose packed
+  advertisement is larger than the link MDU (`RNS/Link.py:626`) sends it
+  without its hashmap, with a debug log, as Python does
+  (`RNS/Resource.py:1375-1379`), and fails with `RnsError::InvalidArgument`
+  when it is still too large (`src/resource/sender_parts/advertisement.rs`);
+  a long request id is the usual cause. A receiver holding no hashmap sends
+  the `0xFE` request, `[0xFE]` and the resource hash, right after it accepts
+  the advertisement and again when its wait for the answer expires
+  (`RNS/Resource.py:960-991`), and the sender answers it with the hashmap
+  update for segment zero (`src/resource/sender_parts/hashmap_update.rs`),
+  failing the transfer with an error log when a requested segment holds no
+  hashes (`RNS/Resource.py:1084-1090`). The receiver takes its hashmap
+  stride from that first update, asks again with `0xFE` after a segment
+  zero update with no hashes, and cancels the transfer on an update with no
+  hashes for any later segment (`RNS/Resource.py:500-516`): the receiver is
+  dropped with `InboundFailed("empty_hashmap_update")`, a warning names the
+  resource hash and the reason, and a receiver cancel goes back on the link
+  (`src/resource/receiver_parts/hashmap.rs`,
+  `src/resource/manager_parts/hash_update.rs`). A Python receiver older
+  than 1.6.0 cancels a transfer whose advertisement came without its
+  hashmap. A request or hashmap update that fails to decode is logged at
+  debug with the reason and its length. Pinned by
+  `resource/tests_hmu_less.rs` (an oversize advertisement completing over
+  one and over two hashmap segments, its first request equal to `0xFE` and
+  the resource hash, a sender at a 300-byte MTU completing to a receiver at
+  the default one, a later segment's empty update failing the transfer
+  with a receiver cancel, and a segment zero empty update asked for again)
+  and `rns_1_6_2_stamps_parts/resource_request_empty.rs` (the request bytes
+  equal to the Python 1.6.2 fixture).
+- `ResourceAdvertisement::app_flag()` reads the RNS 1.6.2 application flag,
+  bit `0x40` of the advertisement flags (`RNS/Resource.py:186`, `:1343`),
+  and `PreparedSend::set_app_flag(link, on)` sets or clears it on a
+  prepared send (`src/resource/manager_segments.rs`): it re-encrypts the
+  advertisement for `link`, returns `RnsError::InvalidArgument` for any
+  other link, and flags every later segment of a split send, as Python
+  does (`RNS/Resource.py:796`). The flag is off by default, and
+  `ResourceEventKind::Complete` does not carry it. Pinned by
+  `resource/tests_hmu_less.rs` (every segment of a three-segment send
+  flagged and delivered, a send unflagged by default and after clearing,
+  and a Python flags byte of `0x41` read as flagged).
+- The fuzz target `resource_request_decode`
+  (`fuzz/fuzz_targets/resource_request_decode.rs`) runs
+  `ResourceRequest::decode` on arbitrary bytes and requires an accepted
+  request to re-encode and decode unchanged; the fuzz campaign runs it and
+  `cargo run -p xtask -- sdk-fuzz-check` runs its smoke test. Pinned by
+  `resource/tests_hmu_less.rs` and `fuzz_campaign_contract.rs`.
 
 ### Changed
 

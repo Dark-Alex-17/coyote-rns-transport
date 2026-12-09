@@ -25,7 +25,8 @@ use crate::packet::{
 };
 
 use crate::resource::{
-    ResourceAdvertisement, ResourceEventKind, ResourceProof, ResourceRequest, MAPHASH_LEN,
+    HashmapStatus, ResourceAdvertisement, ResourceEventKind, ResourceProof, ResourceRequest,
+    MAPHASH_LEN,
 };
 
 use rand_core::{OsRng, RngCore};

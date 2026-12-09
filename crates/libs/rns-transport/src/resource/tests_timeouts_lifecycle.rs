@@ -96,8 +96,7 @@ fn resource_manager_link_close_allows_later_resource_on_new_link() {
         .expect("second outgoing sender")
         .map_hashes[0];
     let request = ResourceRequest {
-        hashmap_exhausted: false,
-        last_map_hash: None,
+        hashmap: HashmapStatus::NotExhausted,
         resource_hash: second_hash,
         requested_hashes: vec![first_map_hash],
     };

@@ -397,8 +397,7 @@ fn resource_manager_times_out_transferring_sender_after_retry_budget() {
         .expect("outgoing sender")
         .map_hashes[0];
     let request = ResourceRequest {
-        hashmap_exhausted: false,
-        last_map_hash: None,
+        hashmap: HashmapStatus::NotExhausted,
         resource_hash,
         requested_hashes: vec![first_map_hash],
     };
@@ -446,8 +445,7 @@ fn resource_manager_times_out_awaiting_proof_after_retry_budget() {
         .expect("outgoing sender")
         .map_hashes[0];
     let request = ResourceRequest {
-        hashmap_exhausted: false,
-        last_map_hash: None,
+        hashmap: HashmapStatus::NotExhausted,
         resource_hash,
         requested_hashes: vec![first_map_hash],
     };

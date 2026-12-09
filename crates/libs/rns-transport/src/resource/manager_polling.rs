@@ -12,7 +12,7 @@ impl ResourceManager {
                 let stats =
                     self.link_stats.get(&receiver.link_id).copied().unwrap_or_else(LinkStats::new);
                 let request = receiver.build_request(now, stats.rtt, stats.arrival_interval, RequestTrigger::Immediate);
-                if !request.requested_hashes.is_empty() || request.hashmap_exhausted {
+                if !request.requested_hashes.is_empty() || request.wants_hashmap() {
                     receiver.mark_request();
                     requests.push((receiver.link_id, request));
                 }
@@ -22,18 +22,7 @@ impl ResourceManager {
             }
         }
         for (hash, original_hash, link_id, progress) in failed {
-            log::warn!("resource transfer failed link={link_id} hash={hash} reason=retry_limit_exhausted");
-            self.incoming.remove(&hash);
-            if !self.fail_inbound_segments(original_hash, &link_id, "retry_limit_exhausted") {
-                self.events.push(ResourceEvent {
-                    hash: original_hash,
-                    link_id,
-                    kind: ResourceEventKind::InboundFailed(ResourceFailure {
-                        reason: "retry_limit_exhausted".to_string(),
-                        progress,
-                    }),
-                });
-            }
+            self.fail_inbound(hash, original_hash, link_id, progress, "retry_limit_exhausted");
         }
         requests
     }

@@ -100,6 +100,7 @@ fn every_campaign_target_is_a_bin_of_the_fuzz_crate_it_names() {
             "resource_advertisement_decode",
             "announce_stamp_ext_decode",
             "path_request_stamp_ext_decode",
+            "resource_request_decode",
         ],
         "the transport crate runs a target for each of its decoders"
     );

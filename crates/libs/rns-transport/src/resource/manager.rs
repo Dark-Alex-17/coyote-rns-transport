@@ -196,10 +196,10 @@ impl ResourceManager {
         }
         let request = receiver.build_request(adv_now, stats.rtt, stats.arrival_interval, RequestTrigger::Immediate);
         log::debug!(
-            "[resource-diag] request_parts hash={} requested={} exhausted={}",
+            "[resource-diag] request_parts hash={} requested={} hashmap={:?}",
             resource_hash,
             request.requested_hashes.len(),
-            request.hashmap_exhausted
+            request.hashmap
         );
         receiver.mark_request();
         self.incoming.insert(resource_hash, receiver);
@@ -222,16 +222,23 @@ impl ResourceManager {
         link: &mut Link,
         responses: &mut Vec<Packet>,
     ) {
-        let Ok(request) = ResourceRequest::decode(packet.data.as_slice()) else {
-            log::debug!("[resource-diag] request_decode_failed link={}", link.id());
-            return;
+        let request = match ResourceRequest::decode(packet.data.as_slice()) {
+            Ok(request) => request,
+            Err(error) => {
+                log::debug!(
+                    "[resource-diag] request_decode_failed link={} reason={error} len={}",
+                    link.id(),
+                    packet.data.len()
+                );
+                return;
+            }
         };
         log::debug!(
-            "[resource-diag] request_received link={} hash={} requested={} exhausted={} sender_present={}",
+            "[resource-diag] request_received link={} hash={} requested={} hashmap={:?} sender_present={}",
             link.id(),
             request.resource_hash,
             request.requested_hashes.len(),
-            request.hashmap_exhausted,
+            request.hashmap,
             self.outgoing.contains_key(&request.resource_hash)
         );
         let sender = self
@@ -246,50 +253,6 @@ impl ResourceManager {
                 request.resource_hash,
                 responses.len()
             );
-        }
-    }
-
-    fn handle_hash_update_into(
-        &mut self,
-        packet: &Packet,
-        link: &mut Link,
-        responses: &mut Vec<Packet>,
-    ) {
-        let Ok(update) = ResourceHashUpdate::decode(packet.data.as_slice()) else {
-            return;
-        };
-        let receiver = self.incoming.get_mut(&update.resource_hash);
-        if let Some(receiver) = receiver.filter(|receiver| receiver.link_id == *link.id()) {
-            receiver.handle_hash_update(&update);
-            let update_now = Instant::now();
-            let stats =
-                self.link_stats.get(&receiver.link_id).copied().unwrap_or_else(LinkStats::new);
-            let request = receiver.build_request(update_now, stats.rtt, stats.arrival_interval, RequestTrigger::Immediate);
-            match build_link_packet(
-                link,
-                PacketType::Data,
-                PacketContext::ResourceRequest,
-                &request.encode(),
-            ) {
-                Ok(packet) => {
-                    receiver.mark_active_request();
-                    // This request is a send like any other, so it has to
-                    // refresh the timestamp the exhaustion gate measures
-                    // against. A hashmap update can arrive and still leave the
-                    // next fragments unmapped — small hashmap segments, or a
-                    // window that has grown past one segment — in which case
-                    // this dispatches *another* hashmap request. Leaving
-                    // `last_request` pointing at the previous one makes the
-                    // wait look already expired, so the very next part to
-                    // arrive emits a duplicate, which walks a reference
-                    // sender's serving window forward: exactly the stall this
-                    // gate exists to prevent.
-                    responses.push(packet)
-                }
-                Err(_) => {
-                    log::warn!("failed to build request packet");
-                }
-            };
         }
     }
 
@@ -373,7 +336,7 @@ impl ResourceManager {
                     // nothing to send.
                     let (rtt, arrival_interval) = (stats.rtt, stats.arrival_interval);
                     let request = receiver.build_request(now, rtt, arrival_interval, RequestTrigger::PartReceived);
-                    if !request.requested_hashes.is_empty() || request.hashmap_exhausted {
+                    if !request.requested_hashes.is_empty() || request.wants_hashmap() {
                             request_packet = match build_link_packet(
                             link,
                             PacketType::Data,
@@ -392,18 +355,7 @@ impl ResourceManager {
             }
         }
         if let Some((hash, original_hash, link_id, progress, reason)) = failed {
-            log::warn!("resource transfer failed link={link_id} hash={hash} reason={reason}");
-            self.incoming.remove(&hash);
-            if !self.fail_inbound_segments(original_hash, &link_id, reason) {
-                self.events.push(ResourceEvent {
-                    hash: original_hash,
-                    link_id,
-                    kind: ResourceEventKind::InboundFailed(ResourceFailure {
-                        reason: reason.to_string(),
-                        progress,
-                    }),
-                });
-            }
+            self.fail_inbound(hash, original_hash, link_id, progress, reason);
             // Reset so the inter-resource gap doesn't skew the arrival EWMA.
             // TODO: a better approach is to schedule a delayed reset — wait
             // arrival_interval * 2, and only reset if no new part has arrived by
@@ -495,3 +447,5 @@ impl Default for ResourceManager {
         Self::new()
     }
 }
+
+include!("manager_parts/hash_update.rs");

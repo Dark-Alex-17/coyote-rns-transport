@@ -46,5 +46,12 @@ test = false
 doc = false
 bench = false
 
+[[bin]]
+name = "resource_request_decode"
+path = "fuzz_targets/resource_request_decode.rs"
+test = false
+doc = false
+bench = false
+
 [workspace]
 members = ["."]

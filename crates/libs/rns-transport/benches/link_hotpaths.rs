@@ -8,7 +8,7 @@ use rns_transport::hash::{AddressHash, Hash};
 use rns_transport::identity_bridge::to_transport_private_identity;
 use rns_transport::packet::{Packet, PacketDataBuffer, PACKET_MDU};
 use rns_transport::resource::{
-    build_link_packet, build_link_packet_into, ResourceManager, ResourceRequest,
+    build_link_packet, build_link_packet_into, HashmapStatus, ResourceManager, ResourceRequest,
 };
 
 const BURST_ITERS: usize = 64;
@@ -48,8 +48,7 @@ fn fernet_material() -> ([u8; 32], [u8; 32], Vec<u8>) {
 fn resource_request_fixture() -> (Link, Vec<u8>, ResourceRequest) {
     let (link, _, payload) = active_link_pair();
     let request = ResourceRequest {
-        hashmap_exhausted: false,
-        last_map_hash: None,
+        hashmap: HashmapStatus::NotExhausted,
         resource_hash: Hash::new_from_slice(&[0x7a; 32]),
         requested_hashes: vec![[0x33; 4]; 8],
     };

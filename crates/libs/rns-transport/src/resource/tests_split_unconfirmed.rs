@@ -38,8 +38,7 @@ fn a_part_request_before_the_dispatch_confirm_is_served() {
     first_map_hash.copy_from_slice(&first.hashmap[..MAPHASH_LEN]);
 
     let request = ResourceRequest {
-        hashmap_exhausted: false,
-        last_map_hash: None,
+        hashmap: HashmapStatus::NotExhausted,
         resource_hash: first.hash,
         requested_hashes: vec![first_map_hash],
     };
@@ -71,8 +70,7 @@ fn a_part_request_before_the_dispatch_confirm_is_served() {
     let mut second_map_hash = [0u8; MAPHASH_LEN];
     second_map_hash.copy_from_slice(&first.hashmap[MAPHASH_LEN..2 * MAPHASH_LEN]);
     let request = ResourceRequest {
-        hashmap_exhausted: false,
-        last_map_hash: None,
+        hashmap: HashmapStatus::NotExhausted,
         resource_hash: first.hash,
         requested_hashes: vec![second_map_hash],
     };
@@ -149,8 +147,7 @@ fn a_sender_failed_before_the_dispatch_confirm_stays_failed() {
     // Claiming the hashmap is exhausted at the first entry puts the next part
     // index at 1, which is never a segment boundary: a sequencing error.
     let request = ResourceRequest {
-        hashmap_exhausted: true,
-        last_map_hash: Some(first_map_hash),
+        hashmap: HashmapStatus::Exhausted { last_map_hash: first_map_hash },
         resource_hash: first.hash,
         requested_hashes: Vec::new(),
     };
@@ -309,8 +306,7 @@ fn unconfirmed_fully_served_send() -> (Link, ResourceManager, Hash) {
     let mut map_hash = [0u8; MAPHASH_LEN];
     map_hash.copy_from_slice(&advert.hashmap[..MAPHASH_LEN]);
     let request = ResourceRequest {
-        hashmap_exhausted: false,
-        last_map_hash: None,
+        hashmap: HashmapStatus::NotExhausted,
         resource_hash: hash,
         requested_hashes: vec![map_hash],
     };

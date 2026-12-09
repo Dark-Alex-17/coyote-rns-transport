@@ -2058,6 +2058,11 @@ parity ledger; the `docs/status/*` matrices are not updated per fork task.
   (`RNS/Link.py:191`, `:238-240`, at RNS 1.6.2, commit `88bbf939`). This is
   inherited from upstream; the stamp check reads only the first 64 bytes,
   as Python's does.
+- A received Resource's application flag is read from its advertisement
+  alone, with `ResourceAdvertisement::app_flag()`, which the resource accept
+  hook sees; `ResourceEventKind::Complete` does not carry it. Python keeps
+  it on the received `Resource` as `app_flag` (`RNS/Resource.py:186`, at
+  RNS 1.6.2, commit `88bbf939`).
 
 Not divergences:
 

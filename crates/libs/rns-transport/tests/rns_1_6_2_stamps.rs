@@ -37,6 +37,8 @@ mod policy_default;
 mod python_verify;
 #[path = "support/read_for.rs"]
 mod read_for;
+#[path = "rns_1_6_2_stamps_parts/resource_request_empty.rs"]
+mod resource_request_empty;
 #[path = "support/spawn_plain_client.rs"]
 mod spawn_plain_client;
 #[path = "rns_1_6_2_stamps_parts/usage_probe.rs"]

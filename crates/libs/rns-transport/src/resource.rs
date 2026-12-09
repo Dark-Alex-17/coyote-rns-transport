@@ -82,6 +82,7 @@ const FLAG_SPLIT: u8 = 0x04;
 pub(crate) const FLAG_REQUEST: u8 = 0x08;
 pub(crate) const FLAG_RESPONSE: u8 = 0x10;
 const FLAG_METADATA: u8 = 0x20;
+const FLAG_APP: u8 = 0x40;
 
 const METADATA_MAX_SIZE: usize = 16 * 1024 * 1024 - 1;
 const AUTO_COMPRESS_MAX_SIZE: usize = 64 * 1024 * 1024;
@@ -108,19 +109,21 @@ pub(crate) fn resource_packet_mdu_for_mtu(link_mtu: usize) -> Result<usize, RnsE
         .ok_or(RnsError::InvalidArgument)
 }
 
+/// Largest plaintext one encrypted link packet carries on a link of
+/// `link_mtu` (`RNS/Link.py:626`).
+fn link_mdu_for_mtu(link_mtu: usize) -> Result<usize, RnsError> {
+    let payload_capacity = link_mtu
+        .checked_sub(IFAC_MIN_SIZE + HEADER_MINSIZE + FERNET_OVERHEAD_SIZE)
+        .ok_or(RnsError::InvalidArgument)?;
+    (payload_capacity / FERNET_MAX_PADDING_SIZE)
+        .checked_mul(FERNET_MAX_PADDING_SIZE)
+        .and_then(|value| value.checked_sub(1))
+        .ok_or(RnsError::InvalidArgument)
+}
+
 fn resource_hashmap_segment_len_for_mtu(interface_mtu: usize) -> Result<usize, RnsError> {
-    let encrypted_control_mdu = if interface_mtu >= DEFAULT_RESOURCE_INTERFACE_MTU {
-        LINK_PACKET_MDU
-    } else {
-        let payload_capacity = interface_mtu
-            .checked_sub(IFAC_MIN_SIZE + HEADER_MINSIZE + FERNET_OVERHEAD_SIZE)
-            .ok_or(RnsError::InvalidArgument)?;
-        (payload_capacity / FERNET_MAX_PADDING_SIZE)
-            .checked_mul(FERNET_MAX_PADDING_SIZE)
-            .and_then(|value| value.checked_sub(1))
-            .ok_or(RnsError::InvalidArgument)?
-    };
-    encrypted_control_mdu
+    link_mdu_for_mtu(interface_mtu)?
+        .min(LINK_PACKET_MDU)
         .checked_sub(ADVERTISEMENT_OVERHEAD)
         .map(|available| available / MAPHASH_LEN)
         .filter(|entries| *entries > 0)
@@ -311,67 +314,15 @@ impl ResourceAdvertisement {
     pub fn is_response(&self) -> bool {
         (self.flags & FLAG_RESPONSE) == FLAG_RESPONSE && self.request_id.is_some()
     }
-}
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ResourceRequest {
-    pub hashmap_exhausted: bool,
-    pub last_map_hash: Option<[u8; MAPHASH_LEN]>,
-    pub resource_hash: Hash,
-    pub requested_hashes: Vec<[u8; MAPHASH_LEN]>,
-}
-
-impl ResourceRequest {
-    pub fn encode(&self) -> Vec<u8> {
-        let mut out = Vec::with_capacity(
-            1 + MAPHASH_LEN + HASH_SIZE + self.requested_hashes.len() * MAPHASH_LEN,
-        );
-        if self.hashmap_exhausted {
-            out.push(0xFF);
-            if let Some(last) = self.last_map_hash {
-                out.extend_from_slice(&last);
-            } else {
-                out.extend_from_slice(&[0u8; MAPHASH_LEN]);
-            }
-        } else {
-            out.push(0x00);
-        }
-        out.extend_from_slice(self.resource_hash.as_slice());
-        for hash in &self.requested_hashes {
-            out.extend_from_slice(hash);
-        }
-        out
-    }
-
-    pub fn decode(data: &[u8]) -> Result<Self, RnsError> {
-        if data.len() < 1 + HASH_SIZE {
-            return Err(RnsError::PacketError);
-        }
-        let hashmap_exhausted = data[0] == 0xFF;
-        let mut offset = 1;
-        let last_map_hash = if hashmap_exhausted {
-            if data.len() < 1 + MAPHASH_LEN + HASH_SIZE {
-                return Err(RnsError::PacketError);
-            }
-            let mut last = [0u8; MAPHASH_LEN];
-            last.copy_from_slice(&data[offset..offset + MAPHASH_LEN]);
-            offset += MAPHASH_LEN;
-            Some(last)
-        } else {
-            None
-        };
-        let resource_hash = Hash::new(copy_hash(&data[offset..offset + HASH_SIZE])?);
-        offset += HASH_SIZE;
-        let mut requested_hashes = Vec::new();
-        while offset + MAPHASH_LEN <= data.len() {
-            let mut entry = [0u8; MAPHASH_LEN];
-            entry.copy_from_slice(&data[offset..offset + MAPHASH_LEN]);
-            requested_hashes.push(entry);
-            offset += MAPHASH_LEN;
-        }
-        Ok(Self { hashmap_exhausted, last_map_hash, resource_hash, requested_hashes })
+    /// The application flag a sender may set for its own use
+    /// (`RNS/Resource.py:186`, `:1353`).
+    pub fn app_flag(&self) -> bool {
+        (self.flags & FLAG_APP) == FLAG_APP
     }
 }
+
+include!("resource/request_wire.rs");
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResourceHashUpdate {

@@ -1,4 +1,4 @@
-use super::path_requests::{ground_path_request_ext, request_tag};
+use super::path_requests::{ground_path_request_ext, request_tag, StampedPathRequest};
 
 /// Stamps the path requests the handler queued, as Python's stamper does
 /// (`RNS/Transport.py:1550-1561`, `:4234-4265`). It grinds with no handler guard held and
@@ -9,7 +9,7 @@ struct StampedDrain {
     queue: Arc<PendingStampedPathRequests>,
     policy: StampPolicy,
     name: String,
-    batch: VecDeque<(AddressHash, Option<AddressHash>)>,
+    batch: VecDeque<StampedPathRequest>,
 }
 
 impl StampedDrain {
@@ -34,7 +34,7 @@ impl StampedDrain {
             if self.cancel.is_cancelled() {
                 return None;
             }
-            let Some((destination, on_iface)) = self.batch.pop_front() else {
+            let Some((destination, on_iface, tag)) = self.batch.pop_front() else {
                 tokio::select! {
                     biased;
                     _ = self.cancel.cancelled() => return None,
@@ -43,7 +43,7 @@ impl StampedDrain {
                 self.batch = self.queue.take_all();
                 continue;
             };
-            let tag = request_tag(None);
+            let tag = request_tag(tag);
             let Some(ext) =
                 ground_path_request_ext(&self.policy, &self.cancel, &destination, &tag, &self.name)
                     .await

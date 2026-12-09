@@ -13,7 +13,7 @@ pub const PATH_REQUEST_STAMPED_LENGTH: usize = PATH_REQUEST_LENGTH + PATH_REQUES
 /// (`Transport.PR_EXT_PAYLOADLENGTH`, `RNS/Transport.py:4193`).
 pub const PATH_REQUEST_EXT_LENGTH: usize = EXT_HEADER_LENGTH + STAMP_LENGTH;
 /// First byte of a path request stamp block (`Identity.EXTPAYLOADMARKER`,
-/// `RNS/Transport.py:2203`).
+/// `RNS/Identity.py:90`), checked on receipt at `RNS/Transport.py:2203`.
 pub const PATH_REQUEST_EXT_MARKER: u8 = 0xC1;
 
 /// `Transport.PR_EXT_HEADERLENGTH` (`RNS/Transport.py:4191`).

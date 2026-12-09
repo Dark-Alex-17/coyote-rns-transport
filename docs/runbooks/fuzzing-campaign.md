@@ -18,6 +18,8 @@ Reticulum transport wire decoders.
   - `ResourceAdvertisement::unpack` on arbitrary bytes; an accepted advertisement must survive a pack and unpack unchanged
 - `crates/libs/rns-transport/fuzz/fuzz_targets/announce_stamp_ext_decode.rs`
   - `AnnounceStampExt::split_app_data` on arbitrary bytes; a decoded stamp block must carry the marker, a clear extended bit and the trailing stamp bytes, follow the app data it splits off, and hold a link cost that re-encodes to the block's cost bytes, and an 18-byte or longer input it reports unstamped must lack the marker, set the extended bit or announce a link cost above the stamp cost cap
+- `crates/libs/rns-transport/fuzz/fuzz_targets/path_request_stamp_ext_decode.rs`
+  - `PathRequestStampExt::split_request` on arbitrary bytes; only 32, 48 and 64-byte inputs may split, a 64-byte input must split into the 48-byte request and its trailing 16-byte block, and the block must report its 14 stamp bytes exactly when it starts with the `0xC1` marker, whatever its flags byte
 
 ## CI gate (fast)
 

@@ -263,9 +263,13 @@ impl TransportHandler {
         .0
     }
 
-    /// Sends a path request for `address`, or, when the stamp policy emits, records it and
-    /// queues it for the stamped path request worker, which picks its own tag
+    /// Sends a path request for `address`, or, when the stamp policy emits, queues it with
+    /// `tag` for the stamped path request worker, which grinds and sends it
     /// (`RNS/Transport.py:3928-3936`). The grind never runs under the handler guard.
+    ///
+    /// A queued request starts its cooldown now, not when it is sent, as Python records
+    /// `path_requests[destination_hash]` before `enqueue_stamped_pr`
+    /// (`RNS/Transport.py:3933-3934`).
     pub(super) async fn request_path(
         &mut self,
         address: &AddressHash,
@@ -274,7 +278,7 @@ impl TransportHandler {
     ) {
         if self.config.stamp_policy().emits() {
             self.path_requests.record_outgoing_request(address);
-            self.pending_stamped_path_requests.push(*address, on_iface, &self.config.name);
+            self.pending_stamped_path_requests.push(*address, on_iface, tag, &self.config.name);
             return;
         }
         let packet = self.path_requests.generate(address, tag, None);

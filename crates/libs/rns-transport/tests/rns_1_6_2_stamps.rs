@@ -27,6 +27,8 @@ mod learn_announce;
 mod packets_in;
 #[path = "rns_1_6_2_stamps_parts/path_request_ingress.rs"]
 mod path_request_ingress;
+#[path = "rns_1_6_2_stamps_parts/path_request_usage_probe.rs"]
+mod path_request_usage_probe;
 #[path = "rns_1_6_2_stamps_parts/policy_default.rs"]
 mod policy_default;
 #[path = "rns_1_6_2_stamps_parts/python_verify.rs"]

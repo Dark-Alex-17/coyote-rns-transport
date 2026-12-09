@@ -1614,7 +1614,8 @@ other error. The shared-instance emitters log a missing stamp at debug too.
 ### Path requests
 
 A received path request is taken only at 32, 48 or 64 bytes, the lengths
-Python 1.6.2 parses (`RNS/Transport.py:2172-2232`); under a policy that
+Python 1.6.2 parses (`RNS/Transport.py:2172-2232`), and dropped at any other
+length whatever the stamp policy; under a policy that
 `enforces()`, one without a stamp valid at `pr_cost()` for its destination
 and tag is dropped. Every path request the transport writes carries its
 identity hash after the destination, and the header names it as transport
@@ -1625,15 +1626,21 @@ request: `stamp::PathRequestStampExt` over a stamp ground at `pr_value()`
 for the destination and a fresh tag, on the blocking thread pool with
 `max_workers()` threads and no transport lock held
 (`RNS/Transport.py:4234-4265`). `Transport::request_path` grinds before it
-sends. The re-requests the transport makes itself, for an expired path or a
-pending link that never activated, are queued for the
-`stamped-path-requests` worker and sent once ground. A grind that runs past
-`pr_stamp_timeout()`, fails or is cancelled by `Transport::stop` sends
-nothing and logs a warning naming the destination, as Python cancels the
-emission (`RNS/Transport.py:4254-4258`); `Transport::request_path` then
-returns an empty `TxDispatchTrace`. At the default `pr_value()` of 15.8 a
-grind takes milliseconds. Under a policy that does not emit, the 48-byte
-unstamped request is sent as before.
+sends; concurrent calls each grind on up to `max_workers()` blocking threads
+of their own, with no permit shared between them, as Python grinds each
+request on its own thread. The re-requests the transport makes itself, for
+an expired path or a pending link that never activated, start their
+cooldown when they are queued for the `stamped-path-requests` worker, as
+Python records the request before it queues it
+(`RNS/Transport.py:3933-3934`), and are sent once ground. A grind that runs
+past `pr_stamp_timeout()` or fails sends nothing and logs a warning naming
+the destination, as Python cancels the emission
+(`RNS/Transport.py:4254-4258`); one cancelled by `Transport::stop` sends
+nothing and logs at debug. `Transport::request_path` then returns an empty
+`TxDispatchTrace`. At the default `pr_value()` of 15.8 a grind takes
+milliseconds. Under a policy that does not emit, the unstamped 48-byte
+request is sent; an instance that is not a transport used to send 32 bytes
+there, without the identity hash.
 
 ## Known divergences from Python RNS
 
@@ -1956,7 +1963,7 @@ parity ledger; the `docs/status/*` matrices are not updated per fork task.
   `:4239-4262`, at RNS 1.6.2, commit `88bbf939`).
 - The stamped path request queue holds 64 requests and one per
   destination; a request for a destination already queued keeps the first
-  entry and its interface, and one that finds the queue full is dropped
+  entry with its interface and tag, and one that finds the queue full is dropped
   with a warning. Python keys its stamp queue by destination and
   interface (`RNS/Transport.py:1541-1548`, at RNS 1.6.2, commit
   `88bbf939`).

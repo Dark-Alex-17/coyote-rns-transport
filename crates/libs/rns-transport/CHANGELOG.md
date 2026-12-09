@@ -605,10 +605,17 @@ Removed) bullet of its own, marked as such.
   fixture file, a missing file ground and written in Python's key order,
   no file touched without a root, an unwritable root warning),
   `announce_emit_stamp_store_discard.rs` (garbage, version 2, no version,
-  no stamp, a msgpack array, an empty file, a file over the 1024-byte read
+  no stamp, a msgpack array, an empty file, trailing bytes after the map,
+  a stamp as a msgpack str or an int array, a file over the 1024-byte read
   cap, a 13-byte stamp and an under-target stamp each warned about,
-  reground once and overwritten) and `announce_emit_stamp_store_python.rs` (a Rust-written
-  file loaded by the pinned Python 1.6.2 `load_destination_stamp`).
+  reground once and overwritten), `announce_emit_stamp_store_more.rs` (a
+  float `v` of 1.0 adopted without a grind, a directory and on Unix a FIFO
+  at the stamp path refused as not a regular file without opening it, the
+  file written 0600 in a 0700 stamps directory on Unix, a ground stamp the
+  destination refuses not written) and `announce_emit_stamp_store_python.rs`
+  (a Rust-written file loaded by the pinned Python 1.6.2
+  `load_destination_stamp`; ignored by default, as it needs the pinned
+  Python checkout).
 
 ### Changed
 

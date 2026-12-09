@@ -3,6 +3,7 @@
 // module as `link_open.rs`.
 
 use super::link_stamp::{ground_link_key, link_request_cost, LinkGrindTurn};
+use crate::stamp::StampedKey;
 
 /// What a link request to one destination needs from the handler, read under one guard.
 struct LinkRoute {
@@ -70,16 +71,50 @@ impl Transport {
         (!Arc::ptr_eq(&current, link)).then_some(current)
     }
 
+    /// The route to `destination` read again once a grind is claimed or has ended, as a
+    /// path can go while a caller waits or grinds. `None` when there is no way out any
+    /// more, after which the caller drops its slot unfinished so a waiting caller checks
+    /// the path itself.
+    async fn route_still_out(&self, destination: &AddressHash, what: &str) -> Option<LinkRoute> {
+        let route = self.link_route(destination).await;
+        if route.has_way_out() {
+            return Some(route);
+        }
+        log::debug!(
+            "tp({}): path to {destination} went and broadcast is off, {what} not sent",
+            self.name
+        );
+        None
+    }
+
+    /// [`ground_link_key`] on this transport. Tests see the cost of every grind and can
+    /// park a grind once it ends.
+    async fn grind_link_key(
+        &self,
+        policy: &StampPolicy,
+        destination: &AddressHash,
+        material: Vec<u8>,
+        cost: f64,
+    ) -> Result<StampedKey, RnsError> {
+        #[cfg(test)]
+        self.link_grinds.probe.record(cost);
+        let key = ground_link_key(policy, &self.cancel, destination, material, cost, &self.name).await;
+        #[cfg(test)]
+        self.link_grinds.probe.pass().await;
+        key
+    }
+
     /// Opens a link to `destination` whose request key is ground at `cost`, or returns
     /// the link of the grind another caller already runs for it. The Ed25519 key comes
     /// first and the X25519 key is ground over it (`RNS/Link.py:363-372`), with no lock
-    /// held, and the establishment clock starts once the key is found.
+    /// held, and the establishment clock starts once the key is found. The route is read
+    /// again after the claim and after the grind; a key ground at `cost` is kept when the
+    /// destination announced another cost meanwhile.
     #[deny(clippy::await_holding_invalid_type)]
     async fn link_stamped(
         &self,
         destination: DestinationDesc,
         cost: f64,
-        route: &LinkRoute,
     ) -> Result<Arc<Mutex<Link>>, RnsError> {
         let address = destination.address_hash;
         let slot = match self.link_grinds.claim_or_wait(address, &self.cancel).await {
@@ -93,18 +128,21 @@ impl Transport {
             slot.finish(Some(link.clone()));
             return Ok(link);
         }
+        let Some(route) = self.route_still_out(&address, "link request").await else {
+            return Err(RnsError::NoPath);
+        };
         let signing_key = ed25519_dalek::SigningKey::generate(&mut OsRng);
         let material = [address.as_slice(), signing_key.verifying_key().as_bytes()].concat();
-        let key =
-            match ground_link_key(&route.policy, &self.cancel, &address, material, cost, &self.name)
-                .await
-            {
-                Ok(key) => key,
-                Err(error) => {
-                    slot.finish(None);
-                    return Err(error);
-                }
-            };
+        let key = match self.grind_link_key(&route.policy, &address, material, cost).await {
+            Ok(key) => key,
+            Err(error) => {
+                slot.finish(None);
+                return Err(error);
+            }
+        };
+        let Some(route) = self.route_still_out(&address, "link request").await else {
+            return Err(RnsError::NoPath);
+        };
         let identity = PrivateIdentity::new(key.secret().clone(), signing_key);
         let mut link = Link::new_with_identity(
             destination,
@@ -113,7 +151,7 @@ impl Transport {
             Some(cost),
         );
         let packet =
-            build_link_request(&mut link, self.link_request_params(&address, route).await);
+            build_link_request(&mut link, self.link_request_params(&address, &route).await);
         log::debug!(
             "tp({}): create new stamped link {} at cost {cost} for destination {}",
             self.name,
@@ -137,16 +175,20 @@ impl Transport {
     /// plain random key, as `Link::restart` gives an unstamped link.
     ///
     /// While the grind runs, [`Self::link`] for the destination waits for it and returns
-    /// `link`. A link that becomes active during the grind is left as it is and the key
-    /// is dropped. When another open link has taken `link`'s place for the destination,
-    /// nothing is sent for `link`, the other link is kept and this returns `Ok(())`.
+    /// `link`; when the restart fails, a waiting `link` claims the destination and grinds
+    /// its own key. The key is ground at the cost read when the call began, and kept when
+    /// the destination announces another cost meanwhile. A link that becomes active
+    /// during the grind is left as it is and the key is dropped. When another open link
+    /// has taken `link`'s place for the destination, `link` is left untouched, nothing
+    /// is sent for it, the other link is kept and this returns `Ok(())`.
     ///
     /// # Errors
     ///
     /// [`RnsError::InvalidArgument`] for a link this side accepted, and
-    /// [`RnsError::NoPath`] as [`Self::link`] returns it. [`RnsError::StampUnavailable`]
-    /// when the grind times out, fails or the transport stops first; `link` is then left
-    /// as it was and nothing is sent.
+    /// [`RnsError::NoPath`] as [`Self::link`] returns it, also when the path goes while
+    /// the call waits or grinds. [`RnsError::StampUnavailable`] when the grind times out,
+    /// fails or the transport stops first. On every error `link` is left as it was and
+    /// nothing is sent.
     #[deny(clippy::await_holding_invalid_type)]
     pub async fn restart_link(&self, link: &Arc<Mutex<Link>>) -> Result<(), RnsError> {
         let (destination, material, link_id, status) = {
@@ -180,28 +222,22 @@ impl Transport {
             slot.finish(Some(newer));
             return Ok(());
         }
+        let Some(route) = self.route_still_out(&destination, "restarted link request").await
+        else {
+            return Err(RnsError::NoPath);
+        };
         let key = match cost {
-            Some(cost) => {
-                match ground_link_key(
-                    &route.policy,
-                    &self.cancel,
-                    &destination,
-                    material,
-                    cost,
-                    &self.name,
-                )
-                .await
-                {
-                    Ok(key) => Some((key, cost)),
-                    Err(error) => {
-                        slot.finish(None);
-                        return Err(error);
-                    }
-                }
-            }
+            Some(cost) => Some((
+                self.grind_link_key(&route.policy, &destination, material, cost).await?,
+                cost,
+            )),
             None => None,
         };
-        if let Some(newer) = self.superseding_out_link(&destination, link).await {
+        let Some(route) = self.route_still_out(&destination, "restarted link request").await
+        else {
+            return Err(RnsError::NoPath);
+        };
+        if let Some(newer) = self.store_restarted_out_link(&destination, link).await {
             log::debug!(
                 "tp({}): link {link_id} to {destination} was replaced while its new key was ground, not restarted",
                 self.name
@@ -234,14 +270,6 @@ impl Transport {
             slot.finish(Some(link.clone()));
             return Ok(());
         };
-        if let Some(newer) = self.store_restarted_out_link(&destination, link).await {
-            log::debug!(
-                "tp({}): link {link_id} to {destination} was replaced before its request was sent, not sent",
-                self.name
-            );
-            slot.finish(Some(newer));
-            return Ok(());
-        }
         self.send_packet(packet).await;
         slot.finish(Some(link.clone()));
         Ok(())

@@ -239,6 +239,7 @@ include!("tests_parts/two_transport_loopback_resources_outcome.rs");
 include!("tests_parts/link_no_path_fast_fail.rs");
 include!("tests_parts/link_request_stamp_ingress.rs");
 include!("tests_parts/link_request_stamped_emit.rs");
+include!("tests_parts/link_request_stamped_race.rs");
 
 include!("tests_parts/two_transport_loopback_announce_path_response.rs");
 include!("tests_parts/two_transport_loopback_announce_emitted.rs");

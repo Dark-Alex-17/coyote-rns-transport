@@ -1666,7 +1666,9 @@ announced or default cost of 0 sends a plain key, as
 blocking thread pool with `max_workers()` threads and no transport lock held,
 and the link's establishment timeout starts once the key is found. Calls to
 `link` for one destination made during its grind wait for it and get the
-same link. A grind that runs past `link_stamp_timeout()`, fails or is
+same link. The path is checked again when a call's turn comes and once its
+key is found, and `RnsError::NoPath` is returned with nothing sent if it
+went. A grind that runs past `link_stamp_timeout()`, fails or is
 cancelled by `Transport::stop` returns `RnsError::StampUnavailable`, sends
 nothing and keeps no link, as Python closes the link with `STAMP_FAILURE`
 (`RNS/Link.py:346-351`, `:388-390`); the calls waiting on a grind that fails
@@ -1679,7 +1681,8 @@ request with a freshly ground key, so the request has a new packet hash; a
 link that becomes active while that key grinds is left active. A restart that
 fails leaves the link, its id and its key as they were, and a restart that
 finds a newer link to the destination in place of its own keeps the newer link
-and does not restart. The sync
+and leaves its own untouched. A `link` call waiting on a restart that fails
+grinds its own key. The sync
 `Link::restart` keeps a stamped link's key and logs a warning naming
 `Transport::restart_link`.
 
@@ -2033,14 +2036,16 @@ parity ledger; the `docs/status/*` matrices are not updated per fork task.
   starts a new grind. Python's single stamper works through its queue with
   no such bound (`RNS/Transport.py:1551-1563`, at RNS 1.6.2, commit
   `88bbf939`).
-- `Transport::link` clamps the link cost a destination announced to 40,
-  `LINK_COST_CAP`, before it grinds the request key, so an announce of a
-  higher cost cannot hold a link open for a grind that never ends. Python
-  grinds the announced cost as it is, up to `STAMP_COST_CAP`, 100
-  (`RNS/Link.py:319`, `RNS/Stamps.py:397`, at RNS 1.6.2, commit
-  `88bbf939`); a destination announcing more than 40 is not one Python
-  builds (`RNS/Destination.py:423`), and a responder of this crate checks
-  its own `link_cost()`, never above 40.
+- `Transport::link` and `Transport::restart_link` clamp the link cost a
+  destination announced to `LINK_COST_CAP`, 40, before they grind the
+  request key, which keeps the cost within the highest one a Python
+  destination sets (`RNS/Destination.py:423`). Python grinds the announced
+  cost as it is, up to `STAMP_COST_CAP`, 100 (`RNS/Link.py:319`,
+  `RNS/Stamps.py:397`, at RNS 1.6.2, commit `88bbf939`). A responder of this
+  crate checks its own `link_cost()`, never above 40. A grind at 40 rarely
+  ends within `link_stamp_timeout()`, so a link to a destination announcing
+  a cost that high still ends in `RnsError::StampUnavailable` once the
+  timeout passes.
 - The sync `Link::restart`, and a request made after a link closed, keep a
   stamped link's ground key, so the request repeats the last one byte for
   byte and a Python transport drops it as a duplicate packet hash

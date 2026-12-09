@@ -145,7 +145,10 @@ async fn rust_link_requests_validate_in_pinned_python() {
             "pinned Python on the {case} case: {stdout}{stderr}"
         );
         if !valid {
-            assert!(stderr.contains("rejected"), "Python refused the record itself: {stderr}");
+            assert!(
+                stderr.contains("insufficient link request stamp"),
+                "Python refused the {case} case for its stamp: {stderr}"
+            );
         }
     }
 }

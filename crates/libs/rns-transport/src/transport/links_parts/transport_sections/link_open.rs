@@ -27,8 +27,13 @@ impl Transport {
     /// destination made while it runs wait for it and share its outcome:
     /// the same link, or [`RnsError::StampUnavailable`] when the grind runs
     /// past the policy's link stamp timeout, fails or the transport stops,
-    /// in which case no request is sent and no link is kept. Re-request a
-    /// stamped link with [`Self::restart_link`].
+    /// in which case no request is sent and no link is kept. Waiting calls
+    /// get that error without grinding again, so they fail at the same
+    /// timeout. A call waiting behind a [`Self::restart_link`] that failed
+    /// grinds its own key instead. The path is checked again once the call's
+    /// turn comes and once its key is found, and `NoPath` is returned with
+    /// nothing sent if it went. Re-request a stamped link with
+    /// [`Self::restart_link`].
     #[deny(clippy::await_holding_invalid_type)]
     pub async fn link(&self, destination: DestinationDesc) -> Result<Arc<Mutex<Link>>, RnsError> {
         let link = self.handler.lock().await.out_links.get(&destination.address_hash).cloned();
@@ -57,7 +62,7 @@ impl Transport {
             return Err(RnsError::NoPath);
         }
         if let Some(cost) = link_request_cost(route.remote_link_cost, &route.policy) {
-            return self.link_stamped(destination, cost, &route).await;
+            return self.link_stamped(destination, cost).await;
         }
 
         let mut link = Link::new(destination, self.link_out_event_tx.clone());

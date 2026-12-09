@@ -11,6 +11,9 @@ use crate::stamp::{
 };
 
 #[cfg(test)]
+#[path = "link_stamp_parts/probe.rs"]
+mod probe;
+#[cfg(test)]
 #[path = "link_stamp_parts/tests.rs"]
 mod tests;
 
@@ -24,12 +27,15 @@ enum LinkGrindState {
 
 /// The link request grinds in flight, at most one per destination. Callers of `link` for
 /// one destination at the same time share one grind and one link; a `restart_link` waits
-/// for the grind in flight to end and then runs its own.
+/// for the grind in flight to end and then runs its own. A failed `restart_link` drops
+/// its slot unfinished, so a `link` waiting on it runs its own grind.
 ///
 /// The mutex is a leaf lock, never held across an `.await`.
 #[derive(Default)]
 pub(super) struct LinkGrinds {
     jobs: std::sync::Mutex<HashMap<AddressHash, watch::Receiver<LinkGrindState>>>,
+    #[cfg(test)]
+    pub(super) probe: probe::GrindProbe,
 }
 
 /// What [`LinkGrinds::claim_or_wait`] got for a destination.
@@ -120,9 +126,10 @@ impl Drop for LinkGrindSlot<'_> {
 /// and a cost of 0 or a policy that does not emit sends a plain key, as Python's
 /// `stamp_cost and STAMP_LRS` (`RNS/Link.py:319-325`). The cost is clamped to
 /// [`LINK_COST_CAP`], the highest cost a destination may set
-/// (`RNS/Destination.py:417-423`), so a hostile announce of cost 100 cannot force an
-/// unbounded grind; Python grinds the announced cost up to `STAMP_COST_CAP`
-/// (`RNS/Stamps.py:397`).
+/// (`RNS/Destination.py:417-423`), where Python grinds the announced cost up to
+/// `STAMP_COST_CAP` (`RNS/Stamps.py:397`). A grind at the cap rarely ends within the link
+/// stamp timeout, so a destination announcing that much still gets
+/// [`RnsError::StampUnavailable`] once the timeout passes.
 pub(super) fn link_request_cost(remote: Option<f64>, policy: &StampPolicy) -> Option<f64> {
     if !policy.emits() {
         return None;

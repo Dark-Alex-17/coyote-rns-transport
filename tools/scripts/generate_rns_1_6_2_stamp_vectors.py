@@ -609,7 +609,10 @@ def verify_link_request(record: dict) -> bool:
     link. The key's stamp is checked at that destination's `get_link_cost()`. The proof,
     the watchdog, the link registration and the physical layer stats it would start on a
     running transport do nothing, and the destination is not registered, so one run can
-    verify several requests to it."""
+    verify several requests to it.
+
+    The framing and the stamp are checked first, each failure exiting with its own reason,
+    since `validate_request` logs why it refused a request and returns `None`."""
     import RNS
 
     prepare_transport()
@@ -619,8 +622,21 @@ def verify_link_request(record: dict) -> bool:
         owner = RNS.Destination(identity, RNS.Destination.IN, RNS.Destination.SINGLE, params["app_name"],
                                 *params["aspects"])
     packet = RNS.Packet(None, bytes.fromhex(record["hex"]))
-    if not packet.unpack() or packet.packet_type != RNS.Packet.LINKREQUEST or packet.destination_hash != owner.hash:
-        return False
+    if not packet.unpack():
+        raise SystemExit(f"link request packet does not unpack: {json.dumps(record)}")
+    if packet.packet_type != RNS.Packet.LINKREQUEST:
+        raise SystemExit(f"packet type {packet.packet_type} is not a link request: {json.dumps(record)}")
+    if packet.destination_hash != owner.hash:
+        raise SystemExit(f"link request to {packet.destination_hash.hex()}, not {owner.hash.hex()}: "
+                         f"{json.dumps(record)}")
+    data = packet.data
+    if len(data) not in (RNS.Link.ECPUBSIZE, RNS.Link.ECPUBSIZE + RNS.Link.LINK_MTU_SIZE):
+        raise SystemExit(f"link request data is {len(data)} bytes, not 64 or 67: {json.dumps(record)}")
+    S = stamps_module()
+    material = owner.hash + data[32:64]
+    if not S.stamp_valid(data[:32], owner.get_link_cost(), material):
+        raise SystemExit(f"insufficient link request stamp value {S.stamp_value(material, data[:32])} "
+                         f"at cost {owner.get_link_cost()}: {json.dumps(record)}")
     # Set as Transport.inbound sets it before the destination receives the request (RNS/Transport.py:2966).
     packet.destination = owner
     with contextlib.ExitStack() as stack:

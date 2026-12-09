@@ -76,6 +76,10 @@ impl Transport {
         self.handler.lock().await.in_links.get(link_id).cloned()
     }
 
+    /// Broadcasts a path request for `destination`, on `on_iface` alone when given. When
+    /// the stamp policy emits, the request is stamped first and is not sent when no stamp
+    /// is found in time, which returns an empty trace (`RNS/Transport.py:3928-3936`,
+    /// `:4234-4265`).
     #[allow(clippy::await_holding_invalid_type)] // TASK-026: iface_manager guard spans the path request send, see TransportHandler lock discipline
     pub async fn request_path(
         &self,
@@ -83,9 +87,27 @@ impl Transport {
         on_iface: Option<AddressHash>,
         tag: Option<TagBytes>,
     ) -> TxDispatchTrace {
+        let policy = self.handler.lock().await.config.stamp_policy().clone();
+        let (tag, ext) = if policy.emits() {
+            let tag = super::path_requests::request_tag(tag);
+            let ext = super::path_requests::ground_path_request_ext(
+                &policy,
+                &self.cancel,
+                destination,
+                &tag,
+                &self.name,
+            )
+            .await;
+            let Some(ext) = ext else {
+                return TxDispatchTrace::default();
+            };
+            (Some(tag), Some(ext))
+        } else {
+            (tag, None)
+        };
         let packet = {
             let mut handler = self.handler.lock().await;
-            handler.path_requests.generate(destination, tag)
+            handler.path_requests.generate(destination, tag, ext)
         };
         log::debug!(
             "[tp-diag] path_request_broadcast dst={} on_iface={}",

@@ -18,12 +18,13 @@ async fn local_path_request_answer(
     let iface = *iface_channel.address();
     let mut sender = super::path_requests::PathRequests::new(
         "",
-        Some(AddressHash::new_from_rand(OsRng)),
+        AddressHash::new_from_rand(OsRng),
+        true,
         16,
         16,
         30,
     );
-    let request = sender.generate(&destination, Some(vec![0x5a; crate::hash::ADDRESS_HASH_SIZE]));
+    let request = sender.generate(&destination, Some(vec![0x5a; crate::hash::ADDRESS_HASH_SIZE]), None);
 
     {
         let handler = transport.get_handler();

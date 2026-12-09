@@ -1,14 +1,30 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
+use std::time::Duration;
 
-use rns_transport::stamp;
+use rns_transport::hash::AddressHash;
+use rns_transport::identity::PrivateIdentity;
+use rns_transport::rand_core::OsRng;
+use rns_transport::stamp::{self, PathRequestStampExt, StampPolicy, PATH_REQUEST_STAMPED_LENGTH};
+use rns_transport::transport::{Transport, TransportConfig};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
+use tokio::net::TcpListener;
+use tokio::time::timeout;
 
+use super::accept_within::accept_within;
+use super::packets_in::packets_in;
+use super::read_for::read_for;
+use super::spawn_plain_client::spawn_plain_client;
+use super::wait_until::wait_until;
 use super::{bytes, cost, fixture, PINNED_RETICULUM};
 
 /// The cost the understamped Rust stamp must miss.
 const UNDERSTAMPED_COST: f64 = 12.5;
+const RECONNECT_WAIT: Duration = Duration::from_secs(60);
+/// Long enough for a sent request to reach the stream on a loaded host.
+const READ_WINDOW: Duration = Duration::from_secs(2);
+const STOP_WAIT: Duration = Duration::from_secs(10);
 
 fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
@@ -151,4 +167,82 @@ fn rust_stamps_validate_in_pinned_python() {
         "rust_stamps_validate_in_pinned_python_rejects",
     );
     assert!(!rejected.status.success(), "pinned Python accepted an understamped Rust stamp");
+}
+
+fn path_request_record(data: &[u8]) -> Value {
+    json!({
+        "kind": "path_request",
+        "hex": hex::encode(data),
+        "params": {"destination_hash": hex::encode(&data[..16]), "tag": hex::encode(&data[32..48])},
+    })
+}
+
+/// The data of the stamped path request a transport on the Python 1.6.2 policy puts on a
+/// raw loopback stream when asked for `destination`.
+#[deny(clippy::await_holding_invalid_type)]
+async fn emitted_path_request(destination: AddressHash) -> Vec<u8> {
+    let mut config =
+        TransportConfig::new("pr-verify", &PrivateIdentity::new_from_rand(OsRng), false);
+    config.set_stamp_policy(StampPolicy::python_1_6_2());
+    let transport = Transport::new(config);
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("a loopback listener binds");
+    let endpoint = listener.local_addr().expect("the listener has an address");
+    let (_iface, status) = spawn_plain_client(&transport, endpoint, RECONNECT_WAIT).await;
+    let mut stream = accept_within(&listener, "the client's connect").await;
+    wait_until("the client to count its stream", || status.connected_streams() >= 1).await;
+
+    let dispatch = transport.request_path(&destination, None, None).await;
+    assert_eq!(dispatch.sent_ifaces, 1, "the stamped request is sent on the client");
+    let requests: Vec<_> = packets_in(&read_for(&mut stream, READ_WINDOW).await)
+        .into_iter()
+        .filter(|packet| packet.data.len() == PATH_REQUEST_STAMPED_LENGTH)
+        .collect();
+    assert_eq!(requests.len(), 1, "one stamped path request on the stream");
+    timeout(STOP_WAIT, transport.stop()).await.expect("transport stop completes");
+    requests[0].data.as_slice().to_vec()
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; TASK-086 runs it in the hil-pr step"] // TASK-086
+async fn rust_path_request_stamps_validate_in_pinned_python() {
+    let python_repo = pinned_python_repo();
+    let cost = StampPolicy::python_1_6_2().pr_cost();
+    let destination = AddressHash::new_from_rand(OsRng);
+    let data = emitted_path_request(destination).await;
+    assert_eq!(&data[..16], destination.as_slice());
+    let (request, ext) = PathRequestStampExt::split_request(&data).expect("a stamped request");
+    let tag = &request[32..48];
+    assert!(
+        ext.expect("a stamp block").validate(destination.as_slice(), tag, cost),
+        "the emitted stamp meets the cost it was ground at"
+    );
+    let output = run_python_verify(
+        &python_repo,
+        &[path_request_record(&data)],
+        "rust_path_request_stamps_validate_in_pinned_python",
+    );
+    assert!(
+        output.status.success(),
+        "pinned Python rejected a Rust path request: {}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    println!("{}", String::from_utf8_lossy(&output.stdout).trim());
+
+    let understamped = (0_u64..)
+        .take(search_limit(cost))
+        .map(|counter| {
+            let mut stamp = [0_u8; 14];
+            stamp[6..].copy_from_slice(&counter.to_be_bytes());
+            PathRequestStampExt::new(stamp)
+        })
+        .find(|ext| !ext.validate(destination.as_slice(), tag, cost))
+        .expect("an understamped path request stamp");
+    let understamped = [request, &understamped.to_bytes()].concat();
+    let rejected = run_python_verify(
+        &python_repo,
+        &[path_request_record(&understamped)],
+        "rust_path_request_stamps_validate_in_pinned_python_rejects",
+    );
+    assert!(!rejected.status.success(), "pinned Python accepted an understamped path request");
 }

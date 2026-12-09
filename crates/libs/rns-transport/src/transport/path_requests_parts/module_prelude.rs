@@ -34,6 +34,8 @@ use crate::packet::PacketType;
 
 use crate::packet::PropagationType;
 
+use crate::stamp::PathRequestStampExt;
+
 pub fn create_path_request_destination() -> PlainInputDestination {
     PlainInputDestination::new(
         EmptyIdentity {},
@@ -59,54 +61,13 @@ pub fn create_random_tag() -> TagBytes {
     AddressHash::new_from_rand(OsRng).as_slice().into()
 }
 
-#[derive(Debug, Clone)]
-pub struct PathRequest {
-    pub destination: AddressHash,
-    pub requesting_transport: Option<AddressHash>,
-    pub tag_bytes: TagBytes,
-}
-
-impl PathRequest {
-    fn decode(data: &[u8], transport_name: &str) -> Option<Self> {
-        if data.len() <= ADDRESS_HASH_SIZE {
-            log::warn!(
-                "tp({}): ignoring malformed path request: no {}",
-                transport_name,
-                if data.len() < ADDRESS_HASH_SIZE { "destination" } else { "tag" }
-            );
-            return None;
-        }
-
-        let mut destination = [0u8; ADDRESS_HASH_SIZE];
-        destination.copy_from_slice(&data[..ADDRESS_HASH_SIZE]);
-        let destination = AddressHash::new(destination);
-
-        let mut requesting_transport = None;
-        let mut tag_start = ADDRESS_HASH_SIZE;
-        let mut tag_end = data.len();
-
-        if data.len() > ADDRESS_HASH_SIZE * 2 {
-            let mut raw_requester = [0u8; ADDRESS_HASH_SIZE];
-            raw_requester.copy_from_slice(&data[ADDRESS_HASH_SIZE..2 * ADDRESS_HASH_SIZE]);
-            requesting_transport = Some(AddressHash::new(raw_requester));
-            tag_start = ADDRESS_HASH_SIZE * 2;
-        }
-
-        if tag_end - tag_start > ADDRESS_HASH_SIZE {
-            tag_end = tag_start + ADDRESS_HASH_SIZE;
-        }
-
-        let tag_bytes = data[tag_start..tag_end].into();
-
-        Some(Self { destination, requesting_transport, tag_bytes })
-    }
-}
-
 pub struct PathRequests {
     cache: BTreeMap<DuplicateKey, Instant>,
     cache_queue: VecDeque<(DuplicateKey, Instant)>,
     name: String,
-    transport_id: Option<AddressHash>,
+    identity: AddressHash,
+    transport_enabled: bool,
+    required_stamp_cost: Option<f64>,
     controlled_destination: PlainInputDestination,
     discovery: BTreeMap<AddressHash, InflightPathRequest>,
     pending_recursive_by_iface: BTreeMap<Option<AddressHash>, usize>,
@@ -125,7 +86,8 @@ pub struct PathRequests {
 impl PathRequests {
     pub fn new(
         name: &str,
-        transport_id: Option<AddressHash>,
+        identity: AddressHash,
+        transport_enabled: bool,
         announce_queue_len: usize,
         announce_cap: usize,
         request_timeout_secs: u64,
@@ -134,7 +96,9 @@ impl PathRequests {
             cache: BTreeMap::new(),
             cache_queue: VecDeque::new(),
             name: name.into(),
-            transport_id,
+            identity,
+            transport_enabled,
+            required_stamp_cost: None,
             controlled_destination: create_path_request_destination(),
             discovery: BTreeMap::new(),
             pending_recursive_by_iface: BTreeMap::new(),
@@ -231,58 +195,41 @@ impl PathRequests {
     }
 
     fn decode_at(&mut self, data: &[u8], _on_iface: AddressHash, now: Instant) -> Option<PathRequest> {
-        let path_request = PathRequest::decode(data, &self.name);
         self.prune_cache(now);
+        let request = PathRequest::decode(data, &self.name)?;
 
-        if let Some(ref request) = path_request {
-            // RNS 1.5 suppresses replays by exact destination+tag bytes. Requesting transport
-            // and ingress interface must not weaken the duplicate key.
-            let key = (request.destination, request.tag_bytes.clone());
-            let expires_at = now + self.request_timeout;
-            let is_new = self.cache.insert(key.clone(), expires_at).is_none();
+        // RNS 1.5 suppresses replays by exact destination+tag bytes. Requesting transport
+        // and ingress interface must not weaken the duplicate key.
+        let key = (request.destination, request.tag_bytes.clone());
+        let expires_at = now + self.request_timeout;
+        let is_new = self.cache.insert(key.clone(), expires_at).is_none();
 
-            if !is_new {
-                log::debug!(
-                    "tp({}): ignoring duplicate path request for destination {}",
-                    self.name,
-                    request.destination
-                );
-                return None;
-            }
-
-            self.cache_queue.push_back((key, expires_at));
+        if !is_new {
+            log::debug!(
+                "tp({}): ignoring duplicate path request for destination {}",
+                self.name,
+                request.destination
+            );
+            return None;
         }
 
-        path_request
-    }
+        self.cache_queue.push_back((key, expires_at));
 
-    pub fn generate(&mut self, destination: &AddressHash, tag: Option<TagBytes>) -> Packet {
-        let mut data = PacketDataBuffer::new_from_slice(destination.as_slice());
-
-        if let Some(transport_id) = self.transport_id {
-            data.safe_write(transport_id.as_slice());
+        // Checked after the duplicate key is recorded and never rolled back, so a replay
+        // of a request that failed its stamp stays a duplicate (`RNS/Transport.py:2189-2230`).
+        if let Some(reason) =
+            self.required_stamp_cost.and_then(|cost| request.stamp_rejection(cost))
+        {
+            log::debug!(
+                "tp({}): dropping path request for destination {}: {}",
+                self.name,
+                request.destination.short(),
+                reason
+            );
+            return None;
         }
 
-        data.safe_write(tag.unwrap_or_else(create_random_tag).as_slice());
-
-        let destination = self.controlled_destination.desc.address_hash;
-
-        Packet {
-            header: Header {
-                ifac_flag: IfacFlag::Open,
-                header_type: HeaderType::Type1,
-                context_flag: ContextFlag::Unset,
-                propagation_type: PropagationType::Broadcast,
-                destination_type: DestinationType::Plain,
-                packet_type: PacketType::Data,
-                hops: 0,
-            },
-            ifac: None,
-            destination,
-            transport: self.transport_id,
-            context: PacketContext::None,
-            data,
-        }
+        Some(request)
     }
 
     pub fn allow_local_response(
@@ -429,23 +376,14 @@ impl PathRequests {
         }
     }
 
-    pub fn generate_recursive(
-        &mut self,
-        destination: &AddressHash,
-        on_iface: Option<AddressHash>,
-        tag: Option<TagBytes>,
-    ) -> Option<Packet> {
-        if self.allow_recursive(destination, on_iface) {
-            log::trace!("tp({}): sending discovery path request for {}", self.name, destination);
-
-            Some(self.generate(destination, tag))
-        } else {
-            None
-        }
-    }
-
     pub fn set_request_timeout_lower_bound(&mut self, timeout: Duration) {
         self.request_timeout = self.configured_request_timeout.max(timeout);
+    }
+
+    /// The cost a received path request's stamp must meet, or `None` to accept
+    /// unstamped requests (`Transport.STAMPS_ENFORCED`, `RNS/Transport.py:2229-2230`).
+    pub fn set_required_stamp_cost(&mut self, cost: Option<f64>) {
+        self.required_stamp_cost = cost;
     }
 
     pub fn take_discovery_requesters(&mut self, destination: &AddressHash) -> Vec<AddressHash> {

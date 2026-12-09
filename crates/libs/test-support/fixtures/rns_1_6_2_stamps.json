@@ -4626,7 +4626,17 @@
         "parsed_tag": "a8fac4bcfe6b396ea35772566b7baa24",
         "stamp_valid": false
       }
-    ]
+    ],
+    "answerable": {
+      "destination_hash": "99064b1b9b60f200c3d0ecb714188fad",
+      "tag": "68f5bcec054e010eee1ec523077cc4a3",
+      "stamp": "170685f94ac4000000000001923b",
+      "stamp_value": 16.2265625,
+      "length": 64,
+      "data": "99064b1b9b60f200c3d0ecb714188fad405a6b6b7ec0166692a1a65b50425d3f68f5bcec054e010eee1ec523077cc4a3c100170685f94ac4000000000001923b",
+      "raw": "08006b9f66014d9853faab220fba47d027610099064b1b9b60f200c3d0ecb714188fad405a6b6b7ec0166692a1a65b50425d3f68f5bcec054e010eee1ec523077cc4a3c100170685f94ac4000000000001923b",
+      "parsed_tag": "68f5bcec054e010eee1ec523077cc4a3"
+    }
   },
   "link_request": {
     "destination_hash": "d8099727328162e496c07d9e63a82b14",

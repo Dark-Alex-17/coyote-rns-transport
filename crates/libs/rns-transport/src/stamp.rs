@@ -21,6 +21,11 @@ mod grind_key;
 #[cfg(test)]
 #[path = "stamp_parts/grind_tests.rs"]
 mod grind_tests;
+#[path = "stamp_parts/path_request_ext.rs"]
+mod path_request_ext;
+#[cfg(test)]
+#[path = "stamp_parts/path_request_ext_tests.rs"]
+mod path_request_ext_tests;
 #[path = "stamp_parts/policy.rs"]
 mod policy;
 #[cfg(test)]
@@ -48,6 +53,10 @@ pub use grind::{
     generate_stamp, CancelToken, GrindError, GrindOptions, GrindOutcome, StampLength, MAX_WORKERS,
 };
 pub use grind_key::{generate_stamped_key, StampedKey};
+pub use path_request_ext::{
+    PathRequestStampExt, PATH_REQUEST_EXT_LENGTH, PATH_REQUEST_EXT_MARKER,
+    PATH_REQUEST_LEGACY_LENGTH, PATH_REQUEST_LENGTH, PATH_REQUEST_STAMPED_LENGTH,
+};
 pub use policy::{StampPolicy, StampPolicyError, MIN_STAMP_TIMEOUT};
 pub(crate) use tab::TAB;
 pub use target::{target_from_cost, target_from_fp, Target};

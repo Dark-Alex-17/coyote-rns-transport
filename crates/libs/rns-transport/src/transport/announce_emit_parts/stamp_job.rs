@@ -56,11 +56,11 @@ impl Drop for JobSlot {
     }
 }
 
-/// Cancels the job's own grind token when the job's task is dropped mid-grind, as an
+/// Cancels a grind's own token when the task awaiting it is dropped mid-grind, as an
 /// abort, a dropped runtime or a dropped `Transport` does. The transport's cancel does not
 /// reach a grind thread whose task is gone, so without this it would run on to a stamp
 /// nobody waits for.
-struct CancelGrindOnDrop(CancelToken);
+pub(in crate::transport) struct CancelGrindOnDrop(pub(in crate::transport) CancelToken);
 
 impl Drop for CancelGrindOnDrop {
     fn drop(&mut self) {

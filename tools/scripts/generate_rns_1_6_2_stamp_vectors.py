@@ -326,7 +326,7 @@ def announce_vectors(extra: list) -> tuple:
     }
 
 
-def path_request_vectors(extra: list) -> dict:
+def path_request_vectors(extra: list, answering) -> dict:
     import RNS
 
     T = RNS.Transport
@@ -355,7 +355,31 @@ def path_request_vectors(extra: list) -> dict:
         "destination_hash": destination_hash.hex(), "transport_id": T.identity.hash.hex(),
         "tag": stamped_tag.hex(), "stamp_material": material.hex(), "stamp": stamp.hex(),
         "stamp_value": stamps_module().stamp_value(material, stamp), "emit_value": T.PR_VALUE,
-        "required_cost": T.PR_COST, "forms": forms,
+        "required_cost": T.PR_COST, "forms": forms, "answerable": answerable_path_request(answering),
+    }
+
+
+def answerable_path_request(destination) -> dict:
+    """A stamped request for the announce fixture's destination, which a node holding that
+    identity answers. Its stamp stays out of `stamps`, whose count the crate CHANGELOG states."""
+    import RNS
+
+    T = RNS.Transport
+    tag = hashlib.sha256(b"path-request-tag-answerable").digest()[:16]
+    material = T.pr_stamp_material(destination.hash, tag)
+    stamp = grind(material, T.PR_VALUE, RNS.Identity.STAMPLENGTH, "path-request-answerable")
+    sent = []
+    with patched(RNS.Packet, "send", lambda packet: sent.append(packet) or packet.pack()):
+        T.pr_stamp_cache[material] = stamp
+        T.request_path(destination.hash, tag=tag)
+    packet = sent[0]
+    parsed = T.parse_path_request(packet.data)
+    if len(packet.data) != T.PR_STAMPED_LENGTH or not T.validate_pr_stamp(stamp, destination.hash, parsed[2]):
+        raise ValueError("the answerable path request is not a valid stamped request")
+    return {
+        "destination_hash": destination.hash.hex(), "tag": tag.hex(), "stamp": stamp.hex(),
+        "stamp_value": stamps_module().stamp_value(material, stamp), "length": len(packet.data),
+        "data": packet.data.hex(), "raw": packet.raw.hex(), "parsed_tag": parsed[2].hex(),
     }
 
 
@@ -510,7 +534,7 @@ def generate(reference: Path) -> dict:
     rng = random.Random(SEED)
     extra = []
     destination, announce = announce_vectors(extra)
-    path_request = path_request_vectors(extra)
+    path_request = path_request_vectors(extra, destination)
     link_request = link_request_vectors(extra)
     return {
         "reference": REFERENCE, "reference_version": REFERENCE_VERSION, "python_version": platform.python_version(),
@@ -558,7 +582,29 @@ def verify_dstamp(record: dict) -> bool:
     return loaded is not None and loaded[0] == bytes.fromhex(params["stamp"])
 
 
-VALIDATORS = {"stamp": verify_stamp, "announce": verify_announce, "dstamp": verify_dstamp}
+def verify_path_request(record: dict) -> bool:
+    """`Transport.parse_path_request` on the request data, which must be the 64-byte stamped
+    form with a stamp `Transport.validate_pr_stamp` accepts at `PR_COST`
+    (`RNS/Transport.py:4197-4232`). `params.destination_hash` and `params.tag`, when given,
+    must equal the parsed fields."""
+    import RNS
+
+    T = RNS.Transport
+    params = record.get("params", {})
+    data = bytes.fromhex(record["hex"])
+    parsed = T.parse_path_request(data)
+    if len(data) != T.PR_STAMPED_LENGTH or parsed is None:
+        return False
+    destination_hash, _, tag, ext = parsed
+    for key, value in (("destination_hash", destination_hash), ("tag", tag)):
+        if key in params and bytes.fromhex(params[key]) != value:
+            return False
+    return ext[0] == RNS.Identity.EXTPAYLOADMARKER and T.validate_pr_stamp(
+        ext[T.PR_EXT_HEADERLENGTH:], destination_hash, tag, required_value=T.PR_COST)
+
+
+VALIDATORS = {"stamp": verify_stamp, "announce": verify_announce, "dstamp": verify_dstamp,
+              "path_request": verify_path_request}
 
 
 def verify(reference: Path, path: Path) -> None:

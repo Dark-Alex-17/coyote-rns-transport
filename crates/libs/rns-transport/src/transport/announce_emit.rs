@@ -13,7 +13,7 @@ mod stamp_job;
 mod stamp_store;
 #[path = "announce_emit_parts/timebase.rs"]
 mod timebase;
-pub(super) use stamp_job::ANNOUNCE_GRIND_PERMIT_WAIT;
+pub(super) use stamp_job::{CancelGrindOnDrop, ANNOUNCE_GRIND_PERMIT_WAIT};
 use stamp_job::{JobState, PendingAnnounce, StampJob};
 #[cfg(test)]
 pub(super) use stamp_store::encode_stamp_file;

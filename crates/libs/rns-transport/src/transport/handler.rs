@@ -263,23 +263,22 @@ impl TransportHandler {
         .0
     }
 
+    /// Sends a path request for `address`, or, when the stamp policy emits, records it and
+    /// queues it for the stamped path request worker, which picks its own tag
+    /// (`RNS/Transport.py:3928-3936`). The grind never runs under the handler guard.
     pub(super) async fn request_path(
         &mut self,
         address: &AddressHash,
         on_iface: Option<AddressHash>,
         tag: Option<TagBytes>,
     ) {
-        let packet = self.path_requests.generate(address, tag);
-
-        let trace = self
-            .send_recursive_path_request_with_modes(
-                TxMessage { tx_type: TxMessageType::Broadcast(on_iface), packet },
-                None,
-            )
-            .await;
-        if trace.sent_ifaces > 0 || trace.queued_ifaces > 0 {
+        if self.config.stamp_policy().emits() {
             self.path_requests.record_outgoing_request(address);
+            self.pending_stamped_path_requests.push(*address, on_iface, &self.config.name);
+            return;
         }
+        let packet = self.path_requests.generate(address, tag, None);
+        self.dispatch_path_request(address, on_iface, packet).await;
     }
 
     /// Register (or refresh) the *virtual* unicast iface that the

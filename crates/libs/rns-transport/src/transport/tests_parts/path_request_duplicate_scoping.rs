@@ -26,11 +26,11 @@ async fn rns_1_5_duplicate_path_request_key_ignores_requester_and_iface() {
 
     let requester_a = AddressHash::new_from_rand(OsRng);
     let requester_b = AddressHash::new_from_rand(OsRng);
-    let mut sender_a = PathRequests::new("", Some(requester_a), 16, 16, 30);
-    let mut sender_b = PathRequests::new("", Some(requester_b), 16, 16, 30);
+    let mut sender_a = PathRequests::new("", requester_a, true, 16, 16, 30);
+    let mut sender_b = PathRequests::new("", requester_b, true, 16, 16, 30);
     let tag = vec![0x58; crate::hash::ADDRESS_HASH_SIZE];
-    let request_a = sender_a.generate(&destination, Some(tag.clone()));
-    let request_b = sender_b.generate(&destination, Some(tag));
+    let request_a = sender_a.generate(&destination, Some(tag.clone()), None);
+    let request_b = sender_b.generate(&destination, Some(tag), None);
 
     {
         let mut guard = handler.lock().await;

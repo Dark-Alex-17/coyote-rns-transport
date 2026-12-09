@@ -280,7 +280,7 @@ async fn known_remote_path_request_sends_path_response_context() {
 
     let path_request = {
         let mut guard = handler.lock().await;
-        guard.path_requests.generate(&destination, Some(vec![0x44; crate::hash::ADDRESS_HASH_SIZE]))
+        guard.path_requests.generate(&destination, Some(vec![0x44; crate::hash::ADDRESS_HASH_SIZE]), None)
     };
 
     {
@@ -346,7 +346,7 @@ async fn path_response_holds_due_ordinary_announce_until_response_served() {
 
     let path_request = {
         let mut guard = handler.lock().await;
-        guard.path_requests.generate(&destination, Some(vec![0x45; crate::hash::ADDRESS_HASH_SIZE]))
+        guard.path_requests.generate(&destination, Some(vec![0x45; crate::hash::ADDRESS_HASH_SIZE]), None)
     };
 
     {
@@ -418,7 +418,7 @@ async fn full_iface_answers_known_path_request_when_next_hop_is_same_iface() {
 
     let path_request = {
         let mut guard = handler.lock().await;
-        guard.path_requests.generate(&destination, Some(vec![0x55; crate::hash::ADDRESS_HASH_SIZE]))
+        guard.path_requests.generate(&destination, Some(vec![0x55; crate::hash::ADDRESS_HASH_SIZE]), None)
     };
 
     {
@@ -467,7 +467,7 @@ async fn roaming_iface_suppresses_known_path_response_when_next_hop_is_same_ifac
 
     let path_request = {
         let mut guard = handler.lock().await;
-        guard.path_requests.generate(&destination, Some(vec![0x66; crate::hash::ADDRESS_HASH_SIZE]))
+        guard.path_requests.generate(&destination, Some(vec![0x66; crate::hash::ADDRESS_HASH_SIZE]), None)
     };
 
     {
@@ -531,7 +531,7 @@ async fn roaming_iface_delays_known_path_response_when_next_hop_differs() {
 
     let path_request = {
         let mut guard = handler.lock().await;
-        guard.path_requests.generate(&destination, Some(vec![0x77; crate::hash::ADDRESS_HASH_SIZE]))
+        guard.path_requests.generate(&destination, Some(vec![0x77; crate::hash::ADDRESS_HASH_SIZE]), None)
     };
 
     let before_request = Instant::now();
@@ -641,7 +641,7 @@ async fn reticulum_path_table_persistence_restores_route_and_identity_from_cache
     let requesting_iface = *restored.iface_manager().lock().await.new_channel(16).address();
     let path_request = {
         let mut guard = restored_handler.lock().await;
-        guard.path_requests.generate(&destination, Some(vec![0x77; crate::hash::ADDRESS_HASH_SIZE]))
+        guard.path_requests.generate(&destination, Some(vec![0x77; crate::hash::ADDRESS_HASH_SIZE]), None)
     };
 
     {
@@ -944,7 +944,7 @@ async fn reticulum_tunnel_table_persistence_restores_tunnel_paths_after_reappear
     let restored_handler = restored.get_handler();
     let path_request = {
         let mut guard = restored_handler.lock().await;
-        guard.path_requests.generate(&destination, Some(vec![0x88; crate::hash::ADDRESS_HASH_SIZE]))
+        guard.path_requests.generate(&destination, Some(vec![0x88; crate::hash::ADDRESS_HASH_SIZE]), None)
     };
 
     {

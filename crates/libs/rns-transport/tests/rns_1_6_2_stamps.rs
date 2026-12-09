@@ -5,6 +5,8 @@ use rns_transport::stamp::{self, GrindError, GrindOptions, GrindOutcome, Target}
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
+#[path = "support/accept_within.rs"]
+mod accept_within;
 #[path = "rns_1_6_2_stamps_parts/announce_emit_python.rs"]
 mod announce_emit_python;
 #[path = "rns_1_6_2_stamps_parts/announce_emit_python_rebuild.rs"]
@@ -21,14 +23,24 @@ mod free_loopback_port;
 mod grinder;
 #[path = "support/learn_announce.rs"]
 mod learn_announce;
+#[path = "support/packets_in.rs"]
+mod packets_in;
+#[path = "rns_1_6_2_stamps_parts/path_request_ingress.rs"]
+mod path_request_ingress;
 #[path = "rns_1_6_2_stamps_parts/policy_default.rs"]
 mod policy_default;
 #[path = "rns_1_6_2_stamps_parts/python_verify.rs"]
 mod python_verify;
+#[path = "support/read_for.rs"]
+mod read_for;
+#[path = "support/spawn_plain_client.rs"]
+mod spawn_plain_client;
 #[path = "rns_1_6_2_stamps_parts/usage_probe.rs"]
 mod usage_probe;
 #[path = "rns_1_6_2_stamps_parts/usage_probe_isolation.rs"]
 mod usage_probe_isolation;
+#[path = "support/wait_until.rs"]
+mod wait_until;
 
 const PINNED_RETICULUM: &str = "88bbf939a8e2a3b61f2504d011cfd685c9de290c";
 /// The stamp vector count the crate CHANGELOG states.

@@ -135,20 +135,23 @@ async fn path_response_updates_the_timebase_and_is_not_throttled() {
 #[tokio::test]
 async fn path_request_before_the_stamp_is_skipped_then_answered() {
     let gate = GatedGrind::default();
-    let transport = emitting_transport("emit-pr", StampPolicy::python_1_6_2(), gate.grind());
+    // The unstamped requests below would be dropped by an enforcing receiver.
+    let policy = StampPolicy::python_1_6_2().enforce(false);
+    let transport = emitting_transport("emit-pr", policy, gate.grind());
     let destination = transport.register_destination(emit_fixture_destination()).await;
     let address = destination.lock().await.desc.address_hash;
     let mut channel = transport.iface_manager().lock().await.new_channel(16);
     let iface = *channel.address();
     let mut sender = super::path_requests::PathRequests::new(
         "",
-        Some(AddressHash::new_from_rand(OsRng)),
+        AddressHash::new_from_rand(OsRng),
+        true,
         16,
         16,
         30,
     );
 
-    let early = sender.generate(&address, Some(vec![0x5a; crate::hash::ADDRESS_HASH_SIZE]));
+    let early = sender.generate(&address, Some(vec![0x5a; crate::hash::ADDRESS_HASH_SIZE]), None);
     handle_path_request(&early, &mut transport.get_handler().lock().await, iface).await;
     assert!(
         timeout(Duration::from_millis(200), channel.tx_channel.recv()).await.is_err(),
@@ -157,7 +160,7 @@ async fn path_request_before_the_stamp_is_skipped_then_answered() {
 
     gate.release();
     wait_for_stamp(&destination).await;
-    let late = sender.generate(&address, Some(vec![0x5b; crate::hash::ADDRESS_HASH_SIZE]));
+    let late = sender.generate(&address, Some(vec![0x5b; crate::hash::ADDRESS_HASH_SIZE]), None);
     handle_path_request(&late, &mut transport.get_handler().lock().await, iface).await;
     let message = timeout(EMIT_WAIT, channel.tx_channel.recv())
         .await

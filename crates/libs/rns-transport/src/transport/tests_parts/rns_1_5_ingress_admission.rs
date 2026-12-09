@@ -329,12 +329,13 @@ async fn rns_1_5_ingress_limits_path_request_bursts_before_queueing() {
             ..Default::default()
         },
     ));
-    let mut generator = PathRequests::new("", None, 16, 16, 30);
+    let mut generator = PathRequests::new("", AddressHash::new_from_rand(OsRng), false, 16, 16, 30);
 
     for index in 0..3 {
         let packet = generator.generate(
             &AddressHash::new_from_slice(&[index + 1; crate::hash::ADDRESS_HASH_SIZE]),
             Some(vec![index + 10; crate::hash::ADDRESS_HASH_SIZE]),
+            None,
         );
         let (class, _) = preprocess_inbound_message(
             &handler,
@@ -374,14 +375,16 @@ async fn rns_1_5_ingress_full_path_queue_does_not_poison_retry() {
         path_request: 1,
         ingress_limited: 1,
     });
-    let mut generator = PathRequests::new("", None, 16, 16, 30);
+    let mut generator = PathRequests::new("", AddressHash::new_from_rand(OsRng), false, 16, 16, 30);
     let filler = generator.generate(
         &AddressHash::new_from_slice(&[0x31; crate::hash::ADDRESS_HASH_SIZE]),
         Some(vec![0x41; crate::hash::ADDRESS_HASH_SIZE]),
+        None,
     );
     let retry = generator.generate(
         &AddressHash::new_from_slice(&[0x32; crate::hash::ADDRESS_HASH_SIZE]),
         Some(vec![0x42; crate::hash::ADDRESS_HASH_SIZE]),
+        None,
     );
     let first = preprocess_inbound_message(
         &handler,
@@ -430,10 +433,11 @@ async fn rns_1_5_invalid_transported_path_request_does_not_poison_valid_retry() 
         crate::iface::InterfaceMode::AccessPoint,
     );
     let iface = *channel.address();
-    let mut generator = PathRequests::new("", None, 16, 16, 30);
+    let mut generator = PathRequests::new("", AddressHash::new_from_rand(OsRng), false, 16, 16, 30);
     let mut request = generator.generate(
         &AddressHash::new_from_slice(&[0x73; crate::hash::ADDRESS_HASH_SIZE]),
         Some(vec![0x74; crate::hash::ADDRESS_HASH_SIZE]),
+        None,
     );
     request.header.hops = 2;
 

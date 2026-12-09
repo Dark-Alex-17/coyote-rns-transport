@@ -32,7 +32,7 @@ async fn unknown_path_request_is_answered_when_matching_announce_arrives() {
 
     let path_request = {
         let mut guard = handler.lock().await;
-        guard.path_requests.generate(&destination, Some(vec![0x91; crate::hash::ADDRESS_HASH_SIZE]))
+        guard.path_requests.generate(&destination, Some(vec![0x91; crate::hash::ADDRESS_HASH_SIZE]), None)
     };
 
     {
@@ -121,7 +121,8 @@ async fn matched_unknown_path_announce_releases_discovery_capacity() {
         let mut guard = handler.lock().await;
         guard.path_requests = super::path_requests::PathRequests::new(
             "test",
-            Some(*local_identity.address_hash()),
+            *local_identity.address_hash(),
+            true,
             1,
             1,
             30,
@@ -138,7 +139,7 @@ async fn matched_unknown_path_announce_releases_discovery_capacity() {
         let mut guard = handler.lock().await;
         guard
             .path_requests
-            .generate(&first_destination, Some(vec![0x81; crate::hash::ADDRESS_HASH_SIZE]))
+            .generate(&first_destination, Some(vec![0x81; crate::hash::ADDRESS_HASH_SIZE]), None)
     };
 
     {
@@ -156,7 +157,7 @@ async fn matched_unknown_path_announce_releases_discovery_capacity() {
         let mut guard = handler.lock().await;
         guard
             .path_requests
-            .generate(&blocked_destination, Some(vec![0x82; crate::hash::ADDRESS_HASH_SIZE]))
+            .generate(&blocked_destination, Some(vec![0x82; crate::hash::ADDRESS_HASH_SIZE]), None)
     };
     {
         let mut guard = handler.lock().await;
@@ -188,7 +189,7 @@ async fn matched_unknown_path_announce_releases_discovery_capacity() {
         let mut guard = handler.lock().await;
         guard
             .path_requests
-            .generate(&released_destination, Some(vec![0x83; crate::hash::ADDRESS_HASH_SIZE]))
+            .generate(&released_destination, Some(vec![0x83; crate::hash::ADDRESS_HASH_SIZE]), None)
     };
     {
         let mut guard = handler.lock().await;
@@ -230,7 +231,7 @@ async fn unknown_path_recursive_discovery_obeys_python_interface_modes() {
             let mut guard = handler.lock().await;
             guard
                 .path_requests
-                .generate(&destination, Some(vec![0xAA; crate::hash::ADDRESS_HASH_SIZE]))
+                .generate(&destination, Some(vec![0xAA; crate::hash::ADDRESS_HASH_SIZE]), None)
         };
 
         {
@@ -274,7 +275,7 @@ async fn unknown_path_recursive_discovery_obeys_python_interface_modes() {
             let mut guard = handler.lock().await;
             guard
                 .path_requests
-                .generate(&destination, Some(vec![0xAA; crate::hash::ADDRESS_HASH_SIZE]))
+                .generate(&destination, Some(vec![0xAA; crate::hash::ADDRESS_HASH_SIZE]), None)
         };
 
         {
@@ -342,7 +343,7 @@ async fn boundary_unknown_discovery_is_forwarded_only_to_boundary_and_gateway_if
     let destination = AddressHash::new_from_hash(&Hash::new_from_slice(b"boundary-unknown"));
     let path_request = {
         let mut guard = handler.lock().await;
-        guard.path_requests.generate(&destination, Some(vec![0xB1; crate::hash::ADDRESS_HASH_SIZE]))
+        guard.path_requests.generate(&destination, Some(vec![0xB1; crate::hash::ADDRESS_HASH_SIZE]), None)
     };
 
     handle_path_request(&path_request, &mut handler.lock().await, requester_iface).await;

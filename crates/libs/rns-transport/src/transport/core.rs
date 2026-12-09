@@ -61,15 +61,16 @@ impl Transport {
             store
         });
 
-        let transport_id =
-            if config.transport_enabled { Some(*config.identity.address_hash()) } else { None };
-        let path_requests = PathRequests::new(
+        let mut path_requests = PathRequests::new(
             config.name.as_str(),
-            transport_id,
+            *config.identity.address_hash(),
+            config.transport_enabled,
             announce_queue_len,
             announce_cap,
             path_request_timeout_secs,
         );
+        let policy = config.stamp_policy();
+        path_requests.set_required_stamp_cost(policy.enforces().then(|| policy.pr_cost()));
 
         let path_request_dest = create_path_request_destination().desc.address_hash;
         let tunnel_synthesize_dest = create_tunnel_synthesize_destination().desc.address_hash;
@@ -103,6 +104,7 @@ impl Transport {
             packet_cache: Arc::new(Mutex::new(PacketCache::new())),
             inbound_queues,
             path_requests,
+            pending_stamped_path_requests: Arc::default(),
             announce_tx,
             link_in_event_tx: link_in_event_tx.clone(),
             received_data_tx: received_data_tx.clone(),

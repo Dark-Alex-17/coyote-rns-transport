@@ -1388,9 +1388,9 @@ through rustc.
 `Transport` at RNS 1.6.2: which stamps a transport emits, which it requires,
 and the costs it uses. Set it with `TransportConfig::set_stamp_policy` and read
 it back with `TransportConfig::stamp_policy`. In this release the policy
-governs received announces and the transport's own announces (see Emitted
-announces below); path requests and link requests are sent and admitted
-exactly as before.
+governs received announces, the transport's own announces (see Emitted
+announces below) and path requests (see Path requests below); link requests
+are sent and admitted exactly as before.
 
 The `RNS/<file>.py:line` cites in this section resolve against the Python
 Reticulum repository at RNS 1.6.2, commit `88bbf939`.
@@ -1411,8 +1411,7 @@ Reticulum repository at RNS 1.6.2, commit `88bbf939`.
 values above. `.enforce(false)` is the compatibility toggle: it stops requiring
 stamps on received announces, path requests and link requests, and leaves the
 emit flags as they were. Of what `emits()` covers, only announces are stamped
-so far (see Emitted announces); path requests and link requests go out
-unstamped.
+and path requests so far; link requests go out unstamped.
 `with_enforce_link_requests` and `with_emit` change one flag each.
 
 The cost setters validate when the policy is built. `with_destination_cost`,
@@ -1611,6 +1610,30 @@ once a relay inserts its 16-byte transport id, Python's own rule
 destination whose announce cannot be built, as before its stamp is ground, is
 left unanswered and logged, at debug for `StampUnavailable` and at warn for any
 other error. The shared-instance emitters log a missing stamp at debug too.
+
+### Path requests
+
+A received path request is taken only at 32, 48 or 64 bytes, the lengths
+Python 1.6.2 parses (`RNS/Transport.py:2172-2232`); under a policy that
+`enforces()`, one without a stamp valid at `pr_cost()` for its destination
+and tag is dropped. Every path request the transport writes carries its
+identity hash after the destination, and the header names it as transport
+only on a transport instance (`RNS/Transport.py:3919-3945`).
+
+Under a policy that `emits()`, the transport sends the 64-byte stamped
+request: `stamp::PathRequestStampExt` over a stamp ground at `pr_value()`
+for the destination and a fresh tag, on the blocking thread pool with
+`max_workers()` threads and no transport lock held
+(`RNS/Transport.py:4234-4265`). `Transport::request_path` grinds before it
+sends. The re-requests the transport makes itself, for an expired path or a
+pending link that never activated, are queued for the
+`stamped-path-requests` worker and sent once ground. A grind that runs past
+`pr_stamp_timeout()`, fails or is cancelled by `Transport::stop` sends
+nothing and logs a warning naming the destination, as Python cancels the
+emission (`RNS/Transport.py:4254-4258`); `Transport::request_path` then
+returns an empty `TxDispatchTrace`. At the default `pr_value()` of 15.8 a
+grind takes milliseconds. Under a policy that does not emit, the 48-byte
+unstamped request is sent as before.
 
 ## Known divergences from Python RNS
 
@@ -1921,6 +1944,22 @@ parity ledger; the `docs/status/*` matrices are not updated per fork task.
   left unanswered, and the requester has to ask again. Python queues the
   path response and sends it once the stamp is ready
   (`RNS/Transport.py:1530-1531`, at RNS 1.6.2, commit `88bbf939`).
+- A path request the transport relays for another requester
+  (`generate_recursive`) is sent unstamped, as 48 bytes. Python appends a
+  filler block, `0xC1 0xFF` and 14 zero bytes, while it stamps its own
+  requests (`RNS/Transport.py:4151-4152`, `:4171-4172`, at RNS 1.6.2,
+  commit `88bbf939`).
+- No path request stamp is cached: every stamped path request the
+  transport sends is ground anew with a new tag. Python keeps a cache of
+  ground stamps keyed by destination and tag and sends a cached one at
+  once (`Transport.pr_stamp_cache`, `RNS/Transport.py:3929-3941`,
+  `:4239-4262`, at RNS 1.6.2, commit `88bbf939`).
+- The stamped path request queue holds 64 requests and one per
+  destination; a request for a destination already queued keeps the first
+  entry and its interface, and one that finds the queue full is dropped
+  with a warning. Python keys its stamp queue by destination and
+  interface (`RNS/Transport.py:1541-1548`, at RNS 1.6.2, commit
+  `88bbf939`).
 - A shared-instance client's registration announce, and its re-announce of
   every destination, skip a destination that is no longer registered at the
   time the announce is built, after any stamp wait and, for the registration

@@ -6,6 +6,7 @@ use packet_cache::PacketCache;
 use path_requests::create_path_request_destination;
 use path_requests::PathRequest;
 use path_requests::PathRequests;
+use path_requests::PendingStampedPathRequests;
 use path_requests::TagBytes;
 use path_table::PathTable;
 use rand_core::OsRng;
@@ -290,6 +291,7 @@ pub(crate) struct TransportHandler {
     inbound_queues: Arc<InboundQueues<QueuedInbound>>,
 
     path_requests: PathRequests,
+    pending_stamped_path_requests: Arc<PendingStampedPathRequests>,
 
     link_in_event_tx: broadcast::Sender<LinkEventData>,
     received_data_tx: broadcast::Sender<ReceivedData>,

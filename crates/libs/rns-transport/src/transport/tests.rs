@@ -21,6 +21,7 @@ include!("tests_parts/expired_route_restart_recovery.rs");
 
 include!("tests_parts/path_request_duplicate_scoping.rs");
 include!("tests_parts/path_request_emit_refusal.rs");
+include!("tests_parts/path_request_stamped_emit.rs");
 
 include!("tests_parts/unknown_path_request_answered_by_announce.rs");
 

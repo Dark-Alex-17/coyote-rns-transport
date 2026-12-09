@@ -370,10 +370,10 @@ async fn rns_1_5_ingress_path_request_deduplication_reaches_the_scoped_cache() {
     let iface_b = *iface_b_channel.address();
 
     let destination = AddressHash::new_from_rand(OsRng);
-    let mut generator = PathRequests::new("", None, 16, 16, 30);
+    let mut generator = PathRequests::new("", AddressHash::new_from_rand(OsRng), false, 16, 16, 30);
 
     let first_packet =
-        generator.generate(&destination, Some(vec![0x5a; crate::hash::ADDRESS_HASH_SIZE]));
+        generator.generate(&destination, Some(vec![0x5a; crate::hash::ADDRESS_HASH_SIZE]), None);
     let queued = preprocess_inbound_message(
         &handler,
         &transport.iface_messages_tx,
@@ -385,7 +385,7 @@ async fn rns_1_5_ingress_path_request_deduplication_reaches_the_scoped_cache() {
     process_inbound_message(handler.clone(), queued.1).await;
 
     let second_packet =
-        generator.generate(&destination, Some(vec![0x5b; crate::hash::ADDRESS_HASH_SIZE]));
+        generator.generate(&destination, Some(vec![0x5b; crate::hash::ADDRESS_HASH_SIZE]), None);
     assert!(
         preprocess_inbound_message(
             &handler,
@@ -405,5 +405,48 @@ async fn rns_1_5_ingress_path_request_deduplication_reaches_the_scoped_cache() {
         handler.lock().await.path_requests.discovery_requesters(&destination),
         vec![iface_a, iface_b]
     );
-    assert_eq!(generator.generate(&destination, None).destination, path_request_destination);
+    assert_eq!(generator.generate(&destination, None, None).destination, path_request_destination);
+}
+
+#[tokio::test]
+async fn path_requests_of_a_size_python_rejects_are_violations_before_queueing() {
+    let transport = Transport::new(TransportConfig::default());
+    let handler = transport.get_handler();
+    let path_destination = handler.lock().await.fixed_dest_path_requests;
+    let iface = *transport.iface_manager().lock().await.new_channel(8).address();
+    let path_request = |length: usize, fill: u8| RxMessage {
+        address: iface,
+        packet: Packet {
+            header: crate::packet::Header { packet_type: PacketType::Data, ..Default::default() },
+            destination: path_destination,
+            data: PacketDataBuffer::new_from_slice(&vec![fill; length]),
+            ..Default::default()
+        },
+        source: IfaceSource::None,
+    };
+    let violations = || async {
+        transport
+            .iface_manager()
+            .lock()
+            .await
+            .traffic_snapshots()
+            .into_iter()
+            .find(|snapshot| snapshot.address == iface)
+            .expect("interface snapshot")
+            .protocol_violations
+    };
+
+    for (expected, (length, fill)) in
+        [(17, 0x11), (33, 0x12), (49, 0x13), (65, 0x14), (80, 0x15)].into_iter().enumerate()
+    {
+        let inbound = path_request(length, fill);
+        let queued = preprocess_inbound_message(&handler, &transport.iface_messages_tx, inbound);
+        assert!(queued.await.is_none(), "a {length}-byte path request is dropped");
+        assert_eq!(violations().await, expected as u64 + 1, "a {length}-byte path request");
+    }
+
+    let stamped = path_request(crate::stamp::PATH_REQUEST_STAMPED_LENGTH, 0x16);
+    let queued = preprocess_inbound_message(&handler, &transport.iface_messages_tx, stamped);
+    assert!(queued.await.is_some(), "a 64-byte path request is queued");
+    assert_eq!(violations().await, 5, "a 64-byte path request is not a violation");
 }

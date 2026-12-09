@@ -61,6 +61,8 @@ async fn a_rust_written_stamp_file_loads_in_pinned_python() {
     let records_file = RecordsFile(dir.join(format!("{TEST_NAME}.json")));
     let records = serde_json::to_vec_pretty(&[record]).expect("records serialize");
     std::fs::write(&records_file.0, records).expect("write verify records");
+    let records_path =
+        std::fs::canonicalize(&records_file.0).expect("absolute verify records path");
 
     let python = std::env::var("LXMF_PYTHON_BIN").unwrap_or_else(|_| "python3".to_string());
     let output = std::process::Command::new(python)
@@ -69,7 +71,7 @@ async fn a_rust_written_stamp_file_loads_in_pinned_python() {
         .arg("--reference")
         .arg(&python_repo)
         .arg("--verify")
-        .arg(&records_file.0)
+        .arg(&records_path)
         .env("PYTHONPATH", &python_repo)
         .output()
         .expect("run the pinned Python stamp verifier");

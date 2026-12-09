@@ -29,9 +29,14 @@ fn write_stamp_file(root: &std::path::Path, bytes: &[u8]) {
 
 /// A Python-layout stamp file with the given version and stamp bytes.
 fn stamp_file_bytes(v: i64, stamp: &[u8]) -> Vec<u8> {
+    stamp_file_of(v.into(), rmpv::Value::Binary(stamp.to_vec()))
+}
+
+/// A Python-layout stamp file with the given `v` and `stamp` values, of any msgpack type.
+fn stamp_file_of(v: rmpv::Value, stamp: rmpv::Value) -> Vec<u8> {
     msgpack_bytes(&rmpv::Value::Map(vec![
-        ("v".into(), v.into()),
-        ("stamp".into(), rmpv::Value::Binary(stamp.to_vec())),
+        ("v".into(), v),
+        ("stamp".into(), stamp),
         ("value".into(), 25.0.into()),
         ("generated".into(), 1_765_000_000.0.into()),
     ]))

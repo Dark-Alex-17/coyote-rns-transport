@@ -1499,9 +1499,14 @@ directory Python calls `storage`. A destination's announce stamp is loaded
 from `<root>/stamps/<hex>.dstamp` before a grind and written there after one,
 in the file format of Python 1.6.2 (`RNS/Stamps.py:961-1023`, at RNS 1.6.2,
 commit `88bbf939`), so a Python instance sharing the root finds it; with no
-root set stamps stay in memory. A file that is unreadable, has another
-version, holds a stamp that is not 14 bytes or one below the destination's
-target value is logged and replaced by the next ground stamp. The root
+root set stamps stay in memory, and an application that wants them kept
+persists them itself through `SingleInputDestination::stamp()` and
+`set_stamp()`. A file whose `v` is not 1 (integer 1 and float 1.0 are both
+version 1), that holds a stamp that is not 14 bytes or one below the
+destination's target value, or that is unreadable is logged and replaced by
+the next ground stamp. Unreadable covers a path that is not a regular file,
+a file over the 1024-byte size cap, bytes that are not exactly one msgpack
+map, a missing stamp or one that is not msgpack bin, and an I/O error. The root
 argument of
 `Transport::persist_data`, `restore_packet_hashlist` and
 `restore_reticulum_path_table`, and the directory of
@@ -1878,18 +1883,24 @@ parity ledger; the `docs/status/*` matrices are not updated per fork task.
   file with another version silently and one whose stamp has the wrong
   length or a value below the required one at debug
   (`RNS/Stamps.py:1005-1016`, at RNS 1.6.2, commit `88bbf939`).
-- A stored stamp file whose `v` is not an integer, or whose `stamp` is not
-  msgpack bin, is unreadable and logged at warn. Python compares `v` by
-  value and drops a non-bytes stamp at debug (`RNS/Stamps.py:1005-1010`, at
-  RNS 1.6.2, commit `88bbf939`).
+- A stored stamp file whose `v` is `true` is discarded as another version,
+  since only integer 1 and float 1.0 are version 1; Python compares `v` with
+  `!= 1`, which `True` passes. A `stamp` that is not msgpack bin is
+  unreadable and logged at warn, where Python drops a non-bytes stamp at
+  debug (`RNS/Stamps.py:1005-1010`, at RNS 1.6.2, commit `88bbf939`).
+- A stamp file over 1024 bytes is unreadable and not read. Python reads the
+  whole file (`RNS/Stamps.py:1004`, at RNS 1.6.2, commit `88bbf939`).
 - On Unix the stamp file is written owner-only (0600) in an owner-only
   (0700) `stamps` directory, atomically through a temporary file and a
   rename. Python writes it with a plain `open` and `os.replace`, under the
   process umask (`RNS/Stamps.py:986-993`, at RNS 1.6.2, commit `88bbf939`).
-- Ratchets are not derived from the storage root: they persist only where
-  `TransportConfig::set_ratchet_store_path` points. Python keeps them under
-  `<storage>/ratchets` (`RNS/Identity.py:563-578`, at RNS 1.6.2, commit
-  `88bbf939`).
+- Ratchets are not derived from the storage root: remote ratchets persist
+  only where `TransportConfig::set_ratchet_store_path` points. Python keeps
+  them in `known_destinations.db` through `store.remember_ratchet` when that
+  store exists (`RNS/Identity.py:548-554`), falls back to files under
+  `<storage>/ratchets` only without it (`:556-578`), and keeps them in memory
+  only on a shared-instance client (`:563`), at RNS 1.6.2, commit
+  `88bbf939`.
 - The same-second announce throttle is checked once the stamp is ready,
   when the announce is built. Python checks it before the announce is
   queued for its stamp (`RNS/Destination.py:299`, at RNS 1.6.2, commit

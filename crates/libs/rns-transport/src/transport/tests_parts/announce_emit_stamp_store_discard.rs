@@ -10,7 +10,11 @@ async fn an_invalid_stamp_file_is_discarded_reground_and_overwritten() {
     let stamp = rmpv::Value::Binary(fixture_stamp.clone());
     let mut oversize = stamp_file_bytes(1, &[0; 14]);
     oversize.resize(1025, 0);
-    let cases: [(&str, Vec<u8>, &str); 9] = [
+    let as_str = String::from_utf8(vec![b'a'; 14]).expect("ASCII");
+    let as_array = fixture_stamp.iter().map(|byte| rmpv::Value::from(*byte)).collect();
+    let mut trailing = stamp_file_bytes(1, &[0; 14]);
+    trailing.push(0xc0);
+    let cases: [(&str, Vec<u8>, &str); 12] = [
         ("stamp-store-garbage", b"\xc1not msgpack".to_vec(), "unreadable"),
         ("stamp-store-v2", stamp_file_bytes(2, &fixture_stamp), "version 2"),
         (
@@ -28,7 +32,18 @@ async fn an_invalid_stamp_file_is_discarded_reground_and_overwritten() {
             msgpack_bytes(&rmpv::Value::Array(vec![1.into(), stamp])),
             "unreadable: not a msgpack map",
         ),
-        ("stamp-store-empty", Vec::new(), "unreadable: not a msgpack map"),
+        ("stamp-store-empty", Vec::new(), "unreadable"),
+        ("stamp-store-trailing", trailing, "unreadable: trailing bytes"),
+        (
+            "stamp-store-str",
+            stamp_file_of(1.into(), as_str.into()),
+            "unreadable: stamp is not msgpack bin",
+        ),
+        (
+            "stamp-store-int-array",
+            stamp_file_of(1.into(), rmpv::Value::Array(as_array)),
+            "unreadable: stamp is not msgpack bin",
+        ),
         ("stamp-store-oversize", oversize, "1025 bytes"),
         ("stamp-store-short", stamp_file_bytes(1, &fixture_stamp[..13]), "13 bytes"),
         ("stamp-store-below", stamp_file_bytes(1, &[0; 14]), "below"),

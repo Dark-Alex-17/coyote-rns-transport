@@ -2,8 +2,8 @@ use std::fmt;
 use std::io::{self, Read};
 use std::path::Path;
 
-use serde::{Deserialize, Serialize};
-use serde_bytes::ByteBuf;
+use rmpv::Value;
+use serde::Serialize;
 
 use super::*;
 use crate::stamp::stamp_value;
@@ -25,22 +25,14 @@ struct StampFile<'a> {
     generated: f64,
 }
 
-/// What is read back from a stamp file. The stored `value` is not trusted: it is
-/// recomputed from the stamp, as `RNS/Stamps.py:1013` does.
-#[derive(Deserialize)]
-struct StoredStampFile {
-    v: Option<i64>,
-    stamp: Option<ByteBuf>,
-}
-
 /// Why a stamp file was not adopted. Python drops a wrong version silently and a bad
 /// stamp at debug (`RNS/Stamps.py:1005-1016`); here each is a warning, since a newly
 /// ground stamp replaces the file.
 enum Discard {
-    Version(Option<i64>),
+    Version(Option<Value>),
     Length(usize),
-    /// Too large, not a msgpack map, missing its stamp, or an I/O error other than a
-    /// missing file.
+    /// Not a regular file, too large, not exactly one msgpack map, a stamp missing or
+    /// not msgpack bin, or an I/O error other than a missing file.
     Unreadable(String),
     Below {
         value: f64,
@@ -85,14 +77,19 @@ fn stamp_file_path(root: &Path, address: AddressHash) -> PathBuf {
     root.join("stamps").join(format!("{}.dstamp", address.to_hex_string()))
 }
 
-/// The file's bytes, refused past `MAX_STAMP_FILE_BYTES`. The length is checked on the
-/// open handle and the read is bounded too, so a file that grows meanwhile is still
-/// not read past the cap.
+/// The file's bytes, refused past `MAX_STAMP_FILE_BYTES`. Anything but a regular file is
+/// refused before it is opened, as `RNS/Stamps.py:1001` checks `os.path.isfile`, since
+/// opening a FIFO would block the thread. The length is checked again on the open handle
+/// and the read is bounded too, so a file that grows meanwhile is still not read past
+/// the cap.
 fn read_capped(path: &Path) -> Result<Vec<u8>, Loaded> {
     let failed = |error: io::Error| match error.kind() {
         io::ErrorKind::NotFound => Loaded::Absent,
         _ => Loaded::Discarded(Discard::Unreadable(error.to_string())),
     };
+    if !std::fs::metadata(path).map_err(failed)?.is_file() {
+        return Err(Loaded::Discarded(Discard::Unreadable("not a regular file".to_owned())));
+    }
     let file = std::fs::File::open(path).map_err(failed)?;
     let len = file.metadata().map_err(failed)?.len();
     if len > MAX_STAMP_FILE_BYTES {
@@ -105,37 +102,42 @@ fn read_capped(path: &Path) -> Result<Vec<u8>, Loaded> {
     Ok(bytes)
 }
 
-/// rmp_serde also decodes a struct from a msgpack array; Python's `entry.get` fails on
-/// anything but a map (`RNS/Stamps.py:1005`), so only a map is accepted.
-fn is_msgpack_map(bytes: &[u8]) -> bool {
-    matches!(
-        bytes.first().copied().map(rmp::Marker::from_u8),
-        Some(rmp::Marker::FixMap(_) | rmp::Marker::Map16 | rmp::Marker::Map32)
-    )
+fn read_stamp_file(path: &Path) -> Loaded {
+    match read_capped(path).map(|bytes| decode_stamp_file(&bytes)) {
+        Ok(Ok(stamp)) => Loaded::Found(stamp),
+        Ok(Err(discard)) => Loaded::Discarded(discard),
+        Err(loaded) => loaded,
+    }
 }
 
-fn read_stamp_file(path: &Path) -> Loaded {
-    let bytes = match read_capped(path) {
-        Ok(bytes) => bytes,
-        Err(loaded) => return loaded,
-    };
-    if !is_msgpack_map(&bytes) {
-        return Loaded::Discarded(Discard::Unreadable("not a msgpack map".to_owned()));
+/// The stamp of a stamp file, checked as `RNS/Stamps.py:1004-1011` does. The stored
+/// `value` is not trusted: it is recomputed from the stamp, as `RNS/Stamps.py:1013` does.
+fn decode_stamp_file(bytes: &[u8]) -> Result<AnnounceStamp, Discard> {
+    let unreadable = |reason: &str| Discard::Unreadable(reason.to_owned());
+    let mut rest = bytes;
+    let entry = rmpv::decode::read_value(&mut rest)
+        .map_err(|error| Discard::Unreadable(error.to_string()))?;
+    if !rest.is_empty() {
+        return Err(unreadable("trailing bytes after the msgpack value"));
     }
-    let stored: StoredStampFile = match rmp_serde::from_slice(&bytes) {
-        Ok(stored) => stored,
-        Err(error) => return Loaded::Discarded(Discard::Unreadable(error.to_string())),
+    let Value::Map(entries) = entry else {
+        return Err(unreadable("not a msgpack map"));
     };
-    if stored.v != Some(i64::from(STAMP_FILE_VERSION)) {
-        return Loaded::Discarded(Discard::Version(stored.v));
-    }
-    let Some(stamp) = stored.stamp else {
-        return Loaded::Discarded(Discard::Unreadable("no stamp".to_owned()));
+    // The last of duplicate keys wins, as in the dict `msgpack.unpackb` builds.
+    let field = |name: &str| {
+        entries.iter().rev().find(|(key, _)| key.as_str() == Some(name)).map(|(_, value)| value)
     };
-    match AnnounceStamp::try_from(stamp.as_slice()) {
-        Ok(stamp) => Loaded::Found(stamp),
-        Err(_) => Loaded::Discarded(Discard::Length(stamp.len())),
+    let v = field("v");
+    // Python compares with `!=` (`RNS/Stamps.py:1005`), so a float 1.0 is version 1 too.
+    if v.and_then(Value::as_f64) != Some(f64::from(STAMP_FILE_VERSION)) {
+        return Err(Discard::Version(v.cloned()));
     }
+    let stamp = match field("stamp") {
+        Some(Value::Binary(stamp)) => stamp,
+        Some(_) => return Err(unreadable("stamp is not msgpack bin")),
+        None => return Err(unreadable("no stamp")),
+    };
+    AnnounceStamp::try_from(stamp.as_slice()).map_err(|_| Discard::Length(stamp.len()))
 }
 
 impl AnnounceEmitter {

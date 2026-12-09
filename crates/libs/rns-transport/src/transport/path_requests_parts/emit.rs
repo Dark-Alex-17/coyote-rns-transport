@@ -1,8 +1,10 @@
 impl PathRequests {
     /// A path request for `destination`: `destination | own identity hash | tag`, then
     /// `ext` when given (`RNS/Transport.py:3919-3939`). The body carries the identity
-    /// hash on every instance, while the header names it as transport only when transport
-    /// is enabled. A tag longer than a hash is cut to its first 16 bytes, as in Python.
+    /// hash on every instance. The packet's `transport` field holds it only when transport
+    /// is enabled, and never reaches the wire: the request is HEADER_1, and only a HEADER_2
+    /// packet serializes a transport id. A tag longer than a hash is cut to its first 16
+    /// bytes, as in Python.
     pub fn generate(
         &mut self,
         destination: &AddressHash,

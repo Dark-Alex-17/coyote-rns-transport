@@ -1,6 +1,7 @@
 use super::path_requests::{
     ground_path_request_ext, request_tag, PathRequestRoute, StampedPathRequest,
 };
+use crate::stamp::PathRequestStampExt;
 
 /// Stamps the queued path requests, as Python's single stamper does
 /// (`RNS/Transport.py:1550-1561`, `:4234-4265`). It grinds with no guard held and hands
@@ -42,7 +43,8 @@ impl StampedDrain {
     }
 
     /// The next stamped path request with its route, or `None` once the transport is
-    /// cancelled. A request whose stamp is not found is dropped.
+    /// cancelled, even when the stamp was found after the cancel. A request whose stamp is
+    /// not found is dropped.
     #[deny(clippy::await_holding_invalid_type)]
     async fn next(&mut self) -> Option<(PathRequestRoute, Packet)> {
         loop {
@@ -65,14 +67,29 @@ impl StampedDrain {
             else {
                 continue;
             };
-            let packet =
-                self.handler.lock().await.path_requests.generate(&destination, Some(tag), Some(ext));
-            if let PathRequestRoute::AllExcept(_) = route {
-                // Unguarded on purpose: receipt guard, see filter_duplicate_packet / PacketCache::update.
-                self.packet_cache.lock().await.update(&packet);
-            }
-            return Some((route, packet));
+            return self.stamped_packet(&destination, route, tag, ext).await.map(|packet| (route, packet));
         }
+    }
+
+    /// The packet for a request whose stamp was found, or `None` when the transport was
+    /// cancelled while it was ground, so a stop sends nothing.
+    async fn stamped_packet(
+        &self,
+        destination: &AddressHash,
+        route: PathRequestRoute,
+        tag: TagBytes,
+        ext: PathRequestStampExt,
+    ) -> Option<Packet> {
+        if self.cancel.is_cancelled() {
+            return None;
+        }
+        let packet =
+            self.handler.lock().await.path_requests.generate(destination, Some(tag), Some(ext));
+        if let PathRequestRoute::AllExcept(_) = route {
+            // Unguarded on purpose: receipt guard, see filter_duplicate_packet / PacketCache::update.
+            self.packet_cache.lock().await.update(&packet);
+        }
+        Some(packet)
     }
 }
 

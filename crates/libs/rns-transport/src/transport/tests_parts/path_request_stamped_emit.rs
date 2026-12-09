@@ -155,6 +155,35 @@ async fn a_queued_public_request_on_an_unknown_interface_matches_none() {
     let dispatch = transport.request_path(&destination, Some(unknown_iface), None).await;
 
     assert_eq!(dispatch, crate::iface::TxDispatchTrace::default());
+    assert!(!cooldown_recorded(&transport, &destination).await, "nothing was queued");
+    assert!(transport.get_handler().lock().await.pending_stamped_path_requests.take_all().is_empty());
+}
+
+#[tokio::test]
+async fn a_scoped_public_request_is_queued_beside_an_unscoped_one() {
+    let (transport, identity) = path_request_transport("stamped-scoped", low_pr_value_policy());
+    let mut channel = transport.iface_manager().lock().await.new_channel_with_role_and_mode(
+        8,
+        crate::iface::IfaceRole::Unicast,
+        crate::iface::InterfaceMode::Full,
+    );
+    let iface = *channel.address();
+    let destination = AddressHash::new_from_rand(OsRng);
+    assert!(transport.get_handler().lock().await.pending_stamped_path_requests.push(
+        destination,
+        PathRequestRoute::AllExcept(None),
+        None,
+        "stamped-scoped",
+    ));
+
+    let dispatch = transport.request_path(&destination, Some(iface), None).await;
+
+    assert_eq!(dispatch, QUEUED_ON_ONE_IFACE);
+    assert!(cooldown_recorded(&transport, &destination).await, "the scoped request was accepted");
+    for _ in 0..2 {
+        let sent = sent_request(&mut channel.tx_channel).await;
+        stamped_request_parts(sent.packet.data.as_slice(), &destination, identity.address_hash());
+    }
 }
 
 #[tokio::test]

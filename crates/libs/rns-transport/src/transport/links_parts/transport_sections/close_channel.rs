@@ -84,7 +84,10 @@ impl Transport {
     /// (`RNS/Transport.py:1550-1561`, `:3928-3936`, `:4234-4265`). The call returns at once
     /// with a trace whose only count is `matched_ifaces`, the interfaces the request would
     /// go out on; the caller observes the request through the path it brings, as
-    /// [`Self::await_path`] does. The cooldown starts only when the queue accepts it.
+    /// [`Self::await_path`] does. With no matched interface nothing is queued and the
+    /// cooldown is not started. When the queue refuses the request, because the same
+    /// request already waits or the queue is full, the trace still reports
+    /// `matched_ifaces`, nothing is sent for this call and the cooldown is not started.
     #[allow(clippy::await_holding_invalid_type)] // TASK-026: iface_manager guard spans the path request send, see TransportHandler lock discipline
     pub async fn request_path(
         &self,
@@ -92,24 +95,20 @@ impl Transport {
         on_iface: Option<AddressHash>,
         tag: Option<TagBytes>,
     ) -> TxDispatchTrace {
-        let packet = {
-            let mut handler = self.handler.lock().await;
-            if handler.config.stamp_policy().emits() {
-                handler.queue_stamped_path_request(
+        let emits = self.handler.lock().await.config.stamp_policy().emits();
+        if emits {
+            let matched_ifaces =
+                self.iface_manager.lock().await.path_request_matched_ifaces(on_iface);
+            if matched_ifaces > 0 {
+                self.handler.lock().await.queue_stamped_path_request(
                     destination,
                     PathRequestRoute::OnIface(on_iface),
                     tag,
                 );
-                None
-            } else {
-                Some(handler.path_requests.generate(destination, tag, None))
             }
-        };
-        let Some(packet) = packet else {
-            let matched_ifaces =
-                self.iface_manager.lock().await.path_request_matched_ifaces(on_iface);
             return TxDispatchTrace { matched_ifaces, ..TxDispatchTrace::default() };
-        };
+        }
+        let packet = self.handler.lock().await.path_requests.generate(destination, tag, None);
         log::debug!(
             "[tp-diag] path_request_broadcast dst={} on_iface={}",
             destination,

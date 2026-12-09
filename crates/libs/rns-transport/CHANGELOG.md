@@ -241,7 +241,11 @@ Removed) bullet of its own, marked as such.
   `hashmap: HashmapStatus::Exhausted { last_map_hash }` for
   `hashmap_exhausted: true, last_map_hash: Some(last_map_hash)`; where
   `hashmap_exhausted` was read, call `wants_hashmap()` or match on
-  `hashmap` with a wildcard arm. Pinned by `resource/tests_hmu_less.rs`
+  `hashmap` with a wildcard arm. `hashmap_exhausted: true,
+  last_map_hash: None`, which encoded as `0xFF` followed by four zero
+  bytes, has no equivalent: supply the last mapped hash in
+  `HashmapStatus::Exhausted` or send `NotExhausted`. Pinned by
+  `resource/tests_hmu_less.rs`
   and `rns_1_6_2_stamps_parts/resource_request_empty.rs`.
 
 ### Added

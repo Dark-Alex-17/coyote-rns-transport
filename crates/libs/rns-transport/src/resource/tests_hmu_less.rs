@@ -369,6 +369,29 @@ fn a_hashmap_update_without_hashes_for_segment_zero_asks_for_the_hashmap_again()
 }
 
 #[test]
+fn an_empty_hashmap_request_waits_for_the_update_and_asks_again_once_the_wait_expires() {
+    let mut advertisement = advertisement_with(200 * 400, 200 * 400, 200);
+    advertisement.hashmap.clear();
+    let mut receiver =
+        ResourceReceiver::new(&advertisement, AddressHash::new_from_slice(&[6u8; ADDRESS_HASH_SIZE]))
+            .expect("receiver");
+    let now = receiver.last_request;
+    let rtt = Duration::from_millis(50);
+    let wait = hashmap_update_wait(rtt);
+    let mut request_at = |at: Instant| {
+        receiver.build_request(at, rtt, TEST_ARRIVAL_INTERVAL, RequestTrigger::Immediate)
+    };
+
+    assert_eq!(request_at(now).hashmap, HashmapStatus::Empty);
+
+    let waiting = request_at(now + wait - Duration::from_millis(1));
+    assert_eq!(waiting.hashmap, HashmapStatus::NotExhausted);
+    assert!(waiting.requested_hashes.is_empty(), "segment zero is still on its way");
+
+    assert_eq!(request_at(now + wait).hashmap, HashmapStatus::Empty, "a lost update is asked for again");
+}
+
+#[test]
 fn set_app_flag_marks_every_segment_of_a_split_send() {
     let (mut sender_link, mut receiver_link) = resource_link_pair();
     let (other_link, _) = resource_link_pair();

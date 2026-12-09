@@ -106,9 +106,10 @@ impl TransportConfig {
         self.ratchet_store_path = Some(path);
     }
 
-    /// Sets the stamp policy. Received announces consult it, and the transport stamps the
-    /// announces of its destinations when it emits, loading and storing their stamps
-    /// under [`Self::set_storage_path`]; path requests and links do not read it yet.
+    /// Sets the stamp policy. Received announces and path requests consult it, and the
+    /// transport stamps the announces of its destinations and its own path requests when
+    /// it emits, loading and storing announce stamps under [`Self::set_storage_path`];
+    /// links do not read it yet.
     pub fn set_stamp_policy(&mut self, policy: StampPolicy) {
         self.stamp_policy = policy;
     }

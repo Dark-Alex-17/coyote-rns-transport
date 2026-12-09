@@ -66,7 +66,7 @@ fn campaign_script_addresses_fuzz_crates_with_fuzz_dir_not_manifest_path() {
 fn every_campaign_target_is_a_bin_of_the_fuzz_crate_it_names() {
     let script = read_repo_file("tools/scripts/fuzz-campaign.sh");
     let targets = campaign_targets(&script);
-    assert!(targets.len() >= 6, "expected rpc, sdk and four transport targets, got {targets:?}");
+    assert!(targets.len() >= 7, "expected rpc, sdk and five transport targets, got {targets:?}");
 
     for (dir, target) in &targets {
         let manifest_path = format!("{dir}/Cargo.toml");

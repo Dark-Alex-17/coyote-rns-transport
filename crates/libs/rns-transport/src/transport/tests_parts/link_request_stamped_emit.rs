@@ -165,7 +165,10 @@ async fn a_link_grind_past_its_timeout_sends_nothing_and_frees_the_destination()
 
 #[tokio::test]
 async fn concurrent_links_during_a_grind_share_one_link_and_one_request() {
-    let policy = cheap_link_policy().with_default_link_cost(8.0).expect("cost").with_max_workers(1);
+    let policy = StampPolicy::python_1_6_2()
+        .with_default_link_cost(8.0)
+        .expect("a finite link cost")
+        .with_max_workers(1);
     let (transport, mut channel) = stamped_link_transport("stamped-concurrent", policy).await;
     let destination = unknown_remote_destination();
 
@@ -266,4 +269,101 @@ async fn restarting_an_accepted_link_is_refused() {
     let result = transport.restart_link(&Arc::new(Mutex::new(accepted))).await;
 
     assert!(matches!(result, Err(RnsError::InvalidArgument)), "{result:?}");
+}
+
+#[tokio::test]
+async fn restarting_after_the_destination_announces_cost_zero_sends_a_plain_key() {
+    let (transport, mut channel) =
+        stamped_link_transport("stamped-restart-zero", cheap_link_policy()).await;
+    let destination = unknown_remote_destination();
+    let link = transport.link(destination).await.expect("a stamped link");
+    let stamped = sent_link_request(&mut channel).await;
+    remember_link_cost(&transport, destination, 0.0).await;
+
+    transport.restart_link(&link).await.expect("the link restarts");
+
+    let plain = sent_link_request(&mut channel).await;
+    assert_ne!(plain.data.as_slice()[..32], stamped.data.as_slice()[..32], "a new key is sent");
+    assert_eq!(link.lock().await.stamp_cost(), None);
+    assert!(!link.lock().await.has_fresh_secret_for_test(), "no stamped key is kept for later");
+}
+
+#[tokio::test]
+async fn a_restart_grind_past_its_timeout_leaves_the_link_and_sends_nothing() {
+    let policy = cheap_link_policy().with_link_stamp_timeout(MIN_STAMP_TIMEOUT).with_max_workers(1);
+    let (transport, mut channel) = stamped_link_transport("stamped-restart-timeout", policy).await;
+    let destination = unknown_remote_destination();
+    let link = transport.link(destination).await.expect("a stamped link");
+    let request = sent_link_request(&mut channel).await;
+    remember_link_cost(&transport, destination, 100.0).await;
+
+    let result = transport.restart_link(&link).await;
+
+    assert!(matches!(result, Err(RnsError::StampUnavailable)), "{result:?}");
+    no_link_request(&mut channel).await;
+    assert_eq!(*link.lock().await.id(), LinkId::from(&request), "the link id is kept");
+    let again = link.lock().await.request();
+    assert_eq!(again.data.as_slice()[..32], request.data.as_slice()[..32], "the key is kept");
+    assert_eq!(link.lock().await.stamp_cost(), Some(CHEAP_LINK_COST));
+}
+
+#[tokio::test]
+async fn restarting_a_link_without_a_path_or_broadcast_is_refused() {
+    let identity = PrivateIdentity::new_from_rand(OsRng);
+    let mut config = TransportConfig::new("stamped-restart-no-path", &identity, false);
+    config.set_stamp_policy(cheap_link_policy());
+    let transport = Transport::new(config);
+    let mut channel =
+        transport.iface_manager().lock().await.new_channel_with_role(8, IfaceRole::Unicast);
+    let (events, _) = tokio::sync::broadcast::channel(4);
+    let link = Arc::new(Mutex::new(Link::new(unknown_remote_destination(), events)));
+
+    let result = transport.restart_link(&link).await;
+
+    assert!(matches!(result, Err(RnsError::NoPath)), "{result:?}");
+    no_link_request(&mut channel).await;
+}
+
+#[tokio::test]
+async fn a_restart_leaves_a_link_that_replaced_it_in_place() {
+    let (transport, mut channel) =
+        stamped_link_transport("stamped-superseded", cheap_link_policy()).await;
+    let destination = unknown_remote_destination();
+    let link = transport.link(destination).await.expect("a stamped link");
+    let request = sent_link_request(&mut channel).await;
+    let LinkGrindTurn::Owner(held) =
+        transport.link_grinds.claim_or_wait(destination.address_hash, &transport.cancel).await
+    else {
+        panic!("nothing grinds for the destination");
+    };
+    let restart = transport.restart_link(&link);
+    tokio::pin!(restart);
+    assert!(timeout(QUIET_WINDOW, &mut restart).await.is_err(), "the restart waits on the grind");
+    let (events, _) = tokio::sync::broadcast::channel(4);
+    let newer = Arc::new(Mutex::new(Link::new(destination, events)));
+    transport.get_handler().lock().await.out_links.insert(destination.address_hash, newer.clone());
+    drop(held);
+
+    timeout(SENT_WITHIN, restart).await.expect("the restart returns").expect("restart");
+    let kept = out_link(&transport, &destination.address_hash).await.expect("a link is kept");
+    assert!(Arc::ptr_eq(&kept, &newer), "the newer link is kept");
+    assert_eq!(*link.lock().await.id(), LinkId::from(&request), "the replaced link is not restarted");
+    no_link_request(&mut channel).await;
+}
+
+#[test]
+fn a_link_cost_that_is_not_finite_or_above_zero_is_no_stamp_cost() {
+    let (events, _) = tokio::sync::broadcast::channel(4);
+    let link_at = |cost| {
+        Link::new_with_identity(
+            unknown_remote_destination(),
+            events.clone(),
+            PrivateIdentity::new_from_rand(OsRng),
+            Some(cost),
+        )
+    };
+    for cost in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, 0.0, -1.0] {
+        assert_eq!(link_at(cost).stamp_cost(), None, "cost {cost}");
+    }
+    assert_eq!(link_at(CHEAP_LINK_COST).stamp_cost(), Some(CHEAP_LINK_COST));
 }

@@ -137,7 +137,8 @@ pub(super) fn link_request_cost(remote: Option<f64>, policy: &StampPolicy) -> Op
 /// timeout (`Transport.LINK_STAMP_TIMEOUT`, `RNS/Link.py:357-362`); a timeout too long
 /// for the clock sets no deadline. A transport cancel stops it. Every failure is
 /// [`RnsError::StampUnavailable`], and the request must not be sent, as Python closes the
-/// link with `STAMP_FAILURE` (`RNS/Link.py:346-351`, `:388-390`).
+/// link with `STAMP_FAILURE` (`RNS/Link.py:346-351`, `:388-390`). A key found as the
+/// transport stops is dropped too, so nothing is sent on a stopped transport.
 #[deny(clippy::await_holding_invalid_type)]
 pub(super) async fn ground_link_key(
     policy: &StampPolicy,
@@ -171,6 +172,13 @@ pub(super) async fn ground_link_key(
             handle.await
         }
     };
+    if cancel.is_cancelled() {
+        log::debug!(
+            "tp({name}): link request key dst={} cancelled, link request not sent",
+            destination.short()
+        );
+        return Err(RnsError::StampUnavailable);
+    }
     let key = match joined {
         Ok(Ok(GrindOutcome::Found(key))) => key,
         Ok(Ok(GrindOutcome::Cancelled)) => {

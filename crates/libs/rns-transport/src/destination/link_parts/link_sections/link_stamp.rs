@@ -15,7 +15,8 @@ impl Link {
     /// a request key ground as a stamp at `stamp_cost` over
     /// `destination hash || Ed25519 public key` (`RNS/Link.py:363-372`). `stamp_cost` is
     /// `None` for keys that are not a stamp, which makes this [`Self::new`] with the
-    /// given keys.
+    /// given keys, as does a cost that is not finite or not above 0. The cost is
+    /// trusted: nothing checks that the X25519 key is a stamp at it.
     ///
     /// A link with a stamp cost keeps its key when [`Self::restart`] or a re-request
     /// starts it over, and logs a warning: a new random key would not be a stamp, and the
@@ -31,7 +32,7 @@ impl Link {
     ) -> Self {
         let mut link = Self::new(destination, event_tx);
         link.priv_identity = identity;
-        link.stamp.cost = stamp_cost;
+        link.stamp.cost = stamp_cost.filter(|cost| cost.is_finite() && *cost > 0.0);
         link
     }
 
@@ -50,6 +51,11 @@ impl Link {
     /// Makes the next restart or re-request send a plain random key.
     pub(crate) fn clear_stamp_cost(&mut self) {
         self.stamp = LinkStampState::default();
+    }
+
+    #[cfg(test)]
+    pub(crate) fn has_fresh_secret_for_test(&self) -> bool {
+        self.stamp.fresh_secret.is_some()
     }
 
     pub(crate) fn is_initiator(&self) -> bool {

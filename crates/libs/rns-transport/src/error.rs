@@ -52,7 +52,7 @@ pub enum RnsError {
     /// `Transport::link` and `Transport::restart_link` return it when the link request
     /// key could not be ground within the policy's link stamp timeout, or the transport
     /// stopped first; nothing was sent.
-    #[error("announce stamp unavailable")]
+    #[error("stamp unavailable")]
     StampUnavailable,
     /// `Destination::set_stamp` was given a stamp that is not valid for the
     /// destination's stamp material at its target value (`Destination.stamp_material`

@@ -26,6 +26,19 @@ fn an_announced_cost_of_zero_sends_a_plain_key() {
 }
 
 #[test]
+fn an_announced_cost_that_is_not_a_number_or_negative_sends_a_plain_key() {
+    let policy = StampPolicy::python_1_6_2();
+    assert_eq!(link_request_cost(Some(f64::NAN), &policy), None);
+    assert_eq!(link_request_cost(Some(-1.0), &policy), None);
+}
+
+#[test]
+fn an_infinite_announced_cost_is_clamped_to_the_link_cost_cap() {
+    let policy = StampPolicy::python_1_6_2();
+    assert_eq!(link_request_cost(Some(f64::INFINITY), &policy), Some(40.0));
+}
+
+#[test]
 fn a_policy_that_does_not_emit_sends_a_plain_key() {
     let quiet = StampPolicy::python_1_6_2().with_emit(false);
     assert_eq!(link_request_cost(Some(12.5), &quiet), None);

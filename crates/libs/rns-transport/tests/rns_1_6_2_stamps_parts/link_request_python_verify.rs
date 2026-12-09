@@ -45,6 +45,25 @@ fn link_request_record(raw: &[u8]) -> Value {
     })
 }
 
+/// The fixture's link request `case` framed as a request packet to `destination`, its
+/// data the case's key and Ed25519 key with MTU signalling.
+fn fixture_case_request(destination: &SingleInputDestination, case: &str) -> (Packet, Vec<u8>) {
+    let data = fixture()["link_request"]["cases"]
+        .as_array()
+        .expect("link request cases")
+        .iter()
+        .find(|candidate| candidate["name"] == case)
+        .map(|candidate| bytes(candidate, "request_data_with_mtu"))
+        .unwrap_or_else(|| panic!("a {case} link request case"));
+    let packet = Packet {
+        header: Header { packet_type: PacketType::LinkRequest, ..Default::default() },
+        destination: destination.desc.address_hash,
+        data: PacketDataBuffer::new_from_slice(&data),
+        ..Default::default()
+    };
+    (packet, data)
+}
+
 /// The link request a transport on the Python 1.6.2 policy puts on a raw loopback stream
 /// when it opens a link to the fixture destination, which announced no cost, so its key
 /// is ground at the default link cost.
@@ -84,12 +103,15 @@ async fn rust_link_requests_validate_in_pinned_python() {
     let destination = fixture_destination();
     let address = destination.desc.address_hash;
     assert_eq!(hex::encode(address.as_slice()), fixture()["link_request"]["destination_hash"]);
+    let link_cost = destination.link_cost();
+    assert_eq!(link_cost, StampPolicy::python_1_6_2().default_link_cost());
+    assert!(link_cost > 0.0, "the fixture destination's link requests are stamped");
     let request = emitted_link_request(&destination).await;
     assert_eq!(request.destination, address);
     let data = request.data.as_slice();
     let material = [address.as_slice(), &data[32..64]].concat();
     assert!(
-        stamp::stamp_valid(&data[..32], destination.link_cost(), &material),
+        stamp::stamp_valid(&data[..32], link_cost, &material),
         "the emitted key is a stamp at the destination's link cost"
     );
     let raw = request.to_bytes().expect("the request serializes");
@@ -106,30 +128,24 @@ async fn rust_link_requests_validate_in_pinned_python() {
     );
     println!("{}", String::from_utf8_lossy(&output.stdout).trim());
 
-    let understamped = fixture()["link_request"]["cases"]
-        .as_array()
-        .expect("link request cases")
-        .iter()
-        .find(|case| case["valid"] == false)
-        .map(|case| bytes(case, "request_data_with_mtu"))
-        .expect("an understamped link request case");
-    assert!(!stamp::stamp_valid(
-        &understamped[..32],
-        destination.link_cost(),
-        &[address.as_slice(), &understamped[32..64]].concat()
-    ));
-    let understamped = Packet {
-        header: Header { packet_type: PacketType::LinkRequest, ..Default::default() },
-        destination: address,
-        data: PacketDataBuffer::new_from_slice(&understamped),
-        ..Default::default()
-    };
-    let rejected = run_python_verify(
-        &python_repo,
-        &[link_request_record(&understamped.to_bytes().expect("the request serializes"))],
-        "rust_link_requests_validate_in_pinned_python_rejects",
-    );
-    assert!(!rejected.status.success(), "pinned Python accepted an understamped link request");
-    let stderr = String::from_utf8_lossy(&rejected.stderr);
-    assert!(stderr.contains("rejected"), "Python refused the record itself: {stderr}");
+    for (case, valid) in [("valid", true), ("understamped", false)] {
+        let (packet, data) = fixture_case_request(&destination, case);
+        let material = [address.as_slice(), &data[32..64]].concat();
+        assert_eq!(stamp::stamp_valid(&data[..32], link_cost, &material), valid, "{case} key");
+        let output = run_python_verify(
+            &python_repo,
+            &[link_request_record(&packet.to_bytes().expect("the request serializes"))],
+            &format!("rust_link_requests_validate_in_pinned_python_{case}"),
+        );
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(
+            output.status.success(),
+            valid,
+            "pinned Python on the {case} case: {stdout}{stderr}"
+        );
+        if !valid {
+            assert!(stderr.contains("rejected"), "Python refused the record itself: {stderr}");
+        }
+    }
 }

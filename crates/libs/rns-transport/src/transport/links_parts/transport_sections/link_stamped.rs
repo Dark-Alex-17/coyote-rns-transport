@@ -59,6 +59,17 @@ impl Transport {
         open.then_some(link)
     }
 
+    /// The open link `out_links` holds for `destination` in place of `link`, as when
+    /// [`Self::link`] opened a new one after `link` closed.
+    async fn superseding_out_link(
+        &self,
+        destination: &AddressHash,
+        link: &Arc<Mutex<Link>>,
+    ) -> Option<Arc<Mutex<Link>>> {
+        let current = self.open_out_link(destination).await?;
+        (!Arc::ptr_eq(&current, link)).then_some(current)
+    }
+
     /// Opens a link to `destination` whose request key is ground at `cost`, or returns
     /// the link of the grind another caller already runs for it. The Ed25519 key comes
     /// first and the X25519 key is ground over it (`RNS/Link.py:363-372`), with no lock
@@ -127,7 +138,8 @@ impl Transport {
     ///
     /// While the grind runs, [`Self::link`] for the destination waits for it and returns
     /// `link`. A link that becomes active during the grind is left as it is and the key
-    /// is dropped.
+    /// is dropped. When another open link has taken `link`'s place for the destination,
+    /// nothing is sent for `link`, the other link is kept and this returns `Ok(())`.
     ///
     /// # Errors
     ///
@@ -160,6 +172,14 @@ impl Transport {
                 LinkGrindTurn::Cancelled => return Err(RnsError::StampUnavailable),
             }
         };
+        if let Some(newer) = self.superseding_out_link(&destination, link).await {
+            log::debug!(
+                "tp({}): link {link_id} to {destination} was replaced, not restarted",
+                self.name
+            );
+            slot.finish(Some(newer));
+            return Ok(());
+        }
         let key = match cost {
             Some(cost) => {
                 match ground_link_key(
@@ -181,6 +201,14 @@ impl Transport {
             }
             None => None,
         };
+        if let Some(newer) = self.superseding_out_link(&destination, link).await {
+            log::debug!(
+                "tp({}): link {link_id} to {destination} was replaced while its new key was ground, not restarted",
+                self.name
+            );
+            slot.finish(Some(newer));
+            return Ok(());
+        }
         let params = self.link_request_params(&destination, &route).await;
         let packet = {
             let mut link = link.lock().await;
@@ -206,9 +234,47 @@ impl Transport {
             slot.finish(Some(link.clone()));
             return Ok(());
         };
-        self.handler.lock().await.out_links.insert(destination, link.clone());
+        if let Some(newer) = self.store_restarted_out_link(&destination, link).await {
+            log::debug!(
+                "tp({}): link {link_id} to {destination} was replaced before its request was sent, not sent",
+                self.name
+            );
+            slot.finish(Some(newer));
+            return Ok(());
+        }
         self.send_packet(packet).await;
         slot.finish(Some(link.clone()));
         Ok(())
+    }
+
+    /// Stores `link` as the out link for `destination` unless another open link holds
+    /// the entry, which is returned instead. The handler guard is not held across the
+    /// await on the entry's lock, so the entry is replaced only if it is still the one
+    /// checked, and a link [`Self::link`] stores meanwhile is never overwritten.
+    async fn store_restarted_out_link(
+        &self,
+        destination: &AddressHash,
+        link: &Arc<Mutex<Link>>,
+    ) -> Option<Arc<Mutex<Link>>> {
+        loop {
+            let seen = self.handler.lock().await.out_links.get(destination).cloned();
+            if let Some(current) = &seen {
+                if !Arc::ptr_eq(current, link)
+                    && current.lock().await.status() != LinkStatus::Closed
+                {
+                    return Some(current.clone());
+                }
+            }
+            let mut handler = self.handler.lock().await;
+            let unchanged = match (handler.out_links.get(destination), &seen) {
+                (Some(now), Some(seen)) => Arc::ptr_eq(now, seen),
+                (None, None) => true,
+                _ => false,
+            };
+            if unchanged {
+                handler.out_links.insert(*destination, link.clone());
+                return None;
+            }
+        }
     }
 }

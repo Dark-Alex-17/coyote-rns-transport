@@ -20,7 +20,8 @@ impl Transport {
     ///
     /// Under a stamp policy that emits, the request's X25519 key is ground as
     /// a stamp at the cost the destination announced, else the policy's
-    /// default link cost, clamped to 40 (`RNS/Link.py:319-325`, `:363-372`);
+    /// default link cost, clamped to
+    /// [`LINK_COST_CAP`](crate::stamp::LINK_COST_CAP) (`RNS/Link.py:319-325`, `:363-372`);
     /// a cost of 0 sends a plain key. The grind runs on the blocking pool
     /// with no lock held before anything is sent, and calls for the same
     /// destination made while it runs wait for it and share its outcome:

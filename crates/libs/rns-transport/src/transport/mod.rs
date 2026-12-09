@@ -455,6 +455,8 @@ mod handler;
 mod ifac;
 // jobs: background maintenance loops and periodic work.
 mod jobs;
+// link_stamp: the grinds of stamped link request keys, one per destination at a time.
+mod link_stamp;
 // links: link lifecycle and link-scoped data/resource operations.
 mod links;
 // path: path request/response forwarding and intermediate handling.

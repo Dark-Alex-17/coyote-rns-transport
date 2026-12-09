@@ -23,4 +23,7 @@ pub struct Transport {
     /// Grinds announce stamps under the stamp policy and holds announces until theirs is
     /// ready; shared with the shared-instance consumers, whose announces wait on it too.
     announce_emitter: Arc<announce_emit::AnnounceEmitter>,
+    /// The link request key grinds in flight, which `link` and `restart_link` share per
+    /// destination.
+    link_grinds: link_stamp::LinkGrinds,
 }

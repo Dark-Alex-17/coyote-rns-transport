@@ -339,6 +339,9 @@ pub(super) async fn handle_link_request_as_destination<'a>(
         DestinationHandleStatus::LinkProof => {
             let link_id = LinkId::from(packet);
             if !handler.in_links.contains_key(&link_id) {
+                if !link_request_stamp_admits(&handler, &destination, packet) {
+                    return;
+                }
                 log::trace!("tp({}): send proof to {}", handler.config.name, packet.destination);
 
                 let link = Link::new_from_request(
@@ -485,5 +488,6 @@ pub(super) async fn handle_link_request<'a>(
 }
 
 include!("path_parts/unknown_owner_local_link_request.rs");
+include!("path_parts/link_request_stamp.rs");
 include!("path_parts/local_path_response.rs");
 include!("path_tests.rs");

@@ -603,8 +603,37 @@ def verify_path_request(record: dict) -> bool:
         ext[T.PR_EXT_HEADERLENGTH:], destination_hash, tag, required_value=T.PR_COST)
 
 
+def verify_link_request(record: dict) -> bool:
+    """`Link.validate_request` (`RNS/Link.py:189-235`) with `LR_STAMPS_ENFORCED` on the raw
+    link request packet, for the destination built from `params`, which must return a
+    link. The key's stamp is checked at that destination's `get_link_cost()`. The proof,
+    the watchdog, the link registration and the physical layer stats it would start on a
+    running transport do nothing, and the destination is not registered, so one run can
+    verify several requests to it."""
+    import RNS
+
+    prepare_transport()
+    params = record["params"]
+    identity = RNS.Identity.from_bytes(bytes.fromhex(params["identity_private_key"]))
+    with patched(RNS.Transport, "register_destination", staticmethod(lambda *_: None)):
+        owner = RNS.Destination(identity, RNS.Destination.IN, RNS.Destination.SINGLE, params["app_name"],
+                                *params["aspects"])
+    packet = RNS.Packet(None, bytes.fromhex(record["hex"]))
+    if not packet.unpack() or packet.packet_type != RNS.Packet.LINKREQUEST or packet.destination_hash != owner.hash:
+        return False
+    # Set as Transport.inbound sets it before the destination receives the request (RNS/Transport.py:2966).
+    packet.destination = owner
+    with contextlib.ExitStack() as stack:
+        stack.enter_context(patched(RNS.Transport, "LR_STAMPS_ENFORCED", True))
+        stack.enter_context(patched(RNS.Transport, "register_link", staticmethod(lambda *_: None)))
+        for name in ("prove", "start_watchdog", "_Link__update_phy_stats"):
+            stack.enter_context(patched(RNS.Link, name, lambda *_, **__: None))
+        link = RNS.Link.validate_request(owner, packet.data, packet)
+    return link is not None
+
+
 VALIDATORS = {"stamp": verify_stamp, "announce": verify_announce, "dstamp": verify_dstamp,
-              "path_request": verify_path_request}
+              "path_request": verify_path_request, "link_request": verify_link_request}
 
 
 def verify(reference: Path, path: Path) -> None:

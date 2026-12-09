@@ -1389,8 +1389,8 @@ through rustc.
 and the costs it uses. Set it with `TransportConfig::set_stamp_policy` and read
 it back with `TransportConfig::stamp_policy`. In this release the policy
 governs received announces, the transport's own announces (see Emitted
-announces below) and path requests (see Path requests below); link requests
-are sent and admitted exactly as before.
+announces below), path requests (see Path requests below) and link requests
+(see Link requests below).
 
 The `RNS/<file>.py:line` cites in this section resolve against the Python
 Reticulum repository at RNS 1.6.2, commit `88bbf939`.
@@ -1410,8 +1410,8 @@ Reticulum repository at RNS 1.6.2, commit `88bbf939`.
 `StampPolicy::disabled()` emits no stamps and requires none; its costs keep the
 values above. `.enforce(false)` is the compatibility toggle: it stops requiring
 stamps on received announces, path requests and link requests, and leaves the
-emit flags as they were. Of what `emits()` covers, only announces are stamped
-and path requests so far; link requests go out unstamped.
+emit flags as they were. `emits()` stamps announces, path requests and link
+requests.
 `with_enforce_link_requests` and `with_emit` change one flag each.
 
 The cost setters validate when the policy is built. `with_destination_cost`,
@@ -1653,6 +1653,37 @@ At the default `pr_value()` of 15.8 a grind takes
 milliseconds. Under a policy that does not emit, the unstamped 48-byte
 request is sent; an instance that is not a transport used to send 32 bytes
 there, without the identity hash.
+
+### Link requests
+
+The stamp of a link request is its X25519 key: the key is ground until
+`sha256(destination hash || Ed25519 key || X25519 key)` meets the cost, and
+the request bytes are unchanged (`RNS/Link.py:363-372`). Under a policy that
+`emits()`, `Transport::link` grinds the key at the link cost the destination
+announced, else `default_link_cost()`, clamped to 40 (`LINK_COST_CAP`); an
+announced or default cost of 0 sends a plain key, as
+`stamp_cost and STAMP_LRS` does (`RNS/Link.py:319-325`). The grind runs on the
+blocking thread pool with `max_workers()` threads and no transport lock held,
+and the link's establishment timeout starts once the key is found. Calls to
+`link` for one destination made during its grind wait for it and get the
+same link. A grind that runs past `link_stamp_timeout()`, fails or is
+cancelled by `Transport::stop` returns `RnsError::StampUnavailable`, sends
+nothing and keeps no link, as Python closes the link with `STAMP_FAILURE`
+(`RNS/Link.py:346-351`, `:388-390`). `Link::stamp_cost` reads the cost a
+link's key was ground at, and `Link::new_with_identity` builds an outbound
+link from given keys.
+
+`Transport::restart_link` starts an outbound link over and sends a new
+request with a freshly ground key, so the request has a new packet hash; a
+link that becomes active while that key grinds is left active. The sync
+`Link::restart` keeps a stamped link's key and logs a warning naming
+`Transport::restart_link`.
+
+Under a policy that `enforces_link_requests()`, a link request to a local
+destination whose key is not a stamp at the destination's `link_cost()` is
+dropped with a debug log naming the destination, gets no proof and opens no
+link (`RNS/Link.py:189-198`, `:234-236`). A transport that forwards a link
+request for another destination does not check its stamp, as Python does not.
 
 ## Known divergences from Python RNS
 
@@ -1998,6 +2029,26 @@ parity ledger; the `docs/status/*` matrices are not updated per fork task.
   starts a new grind. Python's single stamper works through its queue with
   no such bound (`RNS/Transport.py:1551-1563`, at RNS 1.6.2, commit
   `88bbf939`).
+- `Transport::link` clamps the link cost a destination announced to 40,
+  `LINK_COST_CAP`, before it grinds the request key, so an announce of a
+  higher cost cannot hold a link open for a grind that never ends. Python
+  grinds the announced cost as it is, up to `STAMP_COST_CAP`, 100
+  (`RNS/Link.py:319`, `RNS/Stamps.py:397`, at RNS 1.6.2, commit
+  `88bbf939`); a destination announcing more than 40 is not one Python
+  builds (`RNS/Destination.py:423`), and a responder of this crate checks
+  its own `link_cost()`, never above 40.
+- The sync `Link::restart`, and a request made after a link closed, keep a
+  stamped link's ground key, so the request repeats the last one byte for
+  byte and a Python transport drops it as a duplicate packet hash
+  (`RNS/Transport.py:1960-1970`, which rnsd applies for its local clients,
+  `:1919`, at RNS 1.6.2, commit `88bbf939`); the link logs a warning.
+  `Transport::restart_link` grinds a fresh key.
+- A received link request is taken at any length of 64 bytes or more, the
+  bytes past the two keys and the 3-byte signalling read as before. Python
+  takes exactly 64 or 67 bytes and drops any other length at debug
+  (`RNS/Link.py:191`, `:238-240`, at RNS 1.6.2, commit `88bbf939`). This is
+  inherited from upstream; the stamp check reads only the first 64 bytes,
+  as Python's does.
 
 Not divergences:
 

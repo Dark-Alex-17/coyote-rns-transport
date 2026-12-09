@@ -23,6 +23,8 @@ mod free_loopback_port;
 mod grinder;
 #[path = "support/learn_announce.rs"]
 mod learn_announce;
+#[path = "rns_1_6_2_stamps_parts/link_request_python_verify.rs"]
+mod link_request_python_verify;
 #[path = "support/packets_in.rs"]
 mod packets_in;
 #[path = "rns_1_6_2_stamps_parts/path_request_ingress.rs"]

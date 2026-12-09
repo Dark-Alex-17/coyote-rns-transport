@@ -49,6 +49,9 @@ pub enum RnsError {
     /// transport stopped first, or the transport's policy does not emit and so grinds
     /// nothing; `Transport::send_announce` logs it at debug. A destination announced
     /// without a transport gets its stamp from `Destination::set_stamp`.
+    /// `Transport::link` and `Transport::restart_link` return it when the link request
+    /// key could not be ground within the policy's link stamp timeout, or the transport
+    /// stopped first; nothing was sent.
     #[error("announce stamp unavailable")]
     StampUnavailable,
     /// `Destination::set_stamp` was given a stamp that is not valid for the

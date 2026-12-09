@@ -13,6 +13,7 @@ include!("transport_sections/resolve_destination.rs");
 include!("transport_sections/prove_link_packet.rs");
 include!("transport_sections/link_establishment.rs");
 include!("transport_sections/link_open.rs");
+include!("transport_sections/link_stamped.rs");
 include!("transport_sections/shared_instance.rs");
 include!("transport_sections/shared_instance_announce.rs");
 include!("transport_sections/shared_instance_reconnect.rs");

@@ -194,8 +194,8 @@ Removed) bullet of its own, marked as such.
   emission off for the test that announces a hand-built block, and the
   inbound flood of `transport/tests_parts/two_transport_loopback_lifecycle_probe.rs`
   sends built announces directly, since the throttle would drop most of it.
-- A transport whose `StampPolicy::emits()`, `StampPolicy::default()`
-  included outside test harnesses, now grinds the X25519 key of every link
+- A transport whose `StampPolicy` emits (`StampPolicy::default()` does,
+  outside test harnesses) now grinds the X25519 key of every link
   request it sends as a stamp (`RNS/Link.py:319-325`, `:363-372`), at the
   link cost the destination announced, else `default_link_cost()` (12.5),
   clamped to 40. `Transport::link` keeps its signature but returns later,
@@ -207,12 +207,16 @@ Removed) bullet of its own, marked as such.
   Python transport drops (`RNS/Transport.py:1960-1970`). A transport whose
   policy `enforces_link_requests()` drops a received link request whose key
   is not a stamp at the destination's `link_cost()`, with a debug log, and
-  sends no proof (`RNS/Link.py:189-198`). Migration: handle
+  sends no proof (`RNS/Link.py:189-198`). `RnsError::StampUnavailable` now
+  displays as `stamp unavailable` rather than `announce stamp unavailable`,
+  as link requests return it too. Migration: handle
   `StampUnavailable` from `link` (a `match` on `RnsError` already has a
   wildcard arm); re-request a stamped link with `Transport::restart_link`
   rather than `Link::restart`; set the destination's link cost to 0, or run
   `with_enforce_link_requests(false)`, to accept unstamped link requests,
-  and `with_emit(false)` or a default link cost of 0 to send plain ones.
+  and `with_emit(false)` to send plain ones, or a default link cost of 0 to
+  send them to destinations that announce no cost; match on the error kind
+  rather than its `Display` text.
   Pinned by `transport/tests_parts/link_request_stamped_emit.rs` and
   `transport/tests_parts/link_request_stamp_ingress.rs`.
 
@@ -713,30 +717,40 @@ Removed) bullet of its own, marked as such.
   grinds a fresh key over the link's unchanged Ed25519 key first, so the
   request has a new packet hash, and a link that becomes active during that
   grind is left active. `Link::new_with_identity` builds an outbound link
-  from given keys and `Link::stamp_cost` reads the cost its key was ground
-  at. Calls to `link` or `restart_link` for one destination made during its
-  grind wait for it and share its link. The grind runs on the blocking pool
+  from given keys, trusting the stamp cost it is given without checking the
+  key and treating a cost that is not finite or not above 0 as none, and
+  `Link::stamp_cost` reads the cost its key was ground at. Calls to `link`
+  for one destination made during its grind wait for it and share its link,
+  and `restart_link` waits its turn and then grinds its own key; a restart
+  that finds another open link stored for the destination in its place
+  sends nothing and keeps that link. The grind runs on the blocking pool
   with `max_workers()` threads and no transport lock held, and the link's
   establishment timeout starts once the key is found. A forwarded link
   request is not checked, as Python does not. The stamp fixture generator
   gains a `link_request` `--verify` kind running `Link.validate_request`
   with `LR_STAMPS_ENFORCED`. Pinned by `transport/link_stamp_parts/tests.rs`
   (an announced cost of 100 clamped to 40, the default, a cost of 0 and a
-  policy that does not emit sending a plain key, the claim handed on when
-  its owner is dropped or finishes),
+  policy that does not emit sending a plain key, a NaN or negative cost
+  sending a plain key and an infinite one clamped to 40, the claim handed
+  on when its owner is dropped or finishes),
   `transport/tests_parts/link_request_stamped_emit.rs` (two restarts
   sending three requests with distinct packet hashes and link ids, all
   stamps over one Ed25519 key, the default 12.5 grind leaving the
   single-thread runtime free, a timed out grind sending nothing and keeping
   no link, concurrent calls sharing one link and one request, a dropped
-  call handing the grind to a waiting one, an activated link left active),
+  call handing the grind to a waiting one, an activated link left active,
+  a restart after an announced cost of 0 sending a plain key, a restart
+  grind past its timeout keeping the link's id and key and sending nothing,
+  a restart without a path refused with `NoPath`, a restart leaving the
+  link that replaced it in place, and the stamp costs
+  `Link::new_with_identity` ignores),
   `transport/tests_parts/link_request_stamp_ingress.rs` (Python's stamped
   request proven under enforcement, its understamped one refused, and
   accepted when not enforcing, disabled or at link cost 0) and
   `rns_1_6_2_stamps_parts/link_request_python_verify.rs` (a request the
-  transport emitted validated by the pinned Python 1.6.2 and the
-  understamped fixture request refused; ignored by default, as it needs the
-  pinned Python checkout).
+  transport emitted validated by the pinned Python 1.6.2, and the valid and
+  understamped fixture requests, framed alike, accepted and refused; ignored
+  by default, as it needs the pinned Python checkout).
 
 ### Changed
 

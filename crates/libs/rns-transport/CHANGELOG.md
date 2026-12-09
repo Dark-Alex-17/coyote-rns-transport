@@ -1062,8 +1062,12 @@ Removed) bullet of its own, marked as such.
   Python 1.6.2 stamp is proven when stamps are not required, under a
   policy that does not enforce link request stamps, a disabled policy and
   a destination link cost of 0, as the understamped one already was
-  (`transport/path_parts/link_request_stamp.rs`). Pinned by
-  `transport/tests_parts/link_request_stamp_ingress.rs`.
+  (`transport/path_parts/link_request_stamp.rs`), and a valid Python 1.6.2
+  announce stamp is stripped back to the signed app data under a policy
+  that does not enforce announce stamps
+  (`transport/announce_parts/stamp_admission.rs`). Pinned by
+  `transport/tests_parts/link_request_stamp_ingress.rs` and
+  `transport/tests_parts/announce_stamp_enforcement.rs`.
 
 ## 0.18.5 - 2026-11-23
 

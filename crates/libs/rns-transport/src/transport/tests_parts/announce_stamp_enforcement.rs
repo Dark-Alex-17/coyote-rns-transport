@@ -197,6 +197,21 @@ async fn compatibility_toggle_keeps_unstamped_app_data_unchanged() {
 }
 
 #[tokio::test]
+async fn compatibility_toggle_strips_a_valid_stamp_back_to_the_app_data() {
+    let policy = StampPolicy::python_1_6_2().enforce(false);
+    let (transport, iface) = stamp_policy_transport(policy).await;
+    let mut announce_rx = transport.recv_announces().await;
+    let (case, packet) = stamp_fixture_announce("stamped");
+
+    feed_stamped_fixture(&transport, iface, &packet).await;
+
+    let event = announce_rx.try_recv().expect("stamped announce is accepted");
+    assert!(!case["app_data"].is_null());
+    assert_eq!(event.app_data.as_slice(), stamp_fixture_hex(&case["app_data"]));
+    assert!(transport.has_path(&packet.destination).await);
+}
+
+#[tokio::test]
 async fn compatibility_toggle_keeps_an_insufficient_stamp_in_the_app_data() {
     let policy = StampPolicy::python_1_6_2().enforce(false);
     let (transport, iface) = stamp_policy_transport(policy).await;

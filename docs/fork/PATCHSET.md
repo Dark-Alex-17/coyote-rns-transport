@@ -39,7 +39,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 `0556922b` and `9eb87c99`. The `announce receive` patch is fork commits
 `428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b`, `ee251ad7`,
 `45951ffd`, `da14fdae`, `3b06bd0f`, `ca3fe65c`, `2c205cae`, `ec77a9ba`,
-`b50359f4`, `b57d7f55`, `138f4725`, `12bdefda`, `b250e36a` and `90654660`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`, `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`, `66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55`, `ef7f5607`, `9f8f007a`, `da148adb`, `7c276d41`, `f1fa97a0`, `12bdefda`, `f83466e4`, `f5e3647e`, `619f39f7`, `4f4680c7`, `ae9bf2c5` and `6ee9406d`. The `connect cancel test` patch is fork commits `ab4cdb12`, `bf10de3b`, `b50359f4`, `138f4725`, `9b2cc7f7` and `6e48b468`. The `stamp persistence` patch is fork commits `35e57326`, `69cd3e33`, `e3cdca48`, `4118adb6`, `7e2f0f40`, `5ef893e5` and `9719b46e`. The `stamped path requests` patch is fork commits `c54dcd81`, `23e555ff`, `cf953902`, `9715e398` and `00c62be7`.
+`b50359f4`, `b57d7f55`, `138f4725`, `12bdefda`, `b250e36a` and `90654660`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`, `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`, `66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55`, `ef7f5607`, `9f8f007a`, `da148adb`, `7c276d41`, `f1fa97a0`, `12bdefda`, `f83466e4`, `f5e3647e`, `619f39f7`, `4f4680c7`, `ae9bf2c5` and `6ee9406d`. The `connect cancel test` patch is fork commits `ab4cdb12`, `bf10de3b`, `b50359f4`, `138f4725`, `9b2cc7f7` and `6e48b468`. The `stamp persistence` patch is fork commits `35e57326`, `69cd3e33`, `e3cdca48`, `4118adb6`, `7e2f0f40`, `5ef893e5` and `9719b46e`. The `stamped path requests` patch is fork commits `c54dcd81`, `23e555ff`, `cf953902`, `9715e398`, `00c62be7` and `4d765a34`.
 
 | File | Patch |
 | --- | --- |
@@ -137,6 +137,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/transport/jobs_parts/link_maintenance.rs` | announce receive |
 | `crates/libs/rns-transport/src/transport/jobs_parts/link_table_cleanup.rs` | announce receive |
 | `crates/libs/rns-transport/src/transport/jobs_parts/stamped_path_requests.rs` | stamped path requests |
+| `crates/libs/rns-transport/src/transport/jobs_parts/tests.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/transport/lifecycle.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/links_parts/transport.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/links_parts/transport_sections/await_path.rs` | stamped path requests |
@@ -980,7 +981,7 @@ left unstored and the new malformed files in
 passes the verify records to Python by absolute path, and states both
 branches of Python's ratchet persistence in the README.
 
-Fork commits `c54dcd81`, `23e555ff`, `cf953902`, `9715e398` and `00c62be7`: R10, stamped path requests. RNS 1.6.2 path
+Fork commits `c54dcd81`, `23e555ff`, `cf953902`, `9715e398`, `00c62be7` and `4d765a34`: R10, stamped path requests. RNS 1.6.2 path
 request stamps (`RNS/Transport.py:2172-2232`, `:3919-3945`, `:4191-4265` at
 Python Reticulum commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`).
 Upstream site: `PathRequests::generate` and `decode` in
@@ -995,8 +996,8 @@ any request longer than a destination hash used to be taken with its tag cut
 to 16 bytes, and an enforcing policy drops a request whose stamp misses
 `pr_cost`
 (`path_requests_parts/request_decode.rs`, `inbound_processing.rs`). Every
-generated request body carries the instance's identity hash, while the
-header transport field is set only on a transport instance
+generated request body carries the instance's identity hash, and the
+request stays HEADER_1, which serializes no transport id
 (`path_requests_parts/emit.rs`), so an instance that is not a transport
 sends 48 bytes where it sent 32 (`RNS/Transport.py:3919-3922`). When the
 policy emits, the public
@@ -1006,12 +1007,15 @@ request with its caller's tag under a short handler guard and returns at
 once with a trace counting only the interfaces it matched
 (`InterfaceManager::path_request_matched_ifaces` in
 `src/iface_parts/interfacemanager_send.rs`), and `await_path` takes its deadline before the
-request (`links_parts/transport_sections/await_path.rs`). A request starts
+request (`links_parts/transport_sections/await_path.rs`); a request that
+matches no interface is not queued. A request starts
 its cooldown only when the queue accepts it, as Python records it before
 queueing (`RNS/Transport.py:3933-3934`), and the worker's send does not
 record it again. Requests are queued on a
-64-entry, destination-deduplicated
-queue (`path_requests_parts/stamped_queue.rs`) that the
+64-entry queue deduplicated on destination and scope, where every unscoped
+request for a destination shares one key and one scoped to an interface
+has its own, as Python keys it (`RNS/Transport.py:1542`)
+(`path_requests_parts/stamped_queue.rs`), that the
 `stamped-path-requests` worker (`jobs_parts/stamped_path_requests.rs`),
 Python's single stamper (`RNS/Transport.py:1550-1561`), grinds at
 `pr_value` on the blocking pool with no guard held and sends, along the
@@ -1019,8 +1023,12 @@ route its sender would have used. A grind that passes `pr_stamp_timeout` or fail
 nothing and logs a warning naming the destination
 (`path_requests_parts/stamp_grind.rs`), as Python cancels the emission
 (`RNS/Transport.py:4254-4258`); one cancelled by `Transport::stop` sends
-nothing and logs at debug. `generate_recursive` relays stay
-unstamped and no stamp cache is kept; the README lists both divergences.
+nothing and logs at debug, and the worker checks the cancel again after a
+grind, so a stamp found after the stop is not sent. `generate_recursive`
+relays are generated anew unstamped, dropping a valid stamp the received
+request carried where Python relays its `ext_payload` verbatim
+(`RNS/Transport.py:4095`, `:4163`, `:4177`), and no stamp cache is kept;
+the README lists both divergences.
 `tools/scripts/generate_rns_1_6_2_stamp_vectors.py` records Python's 32, 48
 and 64-byte requests in the fixture and gains a `path_request` verify kind,
 through which an ignored test has pinned Python 1.6.2 validate a request
@@ -1046,6 +1054,10 @@ stamp worker instead of grinding inline, so `await_path`,
 records the cooldown only when the queue accepts the request, sends
 without recording it again, and pins a caller-chosen tag and the Python
 verifier's rejection message.
+The sixth commit, `4d765a34`, dedups queued requests per destination and
+interface scope, queues nothing when the public request matches no
+interface, sends nothing when the transport stops while a stamp is ground,
+and states in the README that a relayed request drops a received stamp.
 
 ## 0.18.5 (upstream 0.14.0)
 

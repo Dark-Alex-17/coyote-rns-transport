@@ -624,24 +624,30 @@ Removed) bullet of its own, marked as such.
   Received path requests are taken only at 32, 48 or 64 bytes, and an
   enforcing policy drops one whose stamp is missing or below `pr_cost`
   (`RNS/Transport.py:2172-2232`). Every path request the transport writes
-  carries its identity hash in the body, while the header transport field
-  is set only on a transport instance (`RNS/Transport.py:3919-3945`).
+  carries its identity hash in the body; the request is HEADER_1, which
+  carries no transport id on the wire, as only a HEADER_2 packet
+  serializes one (`RNS/Transport.py:3919-3945`).
   When the stamp policy emits, as `StampPolicy::python_1_6_2()` does, the
   transport sends the 64-byte stamped request, ground at `pr_value` on the
   blocking pool with no transport lock held. `Transport::request_path` and
   the re-requests for an expired path or a closed pending link are queued,
-  at most 64 and one per destination, for the `stamped-path-requests`
+  at most 64 and one per destination and scope, where every unscoped
+  request for a destination shares one entry and one scoped to an
+  interface has its own as Python keys them (`RNS/Transport.py:1542`), for
+  the `stamped-path-requests`
   worker, Python's single stamper (`RNS/Transport.py:1550-1561`), which
   grinds and sends them; `Transport::request_path` does not grind inline,
   returns at once with a `TxDispatchTrace` that counts only the interfaces
-  the request matched, in `matched_ifaces`, and `await_path` takes its
+  the request matched, in `matched_ifaces`, queues nothing when none
+  matched, and `await_path` takes its
   deadline before the request. A queued request starts its cooldown
   only when the queue accepts it, as Python records the request before it
   queues it (`RNS/Transport.py:3933-3934`), and the worker's send does not
   record it again; a duplicate or a full queue leaves it alone. A grind that passes
   `pr_stamp_timeout` or fails sends nothing and logs a warning naming the
   destination; one cancelled by `Transport::stop` sends nothing and logs at
-  debug (`RNS/Transport.py:4254-4258`). A queued request
+  debug (`RNS/Transport.py:4254-4258`), and a stamp found after the stop
+  is not sent either. A queued request
   keeps the tag its caller passed. With emission off the 48-byte unstamped
   request is sent; see Changed for the request that used to be 32 bytes.
   Relayed path requests stay unstamped; the README lists that and the
@@ -657,12 +663,17 @@ Removed) bullet of its own, marked as such.
   `transport/path_requests_parts/stamp_ingress_tests.rs` (Python's 48 and
   64-byte requests byte for byte, the enforcing and lenient receivers),
   `transport/path_requests_parts/stamped_queue.rs` (deduplication keeping
-  the first entry with its route and tag, `push` reporting acceptance, the
-  64-entry cap, `take_all`), `transport/tests_parts/path_request_stamped_emit.rs`
+  the first unscoped entry with its route and tag, a scoped request kept
+  beside an unscoped one, `push` reporting acceptance, the
+  64-entry cap, `take_all`), `transport/jobs_parts/tests.rs` (a stamp
+  found after the cancel producing no packet),
+  `transport/tests_parts/path_request_stamped_emit.rs`
   (an expired-path re-request sent stamped at 15.8 by the worker, the
   public call queued with the caller's tag and sent stamped by the worker
   with emission on and 48 bytes with it off, its trace matching no interface
-  for an unknown `on_iface`, its cooldown set at queue time
+  for an unknown `on_iface` with nothing queued and no cooldown, a scoped
+  public request queued and sent beside a queued unscoped one for the same
+  destination, its cooldown set at queue time
   with a repeat call sending nothing more, a full queue leaving the cooldown
   alone, a timed out grind sending nothing, a `Duration::MAX` timeout still
   sending, `await_path` keeping its deadline while the stamp grinds),
@@ -679,6 +690,11 @@ Removed) bullet of its own, marked as such.
 
 ### Changed
 
+- Under an emitting stamp policy `Transport::request_path` returns before
+  the request is sent: its `TxDispatchTrace` has `sent_ifaces == 0` and
+  `queued_ifaces == 0`, and only `matched_ifaces` is set; with 0 matched
+  nothing is queued. Callers observe the path through `await_path` or the
+  path table. Pinned by `transport/tests_parts/path_request_stamped_emit.rs`.
 - `Transport::remote_link_cost` and `set_destination_announce_app_data`
   document what they keep. An accepted announce registers an output
   destination that only `deregister_destination` removes, so an announced

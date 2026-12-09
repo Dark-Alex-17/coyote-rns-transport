@@ -30,7 +30,7 @@ per fork task.
 
 Every file changed since the `0.18.5` release and the patch each change
 belongs to. Patch ids: R1 is ci macos runner, R2 is stamp math,
-R3 is stamp grinder, R4 is stamp policy, R5 is announce receive, R6 is announce emit, R7 is announce emit transport, R8 is connect cancel test, R9 is stamp persistence, R10 is stamped path requests. The `ci macos runner` patch is fork commits
+R3 is stamp grinder, R4 is stamp policy, R5 is announce receive, R6 is announce emit, R7 is announce emit transport, R8 is connect cancel test, R9 is stamp persistence, R10 is stamped path requests, R11 is stamped link requests. The `ci macos runner` patch is fork commits
 `2e1cd507`, `2fd17928` and `6cc8c6e3`. The `stamp math` patch is fork
 commits `d4cfa857`, `f3e5e1e1`, `06da6014` and `9287dd1b`. The `stamp
 grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
@@ -39,7 +39,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 `0556922b` and `9eb87c99`. The `announce receive` patch is fork commits
 `428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b`, `ee251ad7`,
 `45951ffd`, `da14fdae`, `3b06bd0f`, `ca3fe65c`, `2c205cae`, `ec77a9ba`,
-`b50359f4`, `b57d7f55`, `138f4725`, `12bdefda`, `b250e36a` and `90654660`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`, `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`, `66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55`, `ef7f5607`, `9f8f007a`, `da148adb`, `7c276d41`, `f1fa97a0`, `12bdefda`, `f83466e4`, `f5e3647e`, `619f39f7`, `4f4680c7`, `ae9bf2c5` and `6ee9406d`. The `connect cancel test` patch is fork commits `ab4cdb12`, `bf10de3b`, `b50359f4`, `138f4725`, `9b2cc7f7` and `6e48b468`. The `stamp persistence` patch is fork commits `35e57326`, `69cd3e33`, `e3cdca48`, `4118adb6`, `7e2f0f40`, `5ef893e5` and `9719b46e`. The `stamped path requests` patch is fork commits `c54dcd81`, `23e555ff`, `cf953902`, `9715e398`, `00c62be7` and `4d765a34`.
+`b50359f4`, `b57d7f55`, `138f4725`, `12bdefda`, `b250e36a` and `90654660`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`, `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`, `66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55`, `ef7f5607`, `9f8f007a`, `da148adb`, `7c276d41`, `f1fa97a0`, `12bdefda`, `f83466e4`, `f5e3647e`, `619f39f7`, `4f4680c7`, `ae9bf2c5` and `6ee9406d`. The `connect cancel test` patch is fork commits `ab4cdb12`, `bf10de3b`, `b50359f4`, `138f4725`, `9b2cc7f7` and `6e48b468`. The `stamp persistence` patch is fork commits `35e57326`, `69cd3e33`, `e3cdca48`, `4118adb6`, `7e2f0f40`, `5ef893e5` and `9719b46e`. The `stamped path requests` patch is fork commits `c54dcd81`, `23e555ff`, `cf953902`, `9715e398`, `00c62be7` and `4d765a34`. The `stamped link requests` patch is fork commit `7d2feb8c`.
 
 | File | Patch |
 | --- | --- |
@@ -81,13 +81,19 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/lxmf-runtime/examples/in_process_sdk_benchmark.rs` | stamp policy |
 | `crates/libs/lxmf-runtime/src/tests.rs` | stamp policy |
 | `crates/libs/lxmf-runtime/src/tests_link_delivery.rs` | stamp policy |
-| `crates/libs/rns-transport/CHANGELOG.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests |
+| `crates/libs/rns-transport/CHANGELOG.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests, stamped link requests |
 | `crates/libs/rns-transport/Cargo.toml` | stamp policy |
-| `crates/libs/rns-transport/README.md` | stamp policy, announce receive, announce emit, announce emit transport, stamp persistence, stamped path requests |
+| `crates/libs/rns-transport/README.md` | stamp policy, announce receive, announce emit, announce emit transport, stamp persistence, stamped path requests, stamped link requests |
 | `crates/libs/rns-transport/fuzz/Cargo.toml` | announce receive, stamped path requests |
 | `crates/libs/rns-transport/fuzz/fuzz_targets/announce_stamp_ext_decode.rs` | announce receive |
 | `crates/libs/rns-transport/fuzz/fuzz_targets/path_request_stamp_ext_decode.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/destination.rs` | announce receive, announce emit |
+| `crates/libs/rns-transport/src/destination/link_parts/link.rs` | stamped link requests |
+| `crates/libs/rns-transport/src/destination/link_parts/link_sections/link_stamp.rs` | stamped link requests |
+| `crates/libs/rns-transport/src/destination/link_parts/link_sections/new.rs` | stamped link requests |
+| `crates/libs/rns-transport/src/destination/link_parts/link_sections/new_from_request.rs` | stamped link requests |
+| `crates/libs/rns-transport/src/destination/link_parts/link_sections/remove_channel_handler.rs` | stamped link requests |
+| `crates/libs/rns-transport/src/destination/link_parts/linkhandleresult.rs` | stamped link requests |
 | `crates/libs/rns-transport/src/destination/request/tests.rs` | announce receive |
 | `crates/libs/rns-transport/src/destination/tests.rs` | announce receive, announce emit |
 | `crates/libs/rns-transport/src/destination_parts/announce_emit.rs` | announce emit, announce emit transport |
@@ -98,7 +104,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/destination_parts/module_prelude.rs` | announce receive, announce emit |
 | `crates/libs/rns-transport/src/discovery/announce.rs` | stamp math |
 | `crates/libs/rns-transport/src/discovery/announce_tests.rs` | stamp math |
-| `crates/libs/rns-transport/src/error.rs` | announce emit, announce emit transport |
+| `crates/libs/rns-transport/src/error.rs` | announce emit, announce emit transport, stamped link requests |
 | `crates/libs/rns-transport/src/iface_parts/interfacemanager_send.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/lib.rs` | stamp math |
 | `crates/libs/rns-transport/src/stamp.rs` | stamp math, stamp grinder, stamp policy, announce receive, announce emit, stamped path requests |
@@ -126,8 +132,8 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/transport/announce_parts/remote_link_costs.rs` | announce receive |
 | `crates/libs/rns-transport/src/transport/announce_parts/retransmit.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/announce_parts/stamp_admission.rs` | announce receive |
-| `crates/libs/rns-transport/src/transport/config.rs` | stamp policy, announce receive, announce emit transport, stamp persistence, stamped path requests |
-| `crates/libs/rns-transport/src/transport/core.rs` | announce receive, announce emit transport, stamp persistence, stamped path requests |
+| `crates/libs/rns-transport/src/transport/config.rs` | stamp policy, announce receive, announce emit transport, stamp persistence, stamped path requests, stamped link requests |
+| `crates/libs/rns-transport/src/transport/core.rs` | announce receive, announce emit transport, stamp persistence, stamped path requests, stamped link requests |
 | `crates/libs/rns-transport/src/transport/core_parts/announce_send.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/handler.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/transport/handler_parts/path_request.rs` | stamped path requests |
@@ -139,15 +145,20 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/transport/jobs_parts/stamped_path_requests.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/transport/jobs_parts/tests.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/transport/lifecycle.rs` | announce emit transport |
-| `crates/libs/rns-transport/src/transport/links_parts/transport.rs` | announce emit transport |
+| `crates/libs/rns-transport/src/transport/link_stamp.rs` | stamped link requests |
+| `crates/libs/rns-transport/src/transport/link_stamp_parts/tests.rs` | stamped link requests |
+| `crates/libs/rns-transport/src/transport/links_parts/transport.rs` | announce emit transport, stamped link requests |
 | `crates/libs/rns-transport/src/transport/links_parts/transport_sections/await_path.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/transport/links_parts/transport_sections/close_channel.rs` | announce receive, announce emit transport, stamped path requests |
+| `crates/libs/rns-transport/src/transport/links_parts/transport_sections/link_open.rs` | stamped link requests |
+| `crates/libs/rns-transport/src/transport/links_parts/transport_sections/link_stamped.rs` | stamped link requests |
 | `crates/libs/rns-transport/src/transport/links_parts/transport_sections/register_destination.rs` | announce emit transport, stamp persistence |
 | `crates/libs/rns-transport/src/transport/links_parts/transport_sections/shared_instance_announce.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/links_parts/transport_sections/shared_instance_reconnect.rs` | announce receive, announce emit transport |
-| `crates/libs/rns-transport/src/transport/mod.rs` | stamp policy, announce receive, announce emit transport, stamped path requests |
-| `crates/libs/rns-transport/src/transport/mod_parts/transport.rs` | announce emit transport |
-| `crates/libs/rns-transport/src/transport/path.rs` | announce emit |
+| `crates/libs/rns-transport/src/transport/mod.rs` | stamp policy, announce receive, announce emit transport, stamped path requests, stamped link requests |
+| `crates/libs/rns-transport/src/transport/mod_parts/transport.rs` | announce emit transport, stamped link requests |
+| `crates/libs/rns-transport/src/transport/path.rs` | announce emit, stamped link requests |
+| `crates/libs/rns-transport/src/transport/path_parts/link_request_stamp.rs` | stamped link requests |
 | `crates/libs/rns-transport/src/transport/path_parts/local_path_response.rs` | announce emit, announce emit transport |
 | `crates/libs/rns-transport/src/transport/path_requests.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/transport/path_requests_parts/emit.rs` | stamped path requests |
@@ -158,7 +169,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/transport/path_requests_parts/stamp_ingress_tests.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/transport/path_requests_parts/stamped_queue.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/transport/reticulum_announce_cache.rs` | announce receive |
-| `crates/libs/rns-transport/src/transport/tests.rs` | announce receive, announce emit, announce emit transport, stamp persistence, stamped path requests |
+| `crates/libs/rns-transport/src/transport/tests.rs` | announce receive, announce emit, announce emit transport, stamp persistence, stamped path requests, stamped link requests |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_app_data_budget.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_adversary.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_seam.rs` | announce emit transport |
@@ -170,6 +181,8 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_throttle.rs` | announce emit transport, stamped path requests |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_transport.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_stamp_enforcement.rs` | announce receive, announce emit transport |
+| `crates/libs/rns-transport/src/transport/tests_parts/link_request_stamp_ingress.rs` | stamped link requests |
+| `crates/libs/rns-transport/src/transport/tests_parts/link_request_stamped_emit.rs` | stamped link requests |
 | `crates/libs/rns-transport/src/transport/tests_parts/module_prelude.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/transport/tests_parts/path_request_duplicate_scoping.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/transport/tests_parts/path_request_emit_refusal.rs` | announce emit, stamped path requests |
@@ -204,13 +217,14 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/tests/path_interface_usage_probe2.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/request_receipt_readme.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/resolve_destination_deadline_api.rs` | stamp policy |
-| `crates/libs/rns-transport/tests/rns_1_6_2_stamps.rs` | stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, stamped path requests |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps.rs` | stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, stamped path requests, stamped link requests |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_python.rs` | announce emit |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_python_rebuild.rs` | announce emit |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_transport.rs` | announce emit transport |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_usage_probe.rs` | announce emit |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_receive.rs` | announce receive, announce emit |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/grinder.rs` | stamp grinder |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/link_request_python_verify.rs` | stamped link requests |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/path_request_ingress.rs` | stamped path requests |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/path_request_usage_probe.rs` | stamped path requests |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/policy_default.rs` | stamp policy |
@@ -229,10 +243,10 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/tests/support/client_transport.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/support/tcp_server_on.rs` | stamp policy |
 | `crates/libs/test-support/fixtures/rns_1_6_2_stamps.json` | stamp math, announce receive, stamped path requests |
-| `docs/fork/PATCHSET.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests |
+| `docs/fork/PATCHSET.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests, stamped link requests |
 | `docs/runbooks/fuzzing-campaign.md` | announce receive, stamped path requests |
 | `tools/scripts/fuzz-campaign.sh` | announce receive, stamped path requests |
-| `tools/scripts/generate_rns_1_6_2_stamp_vectors.py` | stamp math, announce receive, announce emit, stamp persistence, stamped path requests |
+| `tools/scripts/generate_rns_1_6_2_stamp_vectors.py` | stamp math, announce receive, announce emit, stamp persistence, stamped path requests, stamped link requests |
 | `xtask/src/main_parts/run_key_management_check.rs` | stamped path requests |
 
 Fork commits `2e1cd507`, `2fd17928` and `6cc8c6e3`: R1, ci macos runner. CI only, no
@@ -1058,6 +1072,38 @@ The sixth commit, `4d765a34`, dedups queued requests per destination and
 interface scope, queues nothing when the public request matches no
 interface, sends nothing when the transport stops while a stamp is ground,
 and states in the README that a relayed request drops a received stamp.
+
+Fork commit `7d2feb8c`: R11, stamped link requests. RNS 1.6.2 link request
+stamps (`RNS/Link.py:189-198`, `:319-325`, `:346-390` at Python Reticulum
+commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`), where the request's
+X25519 key is itself a stamp over `destination hash || Ed25519 key` and the
+request bytes are unchanged.
+Upstream site: `Transport::link` in
+`src/transport/links_parts/transport_sections/link_open.rs`, which sent a
+random key, `Link::refresh_local_identity` in
+`src/destination/link_parts/link_sections/remove_channel_handler.rs`, and
+`handle_link_request_as_destination` in `src/transport/path.rs`, which
+proved every well-formed request.
+Under a policy that emits, `Transport::link` grinds the key at the link
+cost the destination announced, else `default_link_cost()`, clamped to
+`LINK_COST_CAP` (`transport/link_stamp.rs`), on the blocking pool with no
+lock held; calls for one destination share one grind and one link through
+a watch-channel claim per destination, and a grind that times out, fails
+or is cancelled returns `RnsError::StampUnavailable` and sends nothing
+(`links_parts/transport_sections/link_stamped.rs`). The new
+`Transport::restart_link` grinds a fresh key over the link's Ed25519 key
+so the new request has a new packet hash, and leaves a link that became
+active during the grind as it is. `Link::new_with_identity` and
+`Link::stamp_cost` are new (`link_sections/link_stamp.rs`), and the sync
+`Link::restart` keeps a stamped link's key with a warning. An enforcing
+responder drops a request whose key misses the destination's
+`link_cost()` with a debug log and sends no proof
+(`path_parts/link_request_stamp.rs`). The generator gains a `link_request`
+verify kind that runs `Link.validate_request` with `LR_STAMPS_ENFORCED`,
+through which an ignored test has pinned Python 1.6.2 accept a request the
+transport emitted and refuse the understamped fixture case; the README
+lists the cost clamp, the kept key on a sync restart and the request
+length rule as divergences.
 
 ## 0.18.5 (upstream 0.14.0)
 

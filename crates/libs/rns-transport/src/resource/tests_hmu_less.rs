@@ -177,6 +177,84 @@ fn a_receiver_learns_a_smaller_sender_stride_from_the_first_hashmap_update() {
     assert!(updates.len() >= 3);
 }
 
+#[test]
+fn an_advertisement_too_large_even_without_its_hashmap_is_refused() {
+    let (link, _) = resource_link_pair();
+    let prepared = ResourceManager::prepare_send_with_compression(
+        &link,
+        b"payload".to_vec(),
+        None,
+        Some(vec![0xAB; LINK_PACKET_MDU]),
+        false,
+        DEFAULT_RESOURCE_INTERFACE_MTU,
+        false,
+    );
+    assert!(matches!(prepared, Err(RnsError::InvalidArgument)));
+}
+
+#[test]
+fn an_advertisement_exactly_the_link_mdu_keeps_its_hashmap() {
+    // Above 255 bytes the request id is a bin16 field, so each extra byte
+    // grows the packed advertisement by exactly one.
+    const PROBE_LEN: usize = 256;
+    let (link, _) = resource_link_pair();
+    let payload = b"boundary".to_vec();
+    let advertised_with = |request_id_len: usize| {
+        let prepared = prepare_with_request_id(
+            &link,
+            payload.clone(),
+            request_id_len,
+            DEFAULT_RESOURCE_INTERFACE_MTU,
+        );
+        decrypt_advertisement(&link, &prepared.first.advertisement_packet())
+    };
+    let probe = advertised_with(PROBE_LEN);
+    assert!(!probe.hashmap.is_empty());
+    let exact_len = PROBE_LEN + LINK_PACKET_MDU - probe.pack().expect("pack").len();
+
+    let exact = advertised_with(exact_len);
+    assert_eq!(exact.pack().expect("pack").len(), LINK_PACKET_MDU);
+    assert_eq!(exact.hashmap.len(), MAPHASH_LEN, "an advertisement that fits keeps its hashmap");
+    assert!(advertised_with(exact_len + 1).hashmap.is_empty());
+}
+
+#[test]
+fn an_exhausted_request_past_the_last_segment_fails_the_sender() {
+    let (mut link, _) = resource_link_pair();
+    let mut manager = ResourceManager::new_with_config(Duration::from_secs(30), 8);
+    let prepared = ResourceManager::prepare_send(
+        &link,
+        random_payload(34_000),
+        None,
+        None,
+        false,
+        DEFAULT_RESOURCE_INTERFACE_MTU,
+    )
+    .expect("prepare resource");
+    let advertised = decrypt_advertisement(&link, &prepared.first.advertisement_packet());
+    assert_eq!(advertised.parts as usize, HASHMAP_MAX_LEN, "the hashmap fills one segment");
+    let (resource_hash, _) = manager.track_prepared(prepared);
+    manager.confirm_outbound_dispatch(resource_hash, true);
+    let mut last_map_hash = [0u8; MAPHASH_LEN];
+    last_map_hash.copy_from_slice(&advertised.hashmap[advertised.hashmap.len() - MAPHASH_LEN..]);
+    let request = ResourceRequest {
+        hashmap: HashmapStatus::Exhausted { last_map_hash },
+        resource_hash,
+        requested_hashes: Vec::new(),
+    };
+
+    let responses = manager.handle_packet(
+        &resource_packet(PacketContext::ResourceRequest, &request.encode(), *link.id()),
+        &mut link,
+    );
+
+    assert!(responses.is_empty(), "there is no segment past the last one to send");
+    assert_eq!(
+        manager.outgoing.get(&resource_hash).expect("sender").status,
+        ResourceStatus::Failed
+    );
+}
+
 /// An advertisement for a receiver on `link`, with `hashes` map hashes of
 /// a 200-part resource.
 fn deliver_partial_advertisement(
@@ -233,6 +311,37 @@ fn a_hashmap_update_without_hashes_for_a_later_segment_fails_the_transfer() {
         })
         .collect();
     assert_eq!(failures, ["empty_hashmap_update"]);
+}
+
+#[test]
+fn a_hashmap_update_without_hashes_for_a_later_segment_fails_a_split_assembly() {
+    let (sender_link, mut receiver_link) = resource_link_pair();
+    let mut manager = ResourceManager::new_with_config(Duration::from_secs(30), 8);
+    let (original_hash, second, _, _) = link_a_has_segment_one(&mut manager, &mut receiver_link);
+    let advert_packet = resource_packet(
+        PacketContext::ResourceAdvrtisement,
+        &second.pack().expect("pack"),
+        *receiver_link.id(),
+    );
+    assert_eq!(manager.handle_packet(&advert_packet, &mut receiver_link).len(), 1);
+
+    let responses = deliver_hash_update(&mut manager, &mut receiver_link, second.hash, 1);
+
+    assert_eq!(responses.len(), 1);
+    assert_eq!(responses[0].context, PacketContext::ResourceReceiverCancel);
+    let cancel = decrypt_link_packet(&sender_link, &responses[0]);
+    assert_eq!(cancel.data.as_slice(), second.hash.as_slice());
+    assert!(manager.incoming.is_empty());
+    assert!(!manager.incoming_segments.contains_key(&original_hash));
+    let failures: Vec<(Hash, String)> = manager
+        .drain_events()
+        .into_iter()
+        .filter_map(|event| match event.kind {
+            ResourceEventKind::InboundFailed(failure) => Some((event.hash, failure.reason)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(failures, [(original_hash, "empty_hashmap_update".to_string())]);
 }
 
 #[test]

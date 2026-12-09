@@ -18,6 +18,11 @@ impl ResourceManager {
         };
         let receiver = self.incoming.get_mut(&update.resource_hash);
         let Some(receiver) = receiver.filter(|receiver| receiver.link_id == *link.id()) else {
+            log::debug!(
+                "[resource-diag] hash_update_dropped link={} hash={} reason=no_matching_receiver",
+                link.id(),
+                update.resource_hash
+            );
             return;
         };
         match receiver.handle_hash_update(&update) {

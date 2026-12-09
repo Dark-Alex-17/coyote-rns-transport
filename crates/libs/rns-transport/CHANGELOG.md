@@ -806,15 +806,21 @@ Removed) bullet of its own, marked as such.
   dropped with `InboundFailed("empty_hashmap_update")`, a warning names the
   resource hash and the reason, and a receiver cancel goes back on the link
   (`src/resource/receiver_parts/hashmap.rs`,
-  `src/resource/manager_parts/hash_update.rs`). A Python receiver older
-  than 1.6.0 cancels a transfer whose advertisement came without its
-  hashmap. A request or hashmap update that fails to decode is logged at
-  debug with the reason and its length. Pinned by
+  `src/resource/manager_parts/hash_update.rs`). A receiver running Python
+  Reticulum 1.5.2 cancels a transfer whose advertisement came without its
+  hashmap, because its hashmap update cancels on zero hashes for any
+  segment (`RNS/Resource.py:506-508` in Python Reticulum 1.5.2). A request
+  or hashmap update that fails to decode is logged at debug with the reason
+  and its length, and a hashmap update matching no receiver on its link is
+  logged at debug with the resource hash. Pinned by
   `resource/tests_hmu_less.rs` (an oversize advertisement completing over
   one and over two hashmap segments, its first request equal to `0xFE` and
   the resource hash, a sender at a 300-byte MTU completing to a receiver at
-  the default one, a later segment's empty update failing the transfer
-  with a receiver cancel, and a segment zero empty update asked for again)
+  the default one, an advertisement too large without its hashmap refused,
+  one exactly the link MDU keeping its hashmap, a request past the last
+  segment failing the sender, a later segment's empty update failing the
+  transfer or a split resource's whole assembly with a receiver cancel, and
+  a segment zero empty update asked for again)
   and `rns_1_6_2_stamps_parts/resource_request_empty.rs` (the request bytes
   equal to the Python 1.6.2 fixture).
 - `ResourceAdvertisement::app_flag()` reads the RNS 1.6.2 application flag,

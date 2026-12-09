@@ -39,7 +39,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 `0556922b` and `9eb87c99`. The `announce receive` patch is fork commits
 `428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b`, `ee251ad7`,
 `45951ffd`, `da14fdae`, `3b06bd0f`, `ca3fe65c`, `2c205cae`, `ec77a9ba`,
-`b50359f4`, `b57d7f55`, `138f4725`, `12bdefda`, `b250e36a` and `90654660`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`, `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`, `66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55`, `ef7f5607`, `9f8f007a`, `da148adb`, `7c276d41`, `f1fa97a0`, `12bdefda`, `f83466e4`, `f5e3647e`, `619f39f7`, `4f4680c7`, `ae9bf2c5` and `6ee9406d`. The `connect cancel test` patch is fork commits `ab4cdb12`, `bf10de3b`, `b50359f4`, `138f4725`, `9b2cc7f7` and `6e48b468`. The `stamp persistence` patch is fork commits `35e57326`, `69cd3e33`, `e3cdca48`, `4118adb6`, `7e2f0f40`, `5ef893e5` and `9719b46e`. The `stamped path requests` patch is fork commits `c54dcd81`, `23e555ff`, `cf953902`, `9715e398`, `00c62be7` and `4d765a34`. The `stamped link requests` patch is fork commits `7d2feb8c` and `b7df73fe`.
+`b50359f4`, `b57d7f55`, `138f4725`, `12bdefda`, `b250e36a` and `90654660`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`, `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`, `66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55`, `ef7f5607`, `9f8f007a`, `da148adb`, `7c276d41`, `f1fa97a0`, `12bdefda`, `f83466e4`, `f5e3647e`, `619f39f7`, `4f4680c7`, `ae9bf2c5` and `6ee9406d`. The `connect cancel test` patch is fork commits `ab4cdb12`, `bf10de3b`, `b50359f4`, `138f4725`, `9b2cc7f7` and `6e48b468`. The `stamp persistence` patch is fork commits `35e57326`, `69cd3e33`, `e3cdca48`, `4118adb6`, `7e2f0f40`, `5ef893e5` and `9719b46e`. The `stamped path requests` patch is fork commits `c54dcd81`, `23e555ff`, `cf953902`, `9715e398`, `00c62be7` and `4d765a34`. The `stamped link requests` patch is fork commits `7d2feb8c`, `b7df73fe` and `2b5fa26c`.
 
 | File | Patch |
 | --- | --- |
@@ -1073,7 +1073,7 @@ interface scope, queues nothing when the public request matches no
 interface, sends nothing when the transport stops while a stamp is ground,
 and states in the README that a relayed request drops a received stamp.
 
-Fork commits `7d2feb8c` and `b7df73fe`: R11, stamped link requests. RNS 1.6.2 link request
+Fork commits `7d2feb8c`, `b7df73fe` and `2b5fa26c`: R11, stamped link requests. RNS 1.6.2 link request
 stamps (`RNS/Link.py:189-198`, `:319-325`, `:346-390` at Python Reticulum
 commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`), where the request's
 X25519 key is itself a stamp over `destination hash || Ed25519 key` and the
@@ -1110,7 +1110,10 @@ through which an ignored test has pinned Python 1.6.2 accept a request the
 transport emitted and the valid fixture case, and refuse the understamped
 one framed the same way; the README
 lists the cost clamp, the kept key on a sync restart and the request
-length rule as divergences.
+length rule as divergences. The grind timeout tests give their cost 2 legs a
+10 s timeout so only the cost 40 leg runs at `MIN_STAMP_TIMEOUT`, and the
+README states that every call waiting on a failed grind gets
+`StampUnavailable` and that a failed restart leaves its link untouched.
 
 ## 0.18.5 (upstream 0.14.0)
 

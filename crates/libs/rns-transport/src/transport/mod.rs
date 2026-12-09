@@ -5,6 +5,7 @@ use link_table::LinkTable;
 use packet_cache::PacketCache;
 use path_requests::create_path_request_destination;
 use path_requests::PathRequest;
+use path_requests::PathRequestRoute;
 use path_requests::PathRequests;
 use path_requests::PendingStampedPathRequests;
 use path_requests::TagBytes;

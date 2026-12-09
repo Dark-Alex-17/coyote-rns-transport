@@ -76,10 +76,15 @@ impl Transport {
         self.handler.lock().await.in_links.get(link_id).cloned()
     }
 
-    /// Broadcasts a path request for `destination`, on `on_iface` alone when given. When
-    /// the stamp policy emits, the request is stamped first and is not sent when no stamp
-    /// is found in time, which returns an empty trace (`RNS/Transport.py:3928-3936`,
-    /// `:4234-4265`).
+    /// Broadcasts a path request for `destination`, on `on_iface` alone when given.
+    ///
+    /// When the stamp policy emits, nothing is sent here: the request is queued with `tag`
+    /// for the stamped path request worker, which grinds and sends it later, or drops it
+    /// when no stamp is found in time, as Python hands it to its single stamper
+    /// (`RNS/Transport.py:1550-1561`, `:3928-3936`, `:4234-4265`). The call returns at once
+    /// with a trace whose only count is `matched_ifaces`, the interfaces the request would
+    /// go out on; the caller observes the request through the path it brings, as
+    /// [`Self::await_path`] does. The cooldown starts only when the queue accepts it.
     #[allow(clippy::await_holding_invalid_type)] // TASK-026: iface_manager guard spans the path request send, see TransportHandler lock discipline
     pub async fn request_path(
         &self,
@@ -87,27 +92,23 @@ impl Transport {
         on_iface: Option<AddressHash>,
         tag: Option<TagBytes>,
     ) -> TxDispatchTrace {
-        let policy = self.handler.lock().await.config.stamp_policy().clone();
-        let (tag, ext) = if policy.emits() {
-            let tag = super::path_requests::request_tag(tag);
-            let ext = super::path_requests::ground_path_request_ext(
-                &policy,
-                &self.cancel,
-                destination,
-                &tag,
-                &self.name,
-            )
-            .await;
-            let Some(ext) = ext else {
-                return TxDispatchTrace::default();
-            };
-            (Some(tag), Some(ext))
-        } else {
-            (tag, None)
-        };
         let packet = {
             let mut handler = self.handler.lock().await;
-            handler.path_requests.generate(destination, tag, ext)
+            if handler.config.stamp_policy().emits() {
+                handler.queue_stamped_path_request(
+                    destination,
+                    PathRequestRoute::OnIface(on_iface),
+                    tag,
+                );
+                None
+            } else {
+                Some(handler.path_requests.generate(destination, tag, None))
+            }
+        };
+        let Some(packet) = packet else {
+            let matched_ifaces =
+                self.iface_manager.lock().await.path_request_matched_ifaces(on_iface);
+            return TxDispatchTrace { matched_ifaces, ..TxDispatchTrace::default() };
         };
         log::debug!(
             "[tp-diag] path_request_broadcast dst={} on_iface={}",

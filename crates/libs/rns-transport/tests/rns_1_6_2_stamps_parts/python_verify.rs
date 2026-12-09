@@ -14,7 +14,7 @@ use tokio::net::TcpListener;
 use tokio::time::timeout;
 
 use super::accept_within::accept_within;
-use super::path_request_ingress::{read_until, ANSWER_DEADLINE};
+use super::path_request_ingress::{read_until, ANSWER_DEADLINE, QUEUED_ON_ONE_IFACE};
 use super::spawn_plain_client::spawn_plain_client;
 use super::wait_until::wait_until;
 use super::{bytes, cost, fixture, PINNED_RETICULUM};
@@ -165,6 +165,8 @@ fn rust_stamps_validate_in_pinned_python() {
         "rust_stamps_validate_in_pinned_python_rejects",
     );
     assert!(!rejected.status.success(), "pinned Python accepted an understamped Rust stamp");
+    let stderr = String::from_utf8_lossy(&rejected.stderr);
+    assert!(stderr.contains("rejected"), "Python refused the record itself: {stderr}");
 }
 
 fn path_request_record(data: &[u8]) -> Value {
@@ -176,7 +178,8 @@ fn path_request_record(data: &[u8]) -> Value {
 }
 
 /// The data of the stamped path request a transport on the Python 1.6.2 policy puts on a
-/// raw loopback stream when asked for `destination`.
+/// raw loopback stream when asked for `destination`; its stamped path request worker
+/// sends it after the call returns.
 #[deny(clippy::await_holding_invalid_type)]
 async fn emitted_path_request(destination: AddressHash) -> Vec<u8> {
     let mut config =
@@ -190,7 +193,7 @@ async fn emitted_path_request(destination: AddressHash) -> Vec<u8> {
     wait_until("the client to count its stream", || status.connected_streams() >= 1).await;
 
     let dispatch = transport.request_path(&destination, None, None).await;
-    assert_eq!(dispatch.sent_ifaces, 1, "the stamped request is sent on the client");
+    assert_eq!(dispatch, QUEUED_ON_ONE_IFACE, "queued for the worker, nothing sent inline");
     let is_stamped = |packet: &Packet| packet.data.len() == PATH_REQUEST_STAMPED_LENGTH;
     let requests: Vec<_> =
         read_until(&mut stream, ANSWER_DEADLINE, |packets| packets.iter().any(is_stamped))
@@ -246,4 +249,6 @@ async fn rust_path_request_stamps_validate_in_pinned_python() {
         "rust_path_request_stamps_validate_in_pinned_python_rejects",
     );
     assert!(!rejected.status.success(), "pinned Python accepted an understamped path request");
+    let stderr = String::from_utf8_lossy(&rejected.stderr);
+    assert!(stderr.contains("rejected"), "Python refused the record itself: {stderr}");
 }

@@ -264,12 +264,7 @@ impl TransportHandler {
     }
 
     /// Sends a path request for `address`, or, when the stamp policy emits, queues it with
-    /// `tag` for the stamped path request worker, which grinds and sends it
-    /// (`RNS/Transport.py:3928-3936`). The grind never runs under the handler guard.
-    ///
-    /// A queued request starts its cooldown now, not when it is sent, as Python records
-    /// `path_requests[destination_hash]` before `enqueue_stamped_pr`
-    /// (`RNS/Transport.py:3933-3934`).
+    /// `tag` through [`Self::queue_stamped_path_request`] (`RNS/Transport.py:3928-3936`).
     pub(super) async fn request_path(
         &mut self,
         address: &AddressHash,
@@ -277,12 +272,31 @@ impl TransportHandler {
         tag: Option<TagBytes>,
     ) {
         if self.config.stamp_policy().emits() {
-            self.path_requests.record_outgoing_request(address);
-            self.pending_stamped_path_requests.push(*address, on_iface, tag, &self.config.name);
+            self.queue_stamped_path_request(address, PathRequestRoute::AllExcept(on_iface), tag);
             return;
         }
         let packet = self.path_requests.generate(address, tag, None);
         self.dispatch_path_request(address, on_iface, packet).await;
+    }
+
+    /// Queues a path request for `address` with `tag` for the stamped path request worker,
+    /// which grinds it with no handler guard held and sends it along `route`, and returns
+    /// whether it was queued. An accepted request starts its cooldown now, and the worker
+    /// does not record it again when it sends, as Python records
+    /// `path_requests[destination_hash]` before `enqueue_stamped_pr`
+    /// (`RNS/Transport.py:3933-3934`); a duplicate or a full queue leaves the cooldown alone.
+    pub(super) fn queue_stamped_path_request(
+        &mut self,
+        address: &AddressHash,
+        route: PathRequestRoute,
+        tag: Option<TagBytes>,
+    ) -> bool {
+        let queued =
+            self.pending_stamped_path_requests.push(*address, route, tag, &self.config.name);
+        if queued {
+            self.path_requests.record_outgoing_request(address);
+        }
+        queued
     }
 
     /// Register (or refresh) the *virtual* unicast iface that the

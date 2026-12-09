@@ -1,7 +1,8 @@
-// Stamped path requests leaving the transport: the expired-path re-request is ground and
-// sent by the stamped path request worker, and the public `request_path` grinds before it
-// sends, sends nothing when the grind runs out of time, and sends unstamped when the
-// policy does not emit (`RNS/Transport.py:3919-3945`, `:4234-4265`).
+// Stamped path requests leaving the transport: the expired-path re-request and the public
+// `request_path` are both queued for the stamped path request worker, which grinds and
+// sends them, and sends nothing when the grind runs out of time; the public call returns
+// at once and sends unstamped when the policy does not emit (`RNS/Transport.py:3919-3945`,
+// `:4234-4265`).
 
 use crate::stamp::{
     PathRequestStampExt, MIN_STAMP_TIMEOUT, PATH_REQUEST_LENGTH, PATH_REQUEST_STAMPED_LENGTH,
@@ -33,10 +34,23 @@ fn low_pr_value_policy() -> StampPolicy {
 }
 
 async fn sent_request(channel: &mut crate::iface::InterfaceTxReceiver) -> TxMessage {
-    timeout(Duration::from_millis(200), channel.recv())
+    timeout(Duration::from_secs(10), channel.recv())
         .await
         .expect("the request left the interface")
         .expect("tx channel open")
+}
+
+/// The trace of a public request queued for the worker: it matched one interface and
+/// nothing was sent inline.
+const QUEUED_ON_ONE_IFACE: crate::iface::TxDispatchTrace =
+    crate::iface::TxDispatchTrace { matched_ifaces: 1, sent_ifaces: 0, queued_ifaces: 0, failed_ifaces: 0 };
+
+async fn cooldown_recorded(transport: &Transport, destination: &AddressHash) -> bool {
+    transport.get_handler().lock().await.path_requests.outgoing_request_recently_sent(
+        destination,
+        tokio::time::Instant::now(),
+        Duration::from_secs(60),
+    )
 }
 
 #[tokio::test]
@@ -114,19 +128,73 @@ async fn expired_path_re_request_is_sent_stamped_from_the_drain_worker() {
 }
 
 #[tokio::test]
-async fn public_request_path_with_emit_on_sends_a_stamped_request() {
+async fn public_request_path_with_emit_on_queues_a_stamped_request_with_the_caller_tag() {
     let (transport, identity) = path_request_transport("stamped-request", low_pr_value_policy());
     let mut channel = transport.iface_manager().lock().await.new_channel(8);
     let iface = *channel.address();
     let destination = AddressHash::new_from_rand(OsRng);
+    let caller_tag = vec![0x5c; 16];
 
-    let dispatch = transport.request_path(&destination, Some(iface), None).await;
+    let dispatch = transport.request_path(&destination, Some(iface), Some(caller_tag.clone())).await;
 
-    assert_eq!(dispatch.sent_ifaces, 1);
+    assert_eq!(dispatch, QUEUED_ON_ONE_IFACE, "the worker sends it later");
     let sent = sent_request(&mut channel.tx_channel).await;
     let (tag, ext) =
         stamped_request_parts(sent.packet.data.as_slice(), &destination, identity.address_hash());
+    assert_eq!(tag, caller_tag);
     assert!(ext.validate(destination.as_slice(), &tag, 1.0));
+}
+
+#[tokio::test]
+async fn a_queued_public_request_on_an_unknown_interface_matches_none() {
+    let (transport, _identity) = path_request_transport("stamped-unknown-iface", low_pr_value_policy());
+    let _channel = transport.iface_manager().lock().await.new_channel(8);
+    let unknown_iface = AddressHash::new_from_rand(OsRng);
+    let destination = AddressHash::new_from_rand(OsRng);
+
+    let dispatch = transport.request_path(&destination, Some(unknown_iface), None).await;
+
+    assert_eq!(dispatch, crate::iface::TxDispatchTrace::default());
+}
+
+#[tokio::test]
+async fn a_queued_public_request_starts_its_cooldown_and_is_sent_once() {
+    let (transport, _identity) = path_request_transport("stamped-cooldown", low_pr_value_policy());
+    let mut channel = transport.iface_manager().lock().await.new_channel(8);
+    let iface = *channel.address();
+    let destination = AddressHash::new_from_rand(OsRng);
+
+    transport.request_path(&destination, Some(iface), None).await;
+    assert!(cooldown_recorded(&transport, &destination).await, "recorded at queue time");
+    // Nothing yields to the worker on this single-threaded runtime before the second call,
+    // so the first entry is still queued and the second is the duplicate push drops.
+    transport.request_path(&destination, Some(iface), None).await;
+
+    sent_request(&mut channel.tx_channel).await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(channel.tx_channel.try_recv().is_err(), "the duplicate is not sent");
+}
+
+#[tokio::test]
+async fn a_public_request_the_full_queue_drops_leaves_the_cooldown_alone() {
+    let (transport, _identity) = path_request_transport("stamped-queue-full", low_pr_value_policy());
+    {
+        let handler = transport.get_handler();
+        let handler = handler.lock().await;
+        for byte in 0..super::path_requests::STAMPED_PATH_REQUEST_QUEUE_CAP as u8 {
+            assert!(handler.pending_stamped_path_requests.push(
+                AddressHash::new([byte; ADDRESS_HASH_SIZE]),
+                PathRequestRoute::OnIface(None),
+                None,
+                "stamped-queue-full",
+            ));
+        }
+    }
+    let destination = AddressHash::new_from_rand(OsRng);
+
+    transport.request_path(&destination, None, None).await;
+
+    assert!(!cooldown_recorded(&transport, &destination).await);
 }
 
 #[tokio::test]
@@ -155,14 +223,10 @@ async fn public_request_path_whose_stamp_times_out_sends_nothing() {
     let iface = *channel.address();
     let destination = AddressHash::new_from_rand(OsRng);
 
-    let dispatch = timeout(
-        Duration::from_secs(10),
-        transport.request_path(&destination, Some(iface), None),
-    )
-    .await
-    .expect("the grind gives up at its timeout");
+    let dispatch = transport.request_path(&destination, Some(iface), None).await;
 
-    assert_eq!(dispatch, crate::iface::TxDispatchTrace::default());
+    assert_eq!(dispatch, QUEUED_ON_ONE_IFACE);
+    tokio::time::sleep(MIN_STAMP_TIMEOUT + Duration::from_millis(300)).await;
     assert!(channel.tx_channel.try_recv().is_err(), "nothing is sent without a stamp");
 }
 
@@ -174,9 +238,26 @@ async fn public_request_path_with_an_unbounded_stamp_timeout_is_sent() {
     let iface = *channel.address();
     let destination = AddressHash::new_from_rand(OsRng);
 
-    let dispatch = transport.request_path(&destination, Some(iface), None).await;
+    transport.request_path(&destination, Some(iface), None).await;
 
-    assert_eq!(dispatch.sent_ifaces, 1);
     let sent = sent_request(&mut channel.tx_channel).await;
     assert_eq!(sent.packet.data.len(), PATH_REQUEST_STAMPED_LENGTH);
+}
+
+#[tokio::test]
+async fn await_path_keeps_its_deadline_while_the_stamp_grinds() {
+    let policy = StampPolicy::python_1_6_2()
+        .with_pr_value(f64::from(crate::stamp::STAMP_COST_CAP))
+        .expect("a valid path request value")
+        .with_pr_stamp_timeout(Duration::from_secs(1));
+    let (transport, _identity) = path_request_transport("stamped-await-path", policy);
+    let _channel = transport.iface_manager().lock().await.new_channel(8);
+    let destination = AddressHash::new_from_rand(OsRng);
+
+    let started = std::time::Instant::now();
+    let found = transport.await_path(&destination, Duration::from_millis(100), None).await;
+
+    assert!(!found);
+    let elapsed = started.elapsed();
+    assert!(elapsed < Duration::from_millis(500), "await_path took {elapsed:?}");
 }

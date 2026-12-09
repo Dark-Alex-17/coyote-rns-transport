@@ -2,7 +2,8 @@
 //! TCP peer, with expectations taken from Python 1.6.2 (`RNS/Transport.py:2172-2232`,
 //! `:3919-3945`, `:4191-4265` @1.6.2) rather than from the Rust implementation.
 //!
-//! Emission: `Transport::request_path` under an emitting policy writes
+//! Emission: `Transport::request_path` under an emitting policy returns at once with a
+//! trace that only matched the client and its stamped path request worker writes
 //! `destination | own identity hash | tag | 0xC1 0x00 | stamp(14)` with no header
 //! transport field on a non-transport instance; with emission off it writes the 48-byte
 //! body. A grind past `pr_stamp_timeout` sends nothing. Ingress: only 32/48/64 bytes are
@@ -28,7 +29,7 @@ use tokio::time::timeout;
 use super::accept_within::accept_within;
 use super::path_request_ingress::{
     answered_of, answering_transport, path_responses_to, read_until, request_with_data,
-    ANSWER_DEADLINE,
+    ANSWER_DEADLINE, QUEUED_ON_ONE_IFACE,
 };
 use super::spawn_plain_client::spawn_plain_client;
 use super::wait_until::wait_until;
@@ -100,7 +101,7 @@ async fn usage_probe_request_path_emits_the_python_1_6_2_stamped_layout() {
     let destination = AddressHash::new_from_rand(OsRng);
 
     let trace = transport.request_path(&destination, None, None).await;
-    assert!(trace.sent_ifaces + trace.queued_ifaces >= 1, "the stamped request is dispatched");
+    assert_eq!(trace, QUEUED_ON_ONE_IFACE, "queued for the worker, nothing sent inline");
     let sent = requests_for(&mut stream, destination, 1).await;
     assert_eq!(sent.len(), 1, "exactly one request on the wire: {sent:?}");
     let (plain, data) = &sent[0];
@@ -150,9 +151,9 @@ async fn usage_probe_timed_out_grind_sends_nothing_and_max_timeout_still_sends()
     let started = Instant::now();
     let trace = timeout(Duration::from_secs(10), transport.request_path(&destination, None, None))
         .await
-        .expect("a timed out grind returns");
-    assert!(started.elapsed() < Duration::from_secs(5), "returned near the stamp timeout");
-    assert_eq!(trace, Default::default(), "an empty trace");
+        .expect("a queued request returns");
+    assert!(started.elapsed() < Duration::from_secs(5), "returned without awaiting the grind");
+    assert_eq!(trace, QUEUED_ON_ONE_IFACE, "matched the client, nothing sent inline");
     assert!(requests_for(&mut stream, destination, 0).await.is_empty(), "nothing sent");
     timeout(STOP_WAIT, transport.stop()).await.expect("transport stop completes");
 

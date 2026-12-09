@@ -11,7 +11,7 @@ use std::time::Duration;
 use rns_transport::destination::{DestinationName, SingleInputDestination};
 use rns_transport::hash::AddressHash;
 use rns_transport::identity::PrivateIdentity;
-use rns_transport::iface::hdlc::Hdlc;
+use rns_transport::iface::{hdlc::Hdlc, TxDispatchTrace};
 use rns_transport::packet::{Packet, PacketContext, PacketType};
 use rns_transport::rand_core::OsRng;
 use rns_transport::stamp::{StampPolicy, PATH_REQUEST_LENGTH};
@@ -35,6 +35,10 @@ pub(super) const ANSWER_DEADLINE: Duration = Duration::from_secs(20);
 /// seen too.
 const QUIET_WINDOW: Duration = Duration::from_millis(500);
 const STOP_WAIT: Duration = Duration::from_secs(10);
+/// The trace `Transport::request_path` returns when an emitting policy queues the request
+/// for its stamped path request worker on a transport with one outgoing interface.
+pub(super) const QUEUED_ON_ONE_IFACE: TxDispatchTrace =
+    TxDispatchTrace { matched_ifaces: 1, sent_ifaces: 0, queued_ifaces: 0, failed_ifaces: 0 };
 
 /// A transport on `policy` holding the announce fixture's destination, its plain client
 /// connected to a raw loopback listener; returns the destination and the stream.

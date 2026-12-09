@@ -1,10 +1,14 @@
-use super::path_requests::{ground_path_request_ext, request_tag, StampedPathRequest};
+use super::path_requests::{
+    ground_path_request_ext, request_tag, PathRequestRoute, StampedPathRequest,
+};
 
-/// Stamps the path requests the handler queued, as Python's stamper does
-/// (`RNS/Transport.py:1550-1561`, `:4234-4265`). It grinds with no handler guard held and
-/// hands each stamped packet back for the caller to send under the guard.
+/// Stamps the queued path requests, as Python's single stamper does
+/// (`RNS/Transport.py:1550-1561`, `:4234-4265`). It grinds with no guard held and hands
+/// each stamped packet back for the caller to send under the `iface_manager` guard.
 struct StampedDrain {
     handler: Arc<Mutex<TransportHandler>>,
+    ifaces: Arc<Mutex<InterfaceManager>>,
+    packet_cache: Arc<Mutex<PacketCache>>,
     cancel: CancellationToken,
     queue: Arc<PendingStampedPathRequests>,
     policy: StampPolicy,
@@ -14,27 +18,38 @@ struct StampedDrain {
 
 impl StampedDrain {
     async fn new(handler: Arc<Mutex<TransportHandler>>) -> Self {
-        let (cancel, queue, policy, name) = {
+        let (ifaces, packet_cache, cancel, queue, policy, name) = {
             let handler = handler.lock().await;
             (
+                handler.iface_manager.clone(),
+                handler.packet_cache.clone(),
                 handler.cancel.clone(),
                 handler.pending_stamped_path_requests.clone(),
                 handler.config.stamp_policy().clone(),
                 handler.config.name.clone(),
             )
         };
-        Self { handler, cancel, queue, policy, name, batch: VecDeque::new() }
+        Self {
+            handler,
+            ifaces,
+            packet_cache,
+            cancel,
+            queue,
+            policy,
+            name,
+            batch: VecDeque::new(),
+        }
     }
 
-    /// The next stamped path request with its destination and interface, or `None` once
-    /// the transport is cancelled. A request whose stamp is not found is dropped.
+    /// The next stamped path request with its route, or `None` once the transport is
+    /// cancelled. A request whose stamp is not found is dropped.
     #[deny(clippy::await_holding_invalid_type)]
-    async fn next(&mut self) -> Option<(AddressHash, Option<AddressHash>, Packet)> {
+    async fn next(&mut self) -> Option<(PathRequestRoute, Packet)> {
         loop {
             if self.cancel.is_cancelled() {
                 return None;
             }
-            let Some((destination, on_iface, tag)) = self.batch.pop_front() else {
+            let Some((destination, route, tag)) = self.batch.pop_front() else {
                 tokio::select! {
                     biased;
                     _ = self.cancel.cancelled() => return None,
@@ -52,7 +67,35 @@ impl StampedDrain {
             };
             let packet =
                 self.handler.lock().await.path_requests.generate(&destination, Some(tag), Some(ext));
-            return Some((destination, on_iface, packet));
+            if let PathRequestRoute::AllExcept(_) = route {
+                // Unguarded on purpose: receipt guard, see filter_duplicate_packet / PacketCache::update.
+                self.packet_cache.lock().await.update(&packet);
+            }
+            return Some((route, packet));
+        }
+    }
+}
+
+/// Sends a stamped path request the way its sender would have sent it unstamped:
+/// `TransportHandler::dispatch_path_request` for the handler's own requests,
+/// `Transport::request_path` for the public ones. The cooldown was recorded when the
+/// request was queued, so nothing is recorded here.
+async fn send_stamped_path_request(
+    ifaces: &mut InterfaceManager,
+    route: PathRequestRoute,
+    packet: Packet,
+) {
+    match route {
+        PathRequestRoute::AllExcept(iface) => {
+            let message = TxMessage { tx_type: TxMessageType::Broadcast(iface), packet };
+            ifaces.send_recursive_path_request(message).await;
+        }
+        PathRequestRoute::OnIface(Some(iface)) => {
+            ifaces.send_path_request_on_iface(iface, packet).await;
+        }
+        PathRequestRoute::OnIface(None) => {
+            let message = TxMessage { tx_type: TxMessageType::Broadcast(None), packet };
+            ifaces.send_path_request(message).await;
         }
     }
 }

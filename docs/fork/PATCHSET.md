@@ -39,7 +39,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 `0556922b` and `9eb87c99`. The `announce receive` patch is fork commits
 `428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b`, `ee251ad7`,
 `45951ffd`, `da14fdae`, `3b06bd0f`, `ca3fe65c`, `2c205cae`, `ec77a9ba`,
-`b50359f4`, `b57d7f55`, `138f4725`, `12bdefda`, `b250e36a` and `90654660`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`, `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`, `66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55`, `ef7f5607`, `9f8f007a`, `da148adb`, `7c276d41`, `f1fa97a0`, `12bdefda`, `f83466e4`, `f5e3647e`, `619f39f7`, `4f4680c7`, `ae9bf2c5` and `6ee9406d`. The `connect cancel test` patch is fork commits `ab4cdb12`, `bf10de3b`, `b50359f4`, `138f4725`, `9b2cc7f7` and `6e48b468`. The `stamp persistence` patch is fork commits `35e57326`, `69cd3e33`, `e3cdca48`, `4118adb6`, `7e2f0f40`, `5ef893e5` and `9719b46e`. The `stamped path requests` patch is fork commits `c54dcd81`, `23e555ff`, `cf953902`, `9715e398`, `00c62be7` and `4d765a34`. The `stamped link requests` patch is fork commits `7d2feb8c`, `b7df73fe`, `2b5fa26c` and `10479bc4`. The `resource 1.6 deltas` patch is fork commits `8f6a6e5d`, `5653cbf3` and `14dbb237`.
+`b50359f4`, `b57d7f55`, `138f4725`, `12bdefda`, `b250e36a` and `90654660`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`, `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`, `66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55`, `ef7f5607`, `9f8f007a`, `da148adb`, `7c276d41`, `f1fa97a0`, `12bdefda`, `f83466e4`, `f5e3647e`, `619f39f7`, `4f4680c7`, `ae9bf2c5` and `6ee9406d`. The `connect cancel test` patch is fork commits `ab4cdb12`, `bf10de3b`, `b50359f4`, `138f4725`, `9b2cc7f7` and `6e48b468`. The `stamp persistence` patch is fork commits `35e57326`, `69cd3e33`, `e3cdca48`, `4118adb6`, `7e2f0f40`, `5ef893e5` and `9719b46e`. The `stamped path requests` patch is fork commits `c54dcd81`, `23e555ff`, `cf953902`, `9715e398`, `00c62be7` and `4d765a34`. The `stamped link requests` patch is fork commits `7d2feb8c`, `b7df73fe`, `2b5fa26c` and `10479bc4`. The `resource 1.6 deltas` patch is fork commits `8f6a6e5d`, `5653cbf3` and `14dbb237`. The `rpc additive fields` patch is fork commit `f5ca2193`.
 
 | File | Patch |
 | --- | --- |
@@ -1217,6 +1217,25 @@ The third commit, `14dbb237`, pins a receiver without a hashmap sending
 `0xFE` once, sending nothing until its hashmap update wait expires and then
 sending `0xFE` again, and notes in the CHANGELOG that an exhausted request
 with no last map hash has no `HashmapStatus` equivalent.
+
+Fork commit `f5ca2193`: R13, rpc additive fields. The keys RNS 1.6.2 adds to
+the shared instance's `path_table` reply (`RNS/Reticulum.py:2051-2057`,
+`RNS/Transport.py:220-222`, `:3884-3885`) and `interface_stats` reply
+(`RNS/Reticulum.py:1933-1947`, `RNS/Transport.py:3255-3292`) at Python
+Reticulum commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`.
+Upstream site: the fork-only shared instance RPC client in
+`src/transport/shared_instance_rpc.rs`, `shared_instance_rpc/path_row.rs`
+and `shared_instance_rpc/decode.rs`, which read only the keys RNS 1.5.2
+sends. `PathRow` gains `value`, `used`, `lr_cost`, `interface_hash` and
+`state`, the last a new `#[non_exhaustive]` `PathState`; `InterfaceStat`
+gains `tunnel_id`, `remote_transport_id`, `rem_impl`, `rem_vers`,
+`rem_is_tn`, `rem_dst_cost` and `rem_pr_cost`. Every new field is an
+`Option`, `None` for an absent or nil key; a wrong type is
+`RpcError::Decode`, and a state number Python does not define reads `None`
+with a warning. `tools/scripts/capture_rnsd_rpc_replies.py` runs a captured
+rnsd and a peer rnsd tunnelled to it over TCP and records the reply bytes as
+`crates/libs/test-support/fixtures/rnsd_rpc_1_6_2.msgpack` and
+`rnsd_rpc_1_5_2.msgpack`, each with a JSON sidecar naming its reference.
 
 ## 0.18.5 (upstream 0.14.0)
 

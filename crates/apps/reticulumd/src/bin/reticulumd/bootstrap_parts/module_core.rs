@@ -658,6 +658,7 @@ pub(super) async fn bootstrap(args: Args) -> BootstrapContext {
                 allowed_network_ids: reticulum_runtime_policy.interface_discovery_sources.clone(),
                 required_value: reticulum_runtime_policy
                     .required_discovery_value
+                    .map(f64::from)
                     .unwrap_or(rns_transport::discovery::announce::DEFAULT_STAMP_VALUE),
                 local_identity: discovery_identity,
                 network_identity: transport_network_identity,

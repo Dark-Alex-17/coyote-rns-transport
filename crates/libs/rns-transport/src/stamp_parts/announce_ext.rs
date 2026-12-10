@@ -12,6 +12,9 @@ pub const DESTINATION_COST: f64 = 23.5;
 /// The value a destination grinds its announce stamp to when none is configured, and
 /// the lowest it may be set to (`Transport.DESTINATION_VALUE`, `RNS/Transport.py:201`).
 pub const DESTINATION_VALUE: f64 = 25.0;
+/// The value a path request stamp is ground to when none is configured
+/// (`Transport.PR_VALUE`, `RNS/Transport.py:203`).
+pub const PR_VALUE: f64 = 15.8;
 /// The link request stamp cost a destination announces when none is set
 /// (`Transport.LR_COST`, `RNS/Transport.py:204`).
 pub const DEFAULT_LINK_COST: f64 = 12.5;

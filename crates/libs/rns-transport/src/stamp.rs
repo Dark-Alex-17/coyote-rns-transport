@@ -43,7 +43,7 @@ mod value;
 
 pub use announce_ext::{
     AnnounceStampExt, ANNOUNCE_EXT_LENGTH, ANNOUNCE_EXT_MARKER, DEFAULT_LINK_COST,
-    DESTINATION_COST, DESTINATION_VALUE,
+    DESTINATION_COST, DESTINATION_VALUE, PR_VALUE,
 };
 pub use cost::{
     cost_from_bytes, cost_from_fp, cost_in_range, cost_to_bytes, cost_to_fp, fp_from_bytes,

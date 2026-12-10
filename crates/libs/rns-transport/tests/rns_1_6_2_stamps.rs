@@ -17,6 +17,8 @@ mod announce_emit_transport;
 mod announce_emit_usage_probe;
 #[path = "rns_1_6_2_stamps_parts/announce_receive.rs"]
 mod announce_receive;
+#[path = "rns_1_6_2_stamps_parts/discovery_python_verify.rs"]
+mod discovery_python_verify;
 #[path = "support/free_loopback_port.rs"]
 mod free_loopback_port;
 #[path = "rns_1_6_2_stamps_parts/grinder.rs"]

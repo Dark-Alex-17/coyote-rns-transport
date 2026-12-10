@@ -1,4 +1,5 @@
 use super::DiscoveredInterface;
+use crate::stamp::{quantize_cost, DESTINATION_VALUE, PR_VALUE};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
@@ -11,6 +12,9 @@ pub const DETACH_THRESHOLD_SECS: f64 = 12.0;
 pub const BLACKHOLE_INITIAL_WAIT_SECS: f64 = 20.0;
 pub const BLACKHOLE_JOB_INTERVAL_SECS: f64 = 60.0;
 pub const BLACKHOLE_UPDATE_INTERVAL_SECS: f64 = 60.0 * 60.0;
+/// Lowest RNS version auto-connected without `allow_unverified`
+/// (`InterfaceDiscovery.AUTOCONNECT_MIN_V`, `RNS/Discovery.py:497`).
+pub const AUTOCONNECT_MIN_VERSION: [u32; 3] = [1, 6, 1];
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct DiscoveryAnnouncementCandidate {
@@ -91,12 +95,29 @@ pub struct AutoconnectPlan {
     pub announces_to_internal: bool,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AutoconnectInterfacePolicy<'a> {
     pub mode: Option<&'a str>,
     pub gravity: i64,
     pub announces_to_internal: bool,
     pub allow_unverified: bool,
+    /// Highest announced destination cost auto-connected, compared after quantizing.
+    pub destination_value: f64,
+    /// Highest announced path request cost auto-connected, compared after quantizing.
+    pub pr_value: f64,
+}
+
+impl Default for AutoconnectInterfacePolicy<'_> {
+    fn default() -> Self {
+        Self {
+            mode: None,
+            gravity: 0,
+            announces_to_internal: false,
+            allow_unverified: false,
+            destination_value: DESTINATION_VALUE,
+            pr_value: PR_VALUE,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -256,8 +277,9 @@ pub fn plan_autoconnect_with_policy(
     policy: AutoconnectInterfacePolicy<'_>,
 ) -> Option<AutoconnectPlan> {
     if info.interface_type != "BackboneInterface"
+        || !autoconnect_qualified(info, policy.allow_unverified)
+        || !autoconnect_costs_acceptable(info, policy.destination_value, policy.pr_value)
         || interface_exists(info, existing)
-        || (!policy.allow_unverified && !verified_autoconnect_implementation(info))
     {
         return None;
     }
@@ -276,14 +298,34 @@ pub fn plan_autoconnect_with_policy(
     })
 }
 
-fn verified_autoconnect_implementation(info: &DiscoveredInterface) -> bool {
+/// Whether `info` meets the auto-connect criteria: a transport node, then either
+/// `allow_unverified` or RNS at [`AUTOCONNECT_MIN_VERSION`] or later
+/// (`InterfaceDiscovery.autoconnect_qualified`, `RNS/Discovery.py:793-802`).
+pub fn autoconnect_qualified(info: &DiscoveredInterface, allow_unverified: bool) -> bool {
+    if !info.transport {
+        return false;
+    }
+    if allow_unverified {
+        return true;
+    }
     if info.impl_name.as_deref() != Some("RNS") {
         return false;
     }
     let Some(version) = info.version.as_deref().and_then(version_tuple) else {
         return false;
     };
-    version.as_slice() >= &[1, 5, 2]
+    version.as_slice() >= AUTOCONNECT_MIN_VERSION.as_slice()
+}
+
+/// Whether each announced stamp cost is at most the value this node grinds to, both
+/// quantized and an absent cost counting as 0 (`RNS/Discovery.py:815-826`).
+pub fn autoconnect_costs_acceptable(
+    info: &DiscoveredInterface,
+    destination_value: f64,
+    pr_value: f64,
+) -> bool {
+    quantize_cost(info.dst_cost.unwrap_or(0.0)) <= quantize_cost(destination_value)
+        && quantize_cost(info.pr_cost.unwrap_or(0.0)) <= quantize_cost(pr_value)
 }
 
 fn version_tuple(value: &str) -> Option<Vec<u32>> {

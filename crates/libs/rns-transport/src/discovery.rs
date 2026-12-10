@@ -12,10 +12,11 @@ pub const THRESHOLD_UNKNOWN_SECS: f64 = 24.0 * 60.0 * 60.0;
 pub const THRESHOLD_STALE_SECS: f64 = 3.0 * 24.0 * 60.0 * 60.0;
 pub const THRESHOLD_REMOVE_SECS: f64 = 7.0 * 24.0 * 60.0 * 60.0;
 
+/// Interface types a discovered record may be stored and listed as
+/// (`InterfaceDiscovery.DISCOVERABLE_TYPES`, `RNS/Discovery.py:494`).
 const DISCOVERABLE_TYPES: &[&str] = &[
     "BackboneInterface",
     "TCPServerInterface",
-    "TCPClientInterface",
     "I2PInterface",
     "RNodeInterface",
     "WeaveInterface",
@@ -36,9 +37,13 @@ pub struct DiscoveredInterface {
     pub received: f64,
     #[serde(default)]
     pub stamp: Vec<u8>,
-    pub value: u64,
+    pub value: f64,
     pub transport_id: String,
     pub network_id: String,
+    #[serde(default)]
+    pub dst_cost: Option<f64>,
+    #[serde(default)]
+    pub pr_cost: Option<f64>,
     pub hops: u8,
     pub latitude: Option<f64>,
     pub longitude: Option<f64>,
@@ -180,7 +185,7 @@ impl InterfaceDiscoveryStore {
             right
                 .status_code
                 .cmp(&left.status_code)
-                .then_with(|| right.value.cmp(&left.value))
+                .then_with(|| right.value.total_cmp(&left.value))
                 .then_with(|| {
                     right.last_heard.partial_cmp(&left.last_heard).unwrap_or(Ordering::Equal)
                 })
@@ -285,9 +290,11 @@ mod tests {
             name: format!("peer-{hash}"),
             received,
             stamp: vec![hash; 32],
-            value: u64::from(hash),
+            value: f64::from(hash),
             transport_id: hex::encode([hash; 16]),
             network_id: hex::encode([0x22; 16]),
+            dst_cost: None,
+            pr_cost: None,
             hops: 1,
             latitude: None,
             longitude: None,
@@ -351,5 +358,77 @@ mod tests {
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].ifac_netname, None);
         assert_eq!(rows[0].ifac_netkey, None);
+    }
+
+    #[test]
+    fn discoverable_types_match_python_and_exclude_tcp_client() {
+        assert_eq!(
+            DISCOVERABLE_TYPES,
+            [
+                "BackboneInterface",
+                "TCPServerInterface",
+                "I2PInterface",
+                "RNodeInterface",
+                "WeaveInterface",
+                "KISSInterface",
+            ]
+        );
+        let mut row = record(1, 10.0);
+        row.interface_type = "TCPClientInterface".to_string();
+        assert!(validate_record(&row).is_err());
+    }
+
+    #[test]
+    fn record_persisted_with_an_integer_value_still_loads() {
+        #[derive(Serialize)]
+        struct IntegerValueRecord {
+            discovery_hash: Vec<u8>,
+            #[serde(rename = "type")]
+            interface_type: String,
+            transport: bool,
+            name: String,
+            received: f64,
+            value: u64,
+            transport_id: String,
+            network_id: String,
+            hops: u8,
+            latitude: Option<f64>,
+            longitude: Option<f64>,
+            height: Option<f64>,
+        }
+        let temp = tempfile::tempdir().expect("tempdir");
+        let path = temp.path().join("record");
+        let legacy = IntegerValueRecord {
+            discovery_hash: vec![1; 32],
+            interface_type: "BackboneInterface".to_string(),
+            transport: true,
+            name: "legacy".to_string(),
+            received: 10.0,
+            value: 17,
+            transport_id: hex::encode([1; 16]),
+            network_id: hex::encode([0x22; 16]),
+            hops: 1,
+            latitude: None,
+            longitude: None,
+            height: None,
+        };
+        fs::write(&path, rmp_serde::to_vec_named(&legacy).expect("encode")).expect("write");
+        let loaded = read_record(&path).expect("integer value record loads");
+        assert_eq!(loaded.value, 17.0);
+        assert_eq!(loaded.dst_cost, None);
+        assert_eq!(loaded.pr_cost, None);
+    }
+
+    #[test]
+    fn list_orders_equal_status_by_fractional_value() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let store = InterfaceDiscoveryStore::new(temp.path());
+        for (hash, value) in [(1, 16.25), (2, 16.75), (3, 16.5)] {
+            let mut row = record(hash, 10.0);
+            row.value = value;
+            store.observe(row).expect("persist");
+        }
+        let rows = store.list(11.0, &[], DiscoveryListFilter::default()).expect("list");
+        assert_eq!(rows.iter().map(|row| row.discovery_hash[0]).collect::<Vec<_>>(), [2, 3, 1]);
     }
 }

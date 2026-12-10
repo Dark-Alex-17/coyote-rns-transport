@@ -40,6 +40,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "discovery_announce_decode"
+path = "fuzz_targets/discovery_announce_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "path_request_stamp_ext_decode"
 path = "fuzz_targets/path_request_stamp_ext_decode.rs"
 test = false

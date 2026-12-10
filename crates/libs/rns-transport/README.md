@@ -2150,6 +2150,21 @@ parity ledger; the `docs/status/*` matrices are not updated per fork task.
   hook sees; `ResourceEventKind::Complete` does not carry it. Python keeps
   it on the received `Resource` as `app_flag` (`RNS/Resource.py:186`, at
   RNS 1.6.2, commit `88bbf939`).
+- `discovery::announce::encode_announce` announces a `TCPClientInterface`
+  under that type, and reticulumd publishes a configured `tcp_client`
+  interface that way. Python never sends one: it aborts the announce of a
+  TCP client without KISS framing and announces one with KISS framing as a
+  `KISSInterface` (`RNS/Discovery.py:181`, `:229-233`). Its receiver
+  decodes such an announce and then drops the record, as
+  `InterfaceDiscoveryStore` does, since `TCPClientInterface` is not a type
+  it stores (`RNS/Discovery.py:494`, `:607`, at RNS 1.6.2, commit
+  `88bbf939`).
+- No discovery announce stamp is cached: every `encode_announce` call
+  grinds the stamp anew, so reticulumd grinds once per announce interval
+  even when the interface has not changed. Python keeps the ground stamp
+  keyed by the hash of the packed interface fields and sends it again
+  (`InterfaceAnnouncer.stamp_cache`, `RNS/Discovery.py:242-245`, at RNS
+  1.6.2, commit `88bbf939`).
 
 Not divergences:
 

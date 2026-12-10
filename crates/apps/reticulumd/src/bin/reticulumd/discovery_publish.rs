@@ -1,6 +1,7 @@
 use rns_rpc::InterfaceRecord;
 use rns_transport::discovery::announce::DiscoverableInterface;
 use rns_transport::hash::AddressHash;
+use rns_transport::stamp::StampPolicy;
 use serde_json::Value as JsonValue;
 
 fn setting<'a>(record: &'a InterfaceRecord, key: &str) -> Option<&'a JsonValue> {
@@ -26,7 +27,7 @@ fn setting_f64(record: &InterfaceRecord, key: &str) -> Option<f64> {
 #[derive(Debug, Clone)]
 pub(crate) struct OutboundDiscoveryAnnouncement {
     pub interface: DiscoverableInterface,
-    pub stamp_value: u32,
+    pub stamp_value: f64,
     pub interval_secs: u64,
     pub encrypted: bool,
 }
@@ -79,6 +80,7 @@ fn configured_announcement(
     let publish_ifac = setting_bool(record, "publish_ifac") == Some(true);
     let mut raw_transport_id = [0_u8; 16];
     raw_transport_id.copy_from_slice(transport_id.as_slice());
+    let stamp_policy = StampPolicy::disabled();
     let interface = DiscoverableInterface {
         interface_type: interface_type.to_string(),
         transport: transport_enabled,
@@ -114,11 +116,12 @@ fn configured_announcement(
             .map(ToOwned::to_owned)
             .or_else(|| setting_u64(record, "discovery_modulation").map(|value| value.to_string())),
         channel: setting_u64(record, "channel"),
+        destination_cost: stamp_policy.destination_cost(),
+        pr_cost: stamp_policy.pr_cost(),
     };
     Some(OutboundDiscoveryAnnouncement {
         interface,
-        stamp_value: setting_u64(record, "discovery_stamp_value")
-            .and_then(|value| u32::try_from(value).ok())
+        stamp_value: setting_f64(record, "discovery_stamp_value")
             .unwrap_or(rns_transport::discovery::announce::DEFAULT_STAMP_VALUE),
         interval_secs: setting_u64(record, "announce_interval").unwrap_or(6 * 60 * 60).max(5 * 60),
         encrypted: setting_bool(record, "discovery_encrypt") == Some(true),
@@ -129,7 +132,21 @@ fn configured_announcement(
 mod tests {
     use super::*;
     use rns_transport::discovery::announce::{decode_plain_announce, encode_plain_announce};
+    use rns_transport::stamp::{GrindOptions, GrindOutcome};
     use serde_json::json;
+
+    fn encode_configured(candidate: &OutboundDiscoveryAnnouncement) -> Vec<u8> {
+        match encode_plain_announce(
+            &candidate.interface,
+            candidate.stamp_value,
+            &GrindOptions::default(),
+        )
+        .expect("encode configured discovery payload")
+        {
+            GrindOutcome::Found(payload) => payload,
+            _ => panic!("grind without a deadline or cancel ended early"),
+        }
+    }
 
     #[test]
     fn rns_1_5_configured_operator_address_reaches_production_discovery_payload() {
@@ -151,14 +168,15 @@ mod tests {
             true,
             false,
         );
-        let payload = encode_plain_announce(&configured[0].interface, configured[0].stamp_value)
-            .expect("encode configured discovery payload");
-        let decoded = decode_plain_announce(&payload, "network", &[], 1, 1.0, 1)
+        let payload = encode_configured(&configured[0]);
+        let decoded = decode_plain_announce(&payload, "network", &[], 1, 1.0, 1.0)
             .expect("decode configured discovery payload");
         assert_eq!(
             decoded.operator_lxmf_address.as_deref(),
             Some("42424242424242424242424242424242")
         );
+        assert_eq!(decoded.dst_cost, Some(StampPolicy::disabled().destination_cost()));
+        assert_eq!(decoded.pr_cost, Some(15.80078125));
         assert!(!configured[0].encrypted);
     }
 
@@ -216,9 +234,8 @@ mod tests {
         assert_eq!(configured.len(), 1);
         assert_eq!(configured[0].interface.interface_type, "TCPClientInterface");
 
-        let payload = encode_plain_announce(&configured[0].interface, configured[0].stamp_value)
-            .expect("encode TCP client discovery payload");
-        let decoded = decode_plain_announce(&payload, "network", &[], 1, 1.0, 1)
+        let payload = encode_configured(&configured[0]);
+        let decoded = decode_plain_announce(&payload, "network", &[], 1, 1.0, 1.0)
             .expect("decode TCP client discovery payload");
         assert_eq!(decoded.interface_type, "TCPClientInterface");
         assert_eq!(decoded.reachable_on.as_deref(), Some("relay.example"));

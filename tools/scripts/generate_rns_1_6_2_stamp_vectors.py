@@ -673,8 +673,40 @@ def verify_link_request(record: dict) -> bool:
     return link is not None
 
 
+def verify_discovery(record: dict) -> bool:
+    """`InterfaceAnnounceHandler.received_announce` (`RNS/Discovery.py:282-479`) on the
+    discovery announce payload at `params.required_value`, announced by the seeded
+    `discovery-network` identity one hop away, which must hand exactly one record with the
+    name, transport id and costs in `params` to its callback. The stamp must also be valid
+    over the unexpanded workblock (`RNS/Discovery.py:328-333`), so the legacy 20-round
+    fallback (`:335-338`) cannot pass a stamp in the old format."""
+    import RNS
+    import RNS.Discovery as D
+
+    S = stamps_module()
+    params = record["params"]
+    payload = bytes.fromhex(record["hex"])
+    required = float(params["required_value"])
+    received = []
+    handler = D.InterfaceAnnounceHandler(required_value=required, callback=received.append)
+    with contextlib.ExitStack() as stack:
+        stack.enter_context(patched(RNS.Reticulum, "interface_discovery_sources", staticmethod(lambda: [])))
+        stack.enter_context(patched(RNS.Transport, "hops_to", staticmethod(lambda destination_hash: 1)))
+        handler.received_announce(bytes(16), seeded_identity("discovery-network"), payload)
+    if len(received) != 1 or received[0] is None:
+        return False
+    info = received[0]
+    if any(info[key] != params[key] for key in ("name", "transport_id", "dst_cost", "pr_cost")):
+        return False
+    body = payload[1:]
+    stamp, packed = body[-S.STAMP_SIZE:], body[:-S.STAMP_SIZE]
+    workblock = S.stamp_workblock(RNS.Identity.full_hash(packed), expand_rounds=0)
+    return S.stamp_valid(stamp, required, workblock)
+
+
 VALIDATORS = {"stamp": verify_stamp, "announce": verify_announce, "dstamp": verify_dstamp,
-              "path_request": verify_path_request, "link_request": verify_link_request}
+              "path_request": verify_path_request, "link_request": verify_link_request,
+              "discovery": verify_discovery}
 
 
 def verify(reference: Path, path: Path) -> None:

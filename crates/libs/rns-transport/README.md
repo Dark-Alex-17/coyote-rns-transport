@@ -1488,8 +1488,9 @@ over the unexpanded workblock or the 20-round one older announcers use
 (`RNS/Discovery.py:328-338`). Each one is written to
 `<root>/discovery/interfaces/<discovery hash>` (`RNS/Discovery.py:520`) as
 `InterfaceDiscoveryStore::observe` does. A dropped announce is logged at
-debug with the short source hash and the reason; a record the store cannot
-write is logged at warn.
+debug with the short source hash and the reason; a record the store refuses
+as invalid (`io::ErrorKind::InvalidData`, such as a type that is not
+discoverable) is logged at debug, and any other store failure at warn.
 
 `DiscoveryClientOptions`:
 

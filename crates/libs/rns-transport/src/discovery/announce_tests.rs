@@ -356,6 +356,27 @@ fn rns_1_5_wrong_length_operator_address_is_ignored_like_python() {
 }
 
 #[test]
+fn wrong_length_operator_address_logs_its_length_and_short_network_id_at_debug() {
+    crate::transport::tests::install_test_logger();
+    let malformed_optional = with_field(
+        packed_fields(&backbone()),
+        OPERATOR_LXMF_ADDRESS,
+        Some(Value::Binary(vec![0x42; 15])),
+    );
+    let record =
+        decode_interface(&malformed_optional, &[0; STAMP_SIZE], 4.0, "0b5e7a1d9c3f2e48", 1, 1.0)
+            .expect("wrong-length optional address must not invalidate the announce");
+    assert_eq!(record.operator_lxmf_address, None);
+    let records = crate::transport::tests::discovery_announce_wire_records_for("0b5e7a1d");
+    assert!(
+        records.iter().any(|(level, message)| *level == log::Level::Debug
+            && message.contains("15-byte operator LXMF address")
+            && !message.contains("0b5e7a1d9c")),
+        "expected one debug record naming the 15-byte address and the short network id: {records:?}"
+    );
+}
+
+#[test]
 fn decode_refuses_a_port_above_u16_instead_of_wrapping() {
     let fields = packed_fields(&backbone());
     let decoded = decode_packed(&with_field(fields.clone(), PORT, Some(Value::from(65_535))))

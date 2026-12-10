@@ -194,7 +194,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/transport/links_parts/transport_sections/register_destination.rs` | announce emit transport, stamp persistence |
 | `crates/libs/rns-transport/src/transport/links_parts/transport_sections/shared_instance_announce.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/links_parts/transport_sections/shared_instance_reconnect.rs` | announce receive, announce emit transport |
-| `crates/libs/rns-transport/src/transport/mod.rs` | stamp policy, announce receive, announce emit transport, stamped path requests, stamped link requests |
+| `crates/libs/rns-transport/src/transport/mod.rs` | stamp policy, announce receive, announce emit transport, stamped path requests, stamped link requests, discovery receive worker |
 | `crates/libs/rns-transport/src/transport/mod_parts/transport.rs` | announce emit transport, stamped link requests, discovery receive worker |
 | `crates/libs/rns-transport/src/transport/path.rs` | announce emit, stamped link requests |
 | `crates/libs/rns-transport/src/transport/path_parts/link_request_stamp.rs` | stamped link requests |

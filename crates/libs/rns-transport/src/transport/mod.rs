@@ -490,4 +490,4 @@ pub use ifac::{IfacContext, IFAC_MIN_SIZE, IFAC_SALT};
 pub use profiling::{Profiler, ProfilerGuard};
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

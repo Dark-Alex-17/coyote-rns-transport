@@ -1321,7 +1321,8 @@ Removed) bullet of its own, marked as such.
   does (`RNS/Discovery.py:471-474`), and now logs the dropped address at
   debug (`discovery/announce_parts/wire.rs`). Pinned by
   `discovery/announce_tests.rs`
-  (`rns_1_5_wrong_length_operator_address_is_ignored_like_python`).
+  (`rns_1_5_wrong_length_operator_address_is_ignored_like_python` and
+  `wrong_length_operator_address_logs_its_length_and_short_network_id_at_debug`).
 - Test-only, no library change: the RNS 1.6.2 stamp vector fixture gains
   `discovery.announce_packets`, a plain and a network-encrypted full
   announce of `rnstransport.discovery.interface` from the seeded

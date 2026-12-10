@@ -1444,6 +1444,35 @@ Fork commit `b7a5d47b`: R17, discovery 1.6 format. The generator's
 record dict (`RNS/Discovery.py:476` at Python Reticulum commit
 `88bbf939a8e2a3b61f2504d011cfd685c9de290c`).
 
+Fork commit `76f26119`: R18, discovery receive worker. The receive side of
+RNS 1.6.2 interface discovery (`InterfaceAnnounceHandler`,
+`RNS/Discovery.py:259-479`, and `Transport.discover_interfaces`,
+`RNS/Transport.py:755-757`, at Python Reticulum commit
+`88bbf939a8e2a3b61f2504d011cfd685c9de290c`). Upstream had no library worker;
+only reticulumd's announce loop stored discovery announces. New
+`Transport::start_interface_discovery(DiscoveryClientOptions)` and
+`Transport::stop_interface_discovery` in `src/transport/runtime_management.rs`
+run the worker in `src/discovery/worker.rs` and
+`src/discovery/worker_parts/process.rs`: it reads `recv_announces`, keeps
+`rnstransport.discovery.interface` announces that are not path responses and
+are at most `PATHFINDER_M - 1` hops away, decrypts an encrypted one with the
+network identity set when it arrives, checks the source and the stamp value
+through `decode_announce` and stores the record with
+`InterfaceDiscoveryStore::observe` under `<root>/discovery/interfaces`, all on
+the blocking pool, one announce at a time. A second start returns
+`DiscoveryStartError::AlreadyRunning`; `Transport::stop` joins the worker and
+dropping the transport ends it. `decode_announce` now refuses a port above
+65535 instead of wrapping it and logs a wrong-length operator LXMF address
+before dropping it, as `RNS/Discovery.py:471-474` does. The generator emits
+full Python 1.6.2 discovery announces, plain and encrypted for the network
+identity, which `tests_parts/interface_discovery_worker.rs` feeds through an
+interface into the store, and its `discovery` verify kind also compares the
+stamp value. `announce_tests.rs` pins the unexpanded fixture stamp as
+invalid over the 20-round workblock, and the `discovery_announce_decode`
+fuzz target also mutates both Python fixture payloads, runs a failing
+decryptor and allowed-network lists, and requires an accepted value to be
+finite and at least the required value.
+
 ## 0.18.5 (upstream 0.14.0)
 
 Every file changed since the `0.18.4` release and the patch each change

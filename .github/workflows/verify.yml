@@ -19,6 +19,7 @@ env:
   PYTHON_RETICULUM_REF: ea98db4f53dcf0defc0e71a16e60d28b1229c4e6
   PYTHON_RETICULUM_PARITY_REF: 99de23c040d507e3fefca19e87b182302902725d
   PYTHON_RETICULUM_FEATURE_REF: 7f2b3b9b524c9386316379af1313b43a5e4f7a5d
+  PYTHON_RETICULUM_RNS16_REF: 88bbf939a8e2a3b61f2504d011cfd685c9de290c
   PYTHON_LXMF_REF: 727830cefda83d9c6e3982b48675425f3f988f9c
 
 jobs:
@@ -148,6 +149,19 @@ jobs:
           repository: markqvist/Reticulum
           ref: ${{ env.PYTHON_RETICULUM_FEATURE_REF }}
           path: Reticulum-feature
+
+      - name: Checkout pinned Python Reticulum 1.6.2 client-compat target
+        uses: actions/checkout@v4
+        with:
+          repository: markqvist/Reticulum
+          ref: ${{ env.PYTHON_RETICULUM_RNS16_REF }}
+          path: Reticulum-1.6
+
+      - name: Verify pinned Python Reticulum 1.6.2 client-compat checkout
+        env:
+          RETICULUM_PY_REPO: ${{ github.workspace }}/Reticulum-1.6
+        run: |
+          test "$(git -C "$RETICULUM_PY_REPO" rev-parse HEAD)" = "$PYTHON_RETICULUM_RNS16_REF"
 
       - name: Verify Python 1.5.5 Link converted Markdown download
         env:
@@ -311,6 +325,7 @@ jobs:
           cat >> .git/info/exclude <<'EOF'
           /LXMF/
           /Reticulum/
+          /Reticulum-1.6/
           /Reticulum-feature/
           /Reticulum-parity/
           /reticulum-conformance/

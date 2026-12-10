@@ -23,6 +23,13 @@ version = "1.5.5"
 revision = "7f2b3b9b524c9386316379af1313b43a5e4f7a5d"
 scope = "v0.13.0-changed-features"
 
+[rns_1_6_target]
+implementation = "Reticulum-Python"
+repository = "https://github.com/markqvist/Reticulum.git"
+version = "1.6.2"
+revision = "88bbf939a8e2a3b61f2504d011cfd685c9de290c"
+scope = "rns-1.6-client-compat"
+
 [peers.rns_rs]
 implementation = "rns-rs"
 repository = "https://github.com/lelloman/rns-rs.git"

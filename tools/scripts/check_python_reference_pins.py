@@ -5,10 +5,13 @@ from __future__ import annotations
 
 import argparse
 import re
+import subprocess
 import sys
 import tempfile
 import tomllib
 from pathlib import Path
+
+import python_reference_pins_rns16 as rns16
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -64,6 +67,23 @@ def feature_update_pin(manifest_path: Path = MANIFEST) -> tuple[str, str]:
         raise ValueError("feature_update_target implementation must be Reticulum-Python")
     if target.get("repository") != "https://github.com/markqvist/Reticulum.git":
         raise ValueError("feature_update_target repository is not canonical")
+    return version, revision
+
+
+def rns16_pin(manifest_path: Path = MANIFEST) -> tuple[str, str]:
+    target = manifest_data(manifest_path).get("rns_1_6_target")
+    if not isinstance(target, dict):
+        raise ValueError("canonical manifest is missing rns_1_6_target")
+    version = target.get("version")
+    revision = target.get("revision")
+    if not isinstance(version, str) or not re.fullmatch(r"1\.6\.\d+", version):
+        raise ValueError("rns_1_6_target must pin a Reticulum 1.6.x release")
+    if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{40}", revision):
+        raise ValueError("rns_1_6_target revision must be a full Git commit")
+    if target.get("implementation") != "Reticulum-Python":
+        raise ValueError("rns_1_6_target implementation must be Reticulum-Python")
+    if target.get("repository") != "https://github.com/markqvist/Reticulum.git":
+        raise ValueError("rns_1_6_target repository is not canonical")
     return version, revision
 
 
@@ -154,12 +174,15 @@ def feature_update_mirrors() -> dict[str, tuple[str, ...]]:
     }
 
 
-def verify(root: Path = ROOT, manifest_path: Path = MANIFEST) -> list[str]:
+def verify(root: Path = ROOT, manifest_path: Path = MANIFEST, files: list[str] | None = None) -> list[str]:
     try:
         version, revision = canonical_pin(manifest_path)
         target_version, target_revision = parity_target_pin(manifest_path)
         feature_version, feature_revision = feature_update_pin(manifest_path)
-    except (KeyError, OSError, ValueError, tomllib.TOMLDecodeError) as error:
+        rns16_version, rns16_revision = rns16_pin(manifest_path)
+        if files is None:
+            files = rns16.tracked_files(root)
+    except (KeyError, OSError, ValueError, subprocess.CalledProcessError, tomllib.TOMLDecodeError) as error:
         return [f"cannot read canonical pin: {error}"]
 
     errors: list[str] = []
@@ -205,6 +228,7 @@ def verify(root: Path = ROOT, manifest_path: Path = MANIFEST) -> list[str]:
             needle = template.format(version=feature_version, revision=feature_revision)
             if needle not in content:
                 errors.append(f"{relative}: missing feature-update mirror {needle!r}")
+    errors.extend(rns16.check_rns16_mirrors(root, files, rns16_version, rns16_revision))
     return errors
 
 
@@ -218,6 +242,7 @@ def self_test() -> None:
     version, revision = canonical_pin()
     target_version, target_revision = parity_target_pin()
     feature_version, feature_revision = feature_update_pin()
+    rns16_version, rns16_revision = rns16_pin()
     active = active_mirrors()
     target = parity_target_mirrors()
     feature = feature_update_mirrors()
@@ -226,6 +251,9 @@ def self_test() -> None:
         fixture_manifest = fixture_root / "tools/interop/independent-implementations.toml"
         fixture_manifest.parent.mkdir(parents=True)
         fixture_manifest.write_bytes(MANIFEST.read_bytes())
+
+        def verify_fixture() -> list[str]:
+            return verify(fixture_root, fixture_manifest, rns16.fixture_files(fixture_root))
 
         for relative in active.keys() | target.keys() | feature.keys():
             lines = [
@@ -243,8 +271,10 @@ def self_test() -> None:
             path = fixture_root / relative
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        rns16.write_fixture(fixture_root, rns16_version, rns16_revision)
 
-        assert not verify(fixture_root, fixture_manifest), "valid pin fixture must pass"
+        assert not verify_fixture(), "valid pin fixture must pass"
+        rns16.self_test(fixture_root, rns16_version, rns16_revision, verify_fixture)
 
         target_mirror = fixture_root / ".github/workflows/verify.yml"
         target_content = target_mirror.read_text(encoding="utf-8")
@@ -257,7 +287,7 @@ def self_test() -> None:
             ),
             encoding="utf-8",
         )
-        target_errors = verify(fixture_root, fixture_manifest)
+        target_errors = verify_fixture()
         assert any(target_marker in error for error in target_errors), (
             "corrupt parity-target workflow pin must fail verification"
         )
@@ -268,7 +298,7 @@ def self_test() -> None:
             target_content.replace(feature_marker, f"PYTHON_RETICULUM_FEATURE_REF: {'0' * 40}", 1),
             encoding="utf-8",
         )
-        feature_errors = verify(fixture_root, fixture_manifest)
+        feature_errors = verify_fixture()
         assert any(feature_marker in error for error in feature_errors), (
             "corrupt feature-update workflow pin must fail verification"
         )
@@ -285,7 +315,7 @@ def self_test() -> None:
             ),
             encoding="utf-8",
         )
-        baseline_errors = verify(fixture_root, fixture_manifest)
+        baseline_errors = verify_fixture()
         assert any(baseline_marker in error for error in baseline_errors), (
             "corrupt active-reference source pin must fail verification"
         )
@@ -305,11 +335,13 @@ def main() -> int:
     version, revision = canonical_pin()
     target_version, target_revision = parity_target_pin()
     feature_version, feature_revision = feature_update_pin()
+    rns16_version, rns16_revision = rns16_pin()
     print(
         "python-reference-pins: ok "
         f"baseline RNS {version} {revision}; "
         f"parity target RNS {target_version} {target_revision}; "
-        f"feature target RNS {feature_version} {feature_revision}"
+        f"feature target RNS {feature_version} {feature_revision}; "
+        f"1.6 client-compat target RNS {rns16_version} {rns16_revision}"
     )
     return 0
 

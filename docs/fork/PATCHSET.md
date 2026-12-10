@@ -30,7 +30,7 @@ per fork task.
 
 Every file changed since the `0.18.5` release and the patch each change
 belongs to. Patch ids: R1 is ci macos runner, R2 is stamp math,
-R3 is stamp grinder, R4 is stamp policy, R5 is announce receive, R6 is announce emit, R7 is announce emit transport, R8 is connect cancel test, R9 is stamp persistence, R10 is stamped path requests, R11 is stamped link requests, R12 is resource 1.6 deltas, R13 is rpc additive fields, R14 is request timestamp interop, R15 is rpc rate table. The `ci macos runner` patch is fork commits
+R3 is stamp grinder, R4 is stamp policy, R5 is announce receive, R6 is announce emit, R7 is announce emit transport, R8 is connect cancel test, R9 is stamp persistence, R10 is stamped path requests, R11 is stamped link requests, R12 is resource 1.6 deltas, R13 is rpc additive fields, R14 is request timestamp interop, R15 is rpc rate table, R16 is python 1.6 reference pin. The `ci macos runner` patch is fork commits
 `2e1cd507`, `2fd17928` and `6cc8c6e3`. The `stamp math` patch is fork
 commits `d4cfa857`, `f3e5e1e1`, `06da6014` and `9287dd1b`. The `stamp
 grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
@@ -45,7 +45,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | --- | --- |
 | `.github/workflows/ci-full.yml` | ci macos runner, stamp policy |
 | `.github/workflows/ci.yml` | ci macos runner, stamp policy |
-| `.github/workflows/verify.yml` | rpc rate table |
+| `.github/workflows/verify.yml` | rpc rate table, python 1.6 reference pin |
 | `crates/apps/reticulumd/Cargo.toml` | stamp policy, announce emit transport |
 | `crates/apps/reticulumd/src/bin/reticulumd/announce_send.rs` | announce emit transport |
 | `crates/apps/reticulumd/src/bin/reticulumd/announce_send_tests.rs` | announce emit transport |
@@ -58,6 +58,8 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/apps/reticulumd/src/bin/reticulumd/bridge_service_identity.rs` | announce emit transport |
 | `crates/apps/reticulumd/src/bin/reticulumd/main.rs` | announce emit transport |
 | `crates/apps/reticulumd/src/bin/reticulumd/test_log.rs` | announce emit transport |
+| `crates/apps/reticulumd/tests/fork_publish_contract.rs` | python 1.6 reference pin |
+| `crates/apps/reticulumd/tests/fork_publish_contract_parts/ci_stamp_policy_flags_probe.rs` | python 1.6 reference pin |
 | `crates/apps/reticulumd/tests/fork_publish_contract_parts/ledger_contract.rs` | ci macos runner |
 | `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/release_0_18_5_probe.rs` | ci macos runner |
 | `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/request_layer_api_docs.rs` | announce receive |
@@ -82,7 +84,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/lxmf-runtime/examples/in_process_sdk_benchmark.rs` | stamp policy |
 | `crates/libs/lxmf-runtime/src/tests.rs` | stamp policy |
 | `crates/libs/lxmf-runtime/src/tests_link_delivery.rs` | stamp policy |
-| `crates/libs/rns-transport/CHANGELOG.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table |
+| `crates/libs/rns-transport/CHANGELOG.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table, python 1.6 reference pin |
 | `crates/libs/rns-transport/Cargo.toml` | stamp policy |
 | `crates/libs/rns-transport/README.md` | stamp policy, announce receive, announce emit, announce emit transport, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table |
 | `crates/libs/rns-transport/benches/link_hotpaths.rs` | resource 1.6 deltas |
@@ -295,11 +297,14 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/test-support/fixtures/rnsd_rpc_1_5_2.msgpack` | rpc additive fields, rpc rate table |
 | `crates/libs/test-support/fixtures/rnsd_rpc_1_6_2.json` | rpc additive fields, rpc rate table |
 | `crates/libs/test-support/fixtures/rnsd_rpc_1_6_2.msgpack` | rpc additive fields, rpc rate table |
-| `docs/fork/PATCHSET.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table |
+| `docs/fork/PATCHSET.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table, python 1.6 reference pin |
 | `docs/runbooks/fuzzing-campaign.md` | announce receive, stamped path requests, resource 1.6 deltas |
+| `tools/interop/independent-implementations.toml` | python 1.6 reference pin |
 | `tools/scripts/capture_rnsd_rpc_replies.py` | rpc additive fields, rpc rate table |
+| `tools/scripts/check_python_reference_pins.py` | python 1.6 reference pin |
 | `tools/scripts/fuzz-campaign.sh` | announce receive, stamped path requests, resource 1.6 deltas |
 | `tools/scripts/generate_rns_1_6_2_stamp_vectors.py` | stamp math, announce receive, announce emit, stamp persistence, stamped path requests, stamped link requests, request timestamp interop |
+| `tools/scripts/python_reference_pins_rns16.py` | python 1.6 reference pin |
 | `tools/scripts/test_capture_rnsd_rpc_replies.py` | rpc rate table |
 | `xtask/src/main_parts/run_key_management_check.rs` | stamped path requests, resource 1.6 deltas |
 

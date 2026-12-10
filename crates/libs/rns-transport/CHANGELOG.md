@@ -1125,6 +1125,22 @@ Removed) bullet of its own, marked as such.
   `transport/shared_instance_rpc/tests/captured.rs`, which fixes the
   length and SHA-256 of the captured `path_table` and `interface_stats`
   reply bytes of both fixtures.
+- Test-only, no library change: the Python Reticulum 1.6.2 client-compat
+  target is pinned as `[rns_1_6_target]` in
+  `tools/interop/independent-implementations.toml`, and the verify
+  workflow checks it out at `Reticulum-1.6` and asserts its revision. The
+  Python reference pin check now finds every tracked file that pins that
+  target by the shape of the pin rather than its current value: the
+  `PINNED_RETICULUM` and `PINNED` constants, the generator `REFERENCE` and
+  the fixture `"reference"` in files whose path names 1.6, the `"1.6.x"`
+  revision entries, `PYTHON_RETICULUM_RNS16_REF`, and any commit whose
+  nearest version within two lines is an RNS 1.6 version, and fails on
+  any that differ from the manifest, so a file left on the old pin after
+  a move is reported. Release ledgers are not checked, as they record
+  what was verified at the time. Pinned by the pin check's self-test and
+  `fork_publish_contract_parts/ci_stamp_policy_flags_probe.rs`, which
+  holds the `contracts` jobs of `ci.yml` and `ci-full.yml` to running
+  the `stamp_policy_pins` and `stamp_policy_legacy_feature` targets.
 
 ## 0.18.5 - 2026-11-23
 

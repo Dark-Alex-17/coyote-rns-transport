@@ -1,9 +1,9 @@
 //! The path calls `rpc_loop` answers (`RNS/Reticulum.py:1274-1334`): the
-//! `get` requests `path_table` (`:1283-1285`), `next_hop_if_name` (`:1289`)
-//! `first_hop_timeout` (`:1291`) and `rate_table` (`:1288`), and the `drop`
-//! requests `path` (`:1305`) and `all_via` (`:1306`). Each call is one fresh
-//! connection, the handshake, one request and one reply, after which the
-//! server closes.
+//! `get` requests `path_table` (`:1283-1285`), `next_hop_if_name` (`:1289`),
+//! `first_hop_timeout` (`:1291`) and `rate_table` (RNS 1.5.2 `:1288`, RNS
+//! 1.6.2 `RNS/Reticulum.py:1599`), and the `drop` requests `path` (`:1305`)
+//! and `all_via` (`:1306`). Each call is one fresh connection, the
+//! handshake, one request and one reply, after which the server closes.
 //!
 //! Destination hashes travel as msgpack bin: Python's `path_table` dict is
 //! keyed by `bytes` (`RNS/Transport.py:2459`), which umsgpack packs as bin

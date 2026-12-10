@@ -209,8 +209,8 @@ pub enum RpcError {
     /// The reply was not the msgpack shape the call expects: the map
     /// `get_interface_stats` builds (`RNS/Reticulum.py:1397-1628`), the row
     /// array of `get_path_table` (`RNS/Reticulum.py:1638-1648`), an entry of
-    /// the `get_rate_table` array (`RNS/Reticulum.py:1650-1669`), or the
-    /// scalar the next-hop, timeout and drop calls answer with.
+    /// the `get_rate_table` array (RNS 1.6.2 `RNS/Reticulum.py:2062-2080`), or
+    /// the scalar the next-hop, timeout and drop calls answer with.
     #[error("shared instance rpc reply did not decode: {0}")]
     Decode(String),
     /// The server's challenge named a digest outside Python's

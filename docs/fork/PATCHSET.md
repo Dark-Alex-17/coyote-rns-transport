@@ -283,6 +283,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/tests/shared_instance_first_connect_api.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/shared_instance_one_identity_two_clients_probe.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/shared_instance_rpc_api.rs` | rpc rate table |
+| `crates/libs/rns-transport/tests/shared_instance_rpc_rate_table_probe.rs` | rpc rate table |
 | `crates/libs/rns-transport/tests/shared_instance_tunnel_default_relay_probe.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/shared_instance_tunnel_synthesis_probe.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/support/broadcasting.rs` | stamp policy |

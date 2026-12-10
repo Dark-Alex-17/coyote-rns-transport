@@ -354,7 +354,11 @@ def merge_base(output: Path, sidecar: Path, head: str) -> tuple:
 
 
 def write_together(files: dict) -> None:
-    """Writes every file to a temp file beside it, then moves them all into place; no temp file outlives the call."""
+    """Writes every file to a temp file beside it, then moves them all into place; no temp file outlives the call.
+
+    Only the temp-file phase is all-or-nothing: a failure there leaves every target untouched, but a
+    failure between the os.replace calls can leave earlier targets replaced and later ones old.
+    """
     temps = []
     try:
         for path, data in files.items():

@@ -914,7 +914,12 @@ Removed) bullet of its own, marked as such.
   nil, `False` and map replies, the same close staying `Io` on
   `path_table`, `interface_stats` and `first_hop_timeout`, and the
   `blocked_until` comparison), `shared_instance_rpc/tests/paths.rs` and
-  `tests/shared_instance_rpc_api.rs` (the variant census).
+  `tests/shared_instance_rpc_api.rs` (the variant census), and
+  `tests/shared_instance_rpc_rate_table_probe.rs` (the same contract
+  through the public API: every field read by name, an empty table, a
+  past, an int and an absent block, `NotServed` for both calls, a cut
+  reply, bad msgpack and bad entries, a wrong key, silence, a refused
+  dial, and the captured rnsd bytes served over the wire).
 
 ### Changed
 

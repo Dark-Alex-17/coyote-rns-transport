@@ -39,7 +39,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 `0556922b` and `9eb87c99`. The `announce receive` patch is fork commits
 `428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b`, `ee251ad7`,
 `45951ffd`, `da14fdae`, `3b06bd0f`, `ca3fe65c`, `2c205cae`, `ec77a9ba`,
-`b50359f4`, `b57d7f55`, `138f4725`, `12bdefda`, `b250e36a` and `90654660`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`, `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`, `66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55`, `ef7f5607`, `9f8f007a`, `da148adb`, `7c276d41`, `f1fa97a0`, `12bdefda`, `f83466e4`, `f5e3647e`, `619f39f7`, `4f4680c7`, `ae9bf2c5` and `6ee9406d`. The `connect cancel test` patch is fork commits `ab4cdb12`, `bf10de3b`, `b50359f4`, `138f4725`, `9b2cc7f7` and `6e48b468`. The `stamp persistence` patch is fork commits `35e57326`, `69cd3e33`, `e3cdca48`, `4118adb6`, `7e2f0f40`, `5ef893e5` and `9719b46e`. The `stamped path requests` patch is fork commits `c54dcd81`, `23e555ff`, `cf953902`, `9715e398`, `00c62be7` and `4d765a34`. The `stamped link requests` patch is fork commits `7d2feb8c`, `b7df73fe`, `2b5fa26c` and `10479bc4`. The `resource 1.6 deltas` patch is fork commits `8f6a6e5d`, `5653cbf3` and `14dbb237`. The `rpc additive fields` patch is fork commits `f5ca2193`, `4c9fc454` and `f0df68a5`. The `request timestamp interop` patch is fork commits `210c92bf`, `73dca79a` and `6dbdebb4`. The `rpc rate table` patch is fork commits `91695d86`, `a4cc909e`, `983ac64d` and `015801b2`.
+`b50359f4`, `b57d7f55`, `138f4725`, `12bdefda`, `b250e36a` and `90654660`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`, `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`, `66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55`, `ef7f5607`, `9f8f007a`, `da148adb`, `7c276d41`, `f1fa97a0`, `12bdefda`, `f83466e4`, `f5e3647e`, `619f39f7`, `4f4680c7`, `ae9bf2c5` and `6ee9406d`. The `connect cancel test` patch is fork commits `ab4cdb12`, `bf10de3b`, `b50359f4`, `138f4725`, `9b2cc7f7` and `6e48b468`. The `stamp persistence` patch is fork commits `35e57326`, `69cd3e33`, `e3cdca48`, `4118adb6`, `7e2f0f40`, `5ef893e5` and `9719b46e`. The `stamped path requests` patch is fork commits `c54dcd81`, `23e555ff`, `cf953902`, `9715e398`, `00c62be7` and `4d765a34`. The `stamped link requests` patch is fork commits `7d2feb8c`, `b7df73fe`, `2b5fa26c` and `10479bc4`. The `resource 1.6 deltas` patch is fork commits `8f6a6e5d`, `5653cbf3` and `14dbb237`. The `rpc additive fields` patch is fork commits `f5ca2193`, `4c9fc454` and `f0df68a5`. The `request timestamp interop` patch is fork commits `210c92bf`, `73dca79a` and `6dbdebb4`. The `rpc rate table` patch is fork commits `91695d86`, `a4cc909e`, `983ac64d` and `015801b2`. The `python 1.6 reference pin` patch is fork commit `b0f995ec`.
 
 | File | Patch |
 | --- | --- |
@@ -1339,6 +1339,30 @@ the RNS version of the `get_rate_table` and `rate_table` line cites in
 `src/transport/shared_instance_rpc.rs` and `shared_instance_rpc/paths.rs`,
 and documents that only the temp-file phase of the capture script's paired
 write is all-or-nothing.
+
+Fork commit `b0f995ec`: R16, python 1.6 reference pin. Test tooling and CI
+only, no library change.
+Upstream site: none; upstream pins no Python Reticulum reference. The
+Python Reticulum 1.6.2 client-compat target is pinned as
+`[rns_1_6_target]` in `tools/interop/independent-implementations.toml`
+at commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`, and
+`.github/workflows/verify.yml` mirrors it as `PYTHON_RETICULUM_RNS16_REF`,
+checks it out at `Reticulum-1.6`, asserts the checked-out revision, and
+excludes the checkout from the candidate status check.
+`tools/scripts/check_python_reference_pins.py` reads the table and runs
+the new `tools/scripts/python_reference_pins_rns16.py`, which takes its
+candidates from `git ls-files` and finds every pin of that target by
+shape: the `PINNED_RETICULUM` and `PINNED` constants, the generator
+`REFERENCE` and the fixture `"reference"` in files whose path names 1.6,
+the `"1.6.x"` revision entries, `PYTHON_RETICULUM_RNS16_REF`, and any
+commit whose nearest version within two lines is an RNS 1.6 version.
+Each must match the manifest; the manifest, the workflow and the stamps
+fixture must each carry one; the crate CHANGELOG and this ledger are not
+scanned. The script's self-test covers a stale stamps test pin, a stale
+README cite, a stale workflow pin, a deleted fixture reference and a
+newly added pin site. `tests/fork_publish_contract_parts/ci_stamp_policy_flags_probe.rs`
+holds the `contracts` jobs of `ci.yml` and `ci-full.yml` to running the
+`stamp_policy_pins` and `stamp_policy_legacy_feature` targets.
 
 ## 0.18.5 (upstream 0.14.0)
 

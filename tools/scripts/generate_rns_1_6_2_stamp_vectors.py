@@ -460,13 +460,14 @@ class DeterministicStamper:
         return stamp, S.stamp_value(S.stamp_workblock(material, expand_rounds=expand_rounds), stamp)
 
 
-def discovery_interface(encrypt: bool):
-    interface = type("BackboneInterface", (), {})()
+def discovery_interface(encrypt: bool, interface_type: str = "BackboneInterface", name: str = "rns16 vector backbone",
+                        reachable_on: str = "relay.example", port: int = 4242):
+    interface = type(interface_type, (), {})()
     interface.__dict__.update({
         "discovery_stamp_value": None, "discovery_location": None, "destination_cost": 23.5, "pr_cost": 15.8,
-        "discovery_name": "rns16 vector backbone", "discovery_latitude": 44.5, "discovery_longitude": -63.5,
-        "discovery_height": 12.0, "discovery_lxmf_address": None, "reachable_on": "relay.example",
-        "bind_port": 4242, "kiss_framing": False, "discovery_publish_ifac": False, "discovery_encrypt": encrypt,
+        "discovery_name": name, "discovery_latitude": 44.5, "discovery_longitude": -63.5,
+        "discovery_height": 12.0, "discovery_lxmf_address": None, "reachable_on": reachable_on,
+        "bind_port": port, "kiss_framing": False, "discovery_publish_ifac": False, "discovery_encrypt": encrypt,
     })
     return interface
 
@@ -577,7 +578,64 @@ def discovery_vectors() -> dict:
                              "impl_name": info["impl_name"], "version": info["version"]}
     return {"required_value": handler.required_value,
             "network_identity_hash": network_identity.hash.hex(), "formats": formats,
-            "announce_packets": discovery_announce_packets(network_identity)}
+            "announce_packets": discovery_announce_packets(network_identity),
+            "autoconnect": autoconnect_vectors(network_identity)}
+
+
+# Loopback ports the Rust auto-connect tests listen on. `localhost`, since Python never
+# auto-connects 127.0.0.1 (`RNS/Discovery.py:1006-1009`).
+AUTOCONNECT_HOST = "localhost"
+AUTOCONNECT_PORTS = (29162, 29163)
+
+
+def autoconnect_vectors(network_identity) -> list:
+    """Discovery app data for the auto-connect decision (`RNS/Discovery.py:804-848`): two
+    backbones of an RNS 1.6.2 transport node, then one announce off by each criterion
+    (interface type, version below `AUTOCONNECT_MIN_V`, not a transport node). Each case
+    carries the record `InterfaceAnnounceHandler` stores and whether Python's checks
+    would connect it."""
+    import RNS
+    import RNS.Discovery as D
+
+    first, second = AUTOCONNECT_PORTS
+    cases = (
+        ("backbone", "BackboneInterface", first, D.RNS_VERSION, True),
+        ("second-backbone", "BackboneInterface", second, D.RNS_VERSION, True),
+        ("tcp-server", "TCPServerInterface", first, D.RNS_VERSION, True),
+        ("version-1.6.0", "BackboneInterface", first, "1.6.0", True),
+        ("not-transport", "BackboneInterface", first, D.RNS_VERSION, False),
+    )
+    discovery = object.__new__(D.InterfaceDiscovery)
+    vectors = []
+    for name, interface_type, port, version, transport in cases:
+        interface = discovery_interface(False, interface_type, f"autoconnect {name}", AUTOCONNECT_HOST, port)
+        announcer = object.__new__(D.InterfaceAnnouncer)
+        announcer.stamper = DeterministicStamper(f"discovery-autoconnect-{name}")
+        announcer.stamp_cache = {}
+        received = []
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(patched(RNS.Reticulum, "transport_enabled", staticmethod(lambda: transport)))
+            stack.enter_context(patched(D, "RNS_VERSION", version))
+            stack.enter_context(patched(RNS.Reticulum, "interface_discovery_sources", staticmethod(lambda: [])))
+            stack.enter_context(patched(RNS.Reticulum, "should_autoconnect_unverified_implementations",
+                                        staticmethod(lambda: False)))
+            stack.enter_context(patched(RNS.Transport, "hops_to", staticmethod(lambda destination_hash: 1)))
+            app_data = announcer.get_interface_announce_data(interface)
+            D.InterfaceAnnounceHandler(callback=received.append).received_announce(
+                bytes(16), network_identity, app_data)
+            if len(received) != 1:
+                raise ValueError(f"RNS.Discovery rejected the {name} auto-connect announce")
+            info = received[0]
+            costs_ok = (RNS.Stamps.quantize_cost(info["dst_cost"]) <= RNS.Stamps.quantize_cost(
+                RNS.Transport.DESTINATION_VALUE) and RNS.Stamps.quantize_cost(info["pr_cost"]) <=
+                RNS.Stamps.quantize_cost(RNS.Transport.PR_VALUE))
+            connects = (info["type"] in D.InterfaceDiscovery.AUTOCONNECT_TYPES
+                        and discovery.autoconnect_qualified(info) and costs_ok
+                        and not D.is_invalid_ip_address(info["reachable_on"]))
+        record = {key: info[key] for key in ("type", "transport", "name", "reachable_on", "port", "impl_name",
+                                             "version")}
+        vectors.append({"name": name, "app_data": app_data.hex(), "record": record, "python_connects": connects})
+    return vectors
 
 
 def resource_request_vector() -> dict:

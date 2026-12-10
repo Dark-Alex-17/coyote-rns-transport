@@ -13,39 +13,40 @@ enum Refused {
     Store { discovery_hash: Vec<u8>, error: io::Error },
 }
 
-/// Decodes and stores one accepted announce. Events are handled one at a time, so a burst
-/// queues in the announce stream rather than in the blocking pool; Python drops what
-/// arrives while a stamp is being validated (`RNS/Discovery.py:319-321`).
+/// Decodes and stores one accepted announce and returns the stored record. Events are
+/// handled one at a time, so a burst queues in the announce stream rather than in the
+/// blocking pool; Python drops what arrives while a stamp is being validated
+/// (`RNS/Discovery.py:319-321`).
 pub(super) async fn process_event(
     name: &str,
     event: AnnounceEvent,
     handler: &Arc<Mutex<TransportHandler>>,
     settings: &WorkerSettings,
     cancel: &CancellationToken,
-) {
+) -> Option<DiscoveredInterface> {
     // Python's handler does not set receive_path_responses (`RNS/Transport.py:2904-2906`).
     if event.name_hash != settings.name_hash || event.is_path_response {
-        return;
+        return None;
     }
     let source = event.destination.lock().await.desc.identity.address_hash;
     let short = source.short();
     if usize::from(event.hops) > PATHFINDER_M - 1 {
         log::debug!("tp({name}): discovery announce from {short} ignored: {} hops", event.hops);
-        return;
+        return None;
     }
     let app_data = event.app_data.as_slice().to_vec();
     let identity = if app_data.first().is_some_and(|flags| flags & FLAG_ENCRYPTED != 0) {
         // Read per announce, so a network identity set after start applies.
         let identity = tokio::select! {
             biased;
-            () = cancel.cancelled() => return,
+            () = cancel.cancelled() => return None,
             handler = handler.lock() => handler.network_identity().cloned(),
         };
         if identity.is_none() {
             log::debug!(
                 "tp({name}): discovery announce from {short} ignored: encrypted, no network identity"
             );
-            return;
+            return None;
         }
         identity
     } else {
@@ -77,13 +78,16 @@ pub(super) async fn process_event(
         store.observe(record).map_err(|error| Refused::Store { discovery_hash, error })
     });
     match job.await {
-        Ok(Ok(record)) => log::debug!(
-            "tp({name}): discovered {:?} {} hop(s) away from {short} with stamp value {}: {:?}",
-            record.interface_type,
-            record.hops,
-            record.value,
-            record.name
-        ),
+        Ok(Ok(record)) => {
+            log::debug!(
+                "tp({name}): discovered {:?} {} hop(s) away from {short} with stamp value {}: {:?}",
+                record.interface_type,
+                record.hops,
+                record.value,
+                record.name
+            );
+            return Some(record);
+        }
         Ok(Err(Refused::Announce(error))) => {
             log::debug!("tp({name}): discovery announce from {short} ignored: {error}");
         }
@@ -99,4 +103,5 @@ pub(super) async fn process_event(
             log::warn!("tp({name}): discovery announce from {short} not processed: {error}");
         }
     }
+    None
 }

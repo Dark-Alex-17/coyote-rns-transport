@@ -1,7 +1,7 @@
 use rns_rpc::InterfaceRecord;
-use rns_transport::discovery::announce::DiscoverableInterface;
+use rns_transport::discovery::announce::{DiscoverableInterface, DEFAULT_STAMP_VALUE};
 use rns_transport::hash::AddressHash;
-use rns_transport::stamp::StampPolicy;
+use rns_transport::stamp::{StampPolicy, STAMP_COST_CAP};
 use serde_json::Value as JsonValue;
 
 fn setting<'a>(record: &'a InterfaceRecord, key: &str) -> Option<&'a JsonValue> {
@@ -22,6 +22,27 @@ fn setting_u64(record: &InterfaceRecord, key: &str) -> Option<u64> {
 
 fn setting_f64(record: &InterfaceRecord, key: &str) -> Option<f64> {
     setting(record, key)?.as_f64()
+}
+
+/// The configured `discovery_stamp_value`, or [`DEFAULT_STAMP_VALUE`] when it is unset or
+/// 0, as in Python (`RNS/Discovery.py:135`). Python takes any other value as given; here
+/// a negative value or one above the stamp cost cap is replaced by the default with a
+/// warning.
+fn discovery_stamp_value(record: &InterfaceRecord, name: &str) -> f64 {
+    let Some(value) = setting_f64(record, "discovery_stamp_value") else {
+        return DEFAULT_STAMP_VALUE;
+    };
+    if value == 0.0 {
+        return DEFAULT_STAMP_VALUE;
+    }
+    if value > 0.0 && value <= f64::from(STAMP_COST_CAP) {
+        return value;
+    }
+    log::warn!(
+        "discovery_stamp_value {value} for {name} is outside 0 to {STAMP_COST_CAP}; using \
+         {DEFAULT_STAMP_VALUE}"
+    );
+    DEFAULT_STAMP_VALUE
 }
 
 #[derive(Debug, Clone)]
@@ -81,14 +102,16 @@ fn configured_announcement(
     let mut raw_transport_id = [0_u8; 16];
     raw_transport_id.copy_from_slice(transport_id.as_slice());
     let stamp_policy = StampPolicy::disabled();
+    let name = setting_str(record, "discovery_name")
+        .or(record.name.as_deref())
+        .unwrap_or(record.kind.as_str())
+        .to_string();
+    let stamp_value = discovery_stamp_value(record, &name);
     let interface = DiscoverableInterface {
         interface_type: interface_type.to_string(),
         transport: transport_enabled,
         transport_id: raw_transport_id,
-        name: setting_str(record, "discovery_name")
-            .or(record.name.as_deref())
-            .unwrap_or(record.kind.as_str())
-            .to_string(),
+        name,
         latitude: setting_f64(record, "latitude"),
         longitude: setting_f64(record, "longitude"),
         height: setting_f64(record, "height"),
@@ -121,8 +144,7 @@ fn configured_announcement(
     };
     Some(OutboundDiscoveryAnnouncement {
         interface,
-        stamp_value: setting_f64(record, "discovery_stamp_value")
-            .unwrap_or(rns_transport::discovery::announce::DEFAULT_STAMP_VALUE),
+        stamp_value,
         interval_secs: setting_u64(record, "announce_interval").unwrap_or(6 * 60 * 60).max(5 * 60),
         encrypted: setting_bool(record, "discovery_encrypt") == Some(true),
     })
@@ -240,5 +262,46 @@ mod tests {
         assert_eq!(decoded.interface_type, "TCPClientInterface");
         assert_eq!(decoded.reachable_on.as_deref(), Some("relay.example"));
         assert_eq!(decoded.port, Some(4242));
+    }
+
+    fn stamp_value_of(setting: JsonValue) -> f64 {
+        let record = InterfaceRecord {
+            kind: "backbone".to_string(),
+            enabled: true,
+            host: Some("relay.example".to_string()),
+            port: Some(4242),
+            name: Some("backbone".to_string()),
+            settings: Some(json!({ "discoverable": true, "discovery_stamp_value": setting })),
+        };
+        let configured = configured_discovery_announcements(
+            &[record],
+            AddressHash::new_from_slice(&[0x33; 16]),
+            true,
+            false,
+        );
+        configured[0].stamp_value
+    }
+
+    #[test]
+    fn a_negative_discovery_stamp_value_falls_back_to_the_default() {
+        for value in [json!(-1), json!(-0.5), json!(-1e300)] {
+            assert_eq!(stamp_value_of(value.clone()), DEFAULT_STAMP_VALUE, "{value}");
+        }
+    }
+
+    #[test]
+    fn a_discovery_stamp_value_above_the_stamp_cost_cap_falls_back_to_the_default() {
+        for value in [json!(100.5), json!(256), json!(1e300)] {
+            assert_eq!(stamp_value_of(value.clone()), DEFAULT_STAMP_VALUE, "{value}");
+        }
+    }
+
+    #[test]
+    fn discovery_stamp_values_from_zero_to_the_cap_are_kept_and_zero_means_the_default() {
+        assert_eq!(stamp_value_of(json!(0)), DEFAULT_STAMP_VALUE);
+        assert_eq!(stamp_value_of(json!(null)), DEFAULT_STAMP_VALUE);
+        for value in [1.0, 14.5, 100.0] {
+            assert_eq!(stamp_value_of(json!(value)), value);
+        }
     }
 }

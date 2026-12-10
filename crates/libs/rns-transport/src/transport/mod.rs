@@ -450,6 +450,7 @@ mod announce_emit;
 mod config;
 // core: construction and minimal high-level transport API methods.
 mod core;
+pub(crate) use self::core::stop_interface_on;
 // handler: packet send pipeline and routing/encryption outcomes.
 mod handler;
 mod ifac;

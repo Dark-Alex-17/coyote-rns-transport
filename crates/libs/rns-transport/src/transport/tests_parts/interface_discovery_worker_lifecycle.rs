@@ -56,6 +56,7 @@ async fn a_worker_whose_announce_stream_closed_leaves_the_transport_running() {
         harness.name.clone(),
         announces,
         harness.transport.get_handler(),
+        harness.transport.iface_manager(),
         settings,
         harness.transport.cancel.child_token(),
     ));

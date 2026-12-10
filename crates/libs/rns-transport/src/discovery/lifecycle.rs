@@ -196,6 +196,18 @@ impl InterfaceDiscoveryLifecycle {
         interfaces: &mut [RuntimeInterfaceState],
         maximum: usize,
     ) -> DiscoveryMonitorPlan {
+        self.monitor_at(now_secs, interfaces, maximum, DETACH_THRESHOLD_SECS as u64)
+    }
+
+    /// [`Self::monitor`] with the detach threshold given; `now`, `detach_after` and every
+    /// `down_since` share one unit, so the discovery worker can run on milliseconds.
+    pub(crate) fn monitor_at(
+        &self,
+        now: u64,
+        interfaces: &mut [RuntimeInterfaceState],
+        maximum: usize,
+        detach_after: u64,
+    ) -> DiscoveryMonitorPlan {
         let mut plan = DiscoveryMonitorPlan::default();
         let mut online_autoconnects = 0;
         for interface in interfaces
@@ -208,11 +220,11 @@ impl InterfaceDiscoveryLifecycle {
                     plan.recovered.push(interface.id.clone());
                 }
             } else if let Some(down_since) = interface.down_since {
-                if now_secs.saturating_sub(down_since) >= DETACH_THRESHOLD_SECS as u64 {
+                if now.saturating_sub(down_since) >= detach_after {
                     plan.detach.push(interface.id.clone());
                 }
             } else {
-                interface.down_since = Some(now_secs);
+                interface.down_since = Some(now);
                 plan.marked_down.push(interface.id.clone());
             }
         }

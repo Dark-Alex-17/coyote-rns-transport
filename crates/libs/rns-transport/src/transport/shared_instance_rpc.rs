@@ -11,8 +11,10 @@
 //! [`drop_all_via`], with [`drop_path_settled`] waiting out the cull that
 //! follows a drop; and [`rate_table`] (entries of [`RateEntry`]), the
 //! announce rate table rnpath reads, with [`blocked_until`] for one
-//! destination. Typed fields keep the raw msgpack beside them. Python has no
-//! typed client and this crate hosts no RPC listener.
+//! destination; and [`wants_destination_type`], the announce filter
+//! registration a discovering client sends. Typed fields keep the raw msgpack
+//! beside them. Python has no typed client and this crate hosts no RPC
+//! listener.
 
 use std::fmt;
 use std::net::{Ipv4Addr, SocketAddr};
@@ -29,14 +31,16 @@ use crate::hash::AddressHash;
 use crate::iface::local::LocalUnixEndpoint;
 
 mod decode;
+mod discovery;
 mod framing;
 mod handshake;
 mod path_row;
 mod paths;
 mod rate_row;
 #[cfg(test)]
-mod tests;
+pub(in crate::transport) mod tests;
 
+pub use discovery::wants_destination_type;
 pub use path_row::{PathRow, PathState};
 pub use paths::{
     blocked_until, drop_all_via, drop_path, drop_path_settled, first_hop_timeout,
@@ -233,7 +237,8 @@ pub enum RpcError {
     /// replied with a value that is not the call's top-level shape (for
     /// [`rate_table`], anything but an array, such as the nil or `False` a
     /// server that is not Python's might send). Only [`rate_table`] and
-    /// [`blocked_until`] return it; every other call reads the same close as
+    /// [`blocked_until`] return it for both, and [`wants_destination_type`]
+    /// for the close alone; every other call reads the same close as
     /// [`RpcError::Io`] (`UnexpectedEof`) and the same reply as
     /// [`RpcError::Decode`]. Fork-only.
     ///

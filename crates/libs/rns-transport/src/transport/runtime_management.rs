@@ -11,6 +11,10 @@ impl TransportHandler {
     pub(crate) fn network_identity(&self) -> Option<&PrivateIdentity> {
         self.network_identity.as_ref()
     }
+
+    pub(crate) fn stamp_policy(&self) -> &crate::stamp::StampPolicy {
+        self.config.stamp_policy()
+    }
 }
 
 impl Transport {
@@ -94,7 +98,9 @@ impl Transport {
     /// `PATHFINDER_M - 1` hops and stamped at the required value is written to
     /// `<root>/discovery/interfaces`, the directory created here. An encrypted announce is
     /// decrypted with the network identity set when it arrives and dropped without one.
-    /// Path responses are not stored. Nothing is connected to.
+    /// Path responses are not stored. Nothing is connected to unless
+    /// [`DiscoveryClientOptions::with_autoconnect_discovered_interfaces`] is set; the
+    /// interfaces the worker auto-connects are stopped when it stops.
     ///
     /// Only one worker runs at a time. While one runs, this returns
     /// [`DiscoveryStartError::AlreadyRunning`] and the running worker keeps its options;
@@ -158,6 +164,7 @@ impl Transport {
                 self.name.clone(),
                 announces,
                 self.handler.clone(),
+                self.iface_manager.clone(),
                 WorkerSettings::new(&options, store),
                 self.cancel.child_token(),
             ))

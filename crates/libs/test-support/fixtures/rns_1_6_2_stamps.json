@@ -4780,7 +4780,79 @@
           }
         }
       ]
-    }
+    },
+    "autoconnect": [
+      {
+        "name": "backbone",
+        "app_data": "008d00b14261636b626f6e65496e7465726661636501c3ccfec410405a6b6b7ec0166692a1a65b50425d3fccfda3524e53ccfca5312e362e32ccfbcb4037800000000000ccfacb402f9a0000000000ccffb46175746f636f6e6e656374206261636b626f6e6503cb404640000000000004cbc04fc0000000000005cb402800000000000002a96c6f63616c686f737406cd71ea3e807b67de3d855fdaee02515aeb4289f36d514067ad8a4b0000000000002eae",
+        "record": {
+          "type": "BackboneInterface",
+          "transport": true,
+          "name": "autoconnect backbone",
+          "reachable_on": "localhost",
+          "port": 29162,
+          "impl_name": "RNS",
+          "version": "1.6.2"
+        },
+        "python_connects": true
+      },
+      {
+        "name": "second-backbone",
+        "app_data": "008d00b14261636b626f6e65496e7465726661636501c3ccfec410405a6b6b7ec0166692a1a65b50425d3fccfda3524e53ccfca5312e362e32ccfbcb4037800000000000ccfacb402f9a0000000000ccffbb6175746f636f6e6e656374207365636f6e642d6261636b626f6e6503cb404640000000000004cbc04fc0000000000005cb402800000000000002a96c6f63616c686f737406cd71eb569cc7c07052cad312055786cb7146a4dc8c26cdcbda4cdc000000000001ba33",
+        "record": {
+          "type": "BackboneInterface",
+          "transport": true,
+          "name": "autoconnect second-backbone",
+          "reachable_on": "localhost",
+          "port": 29163,
+          "impl_name": "RNS",
+          "version": "1.6.2"
+        },
+        "python_connects": true
+      },
+      {
+        "name": "tcp-server",
+        "app_data": "008d00b2544350536572766572496e7465726661636501c3ccfec410405a6b6b7ec0166692a1a65b50425d3fccfda3524e53ccfca5312e362e32ccfbcb4037800000000000ccfacb402f9a0000000000ccffb66175746f636f6e6e656374207463702d73657276657203cb404640000000000004cbc04fc0000000000005cb402800000000000002a96c6f63616c686f737406cd71ea76d5b7b53f4d7ee4769ece9639cf17f8e57f789614a6ae1d000000000000447b",
+        "record": {
+          "type": "TCPServerInterface",
+          "transport": true,
+          "name": "autoconnect tcp-server",
+          "reachable_on": "localhost",
+          "port": 29162,
+          "impl_name": "RNS",
+          "version": "1.6.2"
+        },
+        "python_connects": false
+      },
+      {
+        "name": "version-1.6.0",
+        "app_data": "008d00b14261636b626f6e65496e7465726661636501c3ccfec410405a6b6b7ec0166692a1a65b50425d3fccfda3524e53ccfca5312e362e30ccfbcb4037800000000000ccfacb402f9a0000000000ccffb96175746f636f6e6e6563742076657273696f6e2d312e362e3003cb404640000000000004cbc04fc0000000000005cb402800000000000002a96c6f63616c686f737406cd71ea2c77364f25ef1e5c1cbb0dc166a360cb0bc2151e04282c730000000000001577",
+        "record": {
+          "type": "BackboneInterface",
+          "transport": true,
+          "name": "autoconnect version-1.6.0",
+          "reachable_on": "localhost",
+          "port": 29162,
+          "impl_name": "RNS",
+          "version": "1.6.0"
+        },
+        "python_connects": false
+      },
+      {
+        "name": "not-transport",
+        "app_data": "008d00b14261636b626f6e65496e7465726661636501c2ccfec410405a6b6b7ec0166692a1a65b50425d3fccfda3524e53ccfca5312e362e32ccfbcb4037800000000000ccfacb402f9a0000000000ccffb96175746f636f6e6e656374206e6f742d7472616e73706f727403cb404640000000000004cbc04fc0000000000005cb402800000000000002a96c6f63616c686f737406cd71eaae8429f1adbcd5882d250dd97e27a17629b0ccd6fb9754cc0000000000010b98",
+        "record": {
+          "type": "BackboneInterface",
+          "transport": false,
+          "name": "autoconnect not-transport",
+          "reachable_on": "localhost",
+          "port": 29162,
+          "impl_name": "RNS",
+          "version": "1.6.2"
+        },
+        "python_connects": false
+      }
+    ]
   },
   "resource_request": {
     "resource_hash": "40f7fd3ee02935898f4ae3bc6efa221b975711f9d89b952828001d74123db2a1",

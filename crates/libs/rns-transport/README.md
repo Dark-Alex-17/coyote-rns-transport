@@ -1471,10 +1471,11 @@ one unblocked destination.
 discovery announces the transport accepts, the receive side of Python's
 `Transport.discover_interfaces` (`RNS/Transport.py:755-757`) and
 `InterfaceAnnounceHandler` (`RNS/Discovery.py:259-479`); the cites in this
-section resolve against RNS 1.6.2, commit `88bbf939`. Nothing is connected
-to: the records are for the application to read, with
+section resolve against RNS 1.6.2, commit `88bbf939`. By default nothing is
+connected to: the records are for the application to read, with
 `InterfaceDiscoveryStore::list` and the auto-connect planners in
-`discovery::lifecycle`. The options and errors live in
+`discovery::lifecycle`. Auto-connect is opt-in and off by default; see
+[Auto-connect](#auto-connect) below. The options and errors live in
 `rns_transport::discovery::worker`: start with
 `DiscoveryClientOptions::default()`, adjust it with the builder methods
 below, and pass it to `start_interface_discovery`.
@@ -1505,6 +1506,26 @@ discoverable) is logged at debug, and any other store failure at warn.
   used, and with neither the start fails with `NoStoragePath`. The start
   creates `<root>/discovery/interfaces` (`RNS/Discovery.py:521`) and fails
   with `Storage` if it cannot.
+- `with_autoconnect_discovered_interfaces`: how many discovered backbones to
+  auto-connect; 0, the default, leaves auto-connect off
+  (`autoconnect_discovered_interfaces`, `RNS/Reticulum.py:292`, `:747-749`).
+- `with_caps_disabled`: lifts the cap of 12 and the warning above 6 on that
+  maximum (`autoconnect_discovered_interfaces_disable_caps`,
+  `RNS/Reticulum.py:743-768`).
+- `with_shared_instance_rpc`: the RPC listener of the shared instance this
+  transport is attached to. At the start the worker sends it the
+  `wants_destination_type("rnstransport.discovery.interface")` registration
+  Python sends (`RNS/Discovery.py:524`, `RNS/Reticulum.py:2409-2422`), so a
+  shared instance that only passes required destination types
+  (`RNS/Transport.py:2124-2130`) passes discovery announces on to this
+  client. A failed call is logged at debug and discovery runs on, as in
+  Python. `shared_instance_rpc::wants_destination_type` makes the same call
+  on its own.
+
+Records are keyed by transport id and name, so with no sources any sender
+that pays the stamp can overwrite a stored record, as in Python 1.6.2. An
+application on an exposed network, and above all one that auto-connects,
+should set `with_sources` to the network identities it trusts.
 
 An encrypted announce (`RNS/Discovery.py:313-317`) is decrypted with the
 transport's network identity (`Transport::set_network_identity`), read when
@@ -1520,6 +1541,29 @@ announce being written included, and returns whether one was started.
 returns `TransportStopped`. Dropping the transport cancels the worker,
 which ends at its next announce wait. A worker that panics is logged at
 warn by the next start or stop; it does not stop the transport.
+
+### Auto-connect
+
+With `with_autoconnect_discovered_interfaces(n)` and `n` above 0, the worker
+connects to the `BackboneInterface`s it discovers, as Python's
+`InterfaceDiscovery` does (`RNS/Discovery.py:804-904`): once over the stored
+records at the start, once for each record it stores, and from a monitor
+every 5 s that fills free slots while more than a quarter are free. A record
+qualifies when it comes from a transport node running RNS 1.6.1 or later
+(`RNS/Discovery.py:793-802`), announces stamp costs no higher than this
+transport's stamp policy grinds to (`:815-826`), and names an endpoint not
+already connected. Yggdrasil and onion addresses, `127.0.0.1` and `0.0.0.0`
+are never dialled (`:838-848`). Each connection is a `TcpClient` with the
+backbone socket tuning and the IFAC the record published, registered under
+the record's name, or `name (2)`, `name (3)` and so on when that is taken
+(`:783-791`).
+
+An auto-connected interface that stays offline for 12 s is stopped with
+`Transport::stop_interface` (`DETACH_THRESHOLD`, `RNS/Discovery.py:487`,
+`:712-716`); how long ago its record was heard plays no part. One stopped
+by the application is no longer monitored. Stopping the worker stops every
+interface it auto-connected; if the worker panics or outruns the stop
+budget, they stay until the transport stops.
 
 ## Stamp policy
 
@@ -2239,12 +2283,18 @@ parity ledger; the `docs/status/*` matrices are not updated per fork task.
   `start_interface_discovery` returns `DiscoveryStartError::AlreadyRunning`,
   and the storage root can be set per start (at RNS 1.6.2, commit
   `88bbf939`).
-- `start_interface_discovery` does not ask a shared instance to forward
-  discovery announces: Python calls
-  `wants_destination_type("rnstransport.discovery.interface")` when it
-  starts (`RNS/Discovery.py:524`, at RNS 1.6.2, commit `88bbf939`), and the
-  crate has no such request, so a client attached to a shared instance only
-  sees the discovery announces the instance passes on anyway.
+- Auto-connect dials a `TcpClient` in the default interface mode, with no
+  announce rate target and no configured bitrate. Python adds a
+  `BackboneClientInterface` (a `TCPClientInterface` on Windows and macOS)
+  in gateway mode on a transport node, with the auto-connect mode, gravity
+  and announce rate settings of `[reticulum]` and a configured bitrate of
+  5 Mbit/s (`RNS/Discovery.py:850-900`, at RNS 1.6.2, commit `88bbf939`).
+  Python never stops the interfaces it auto-connected; here stopping the
+  discovery worker stops them.
+- The shared-instance registration sent by `with_shared_instance_rpc` uses
+  a random requester per worker; Python uses the hash of its per-process
+  application identity (`RNS/Reticulum.py:2410`, at RNS 1.6.2, commit
+  `88bbf939`). The shared instance keys the registration by requester only.
 
 Not divergences:
 

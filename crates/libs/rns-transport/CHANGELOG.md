@@ -1071,6 +1071,45 @@ Removed) bullet of its own, marked as such.
   `a_panicked_worker_is_warned_and_replaced_by_the_next_start`,
   `a_panicked_worker_is_warned_by_stop_and_a_later_start_succeeds`) and
   `discovery/worker_parts/tests.rs`.
+- Auto-connect of discovered interfaces, opt-in and off by default:
+  `DiscoveryClientOptions::with_autoconnect_discovered_interfaces(n)`
+  (`autoconnect_discovered_interfaces`, `RNS/Reticulum.py:292`, `:747-749`)
+  and `with_caps_disabled` (`RNS/Reticulum.py:743-768`), with the getters
+  `autoconnect_discovered_interfaces` and `caps_disabled`. With `n` above 0
+  the discovery worker connects discovered `BackboneInterface`s of RNS 1.6.1
+  or later transport nodes whose stamp costs this transport's stamp policy
+  meets, as backbone-tuned `TcpClient`s with the published IFAC: once over
+  the stored records at the start, once per stored record and from a 5 s
+  monitor (`RNS/Discovery.py:657`, `:671-755`, `:804-904`,
+  `discovery/autoconnect.rs`). The maximum is capped at 12 with a warning
+  and warned about above 6 unless caps are disabled; a taken name becomes
+  `name (2)` and so on; Yggdrasil, onion, `127.0.0.1` and `0.0.0.0`
+  endpoints are never dialled (`discovery/autoconnect_parts/gate.rs`). An
+  auto-connected interface offline for 12 s is stopped as
+  `Transport::stop_interface` stops one (`RNS/Discovery.py:487`,
+  `:712-716`), and stopping the worker stops them all. Pinned by
+  `transport/tests_parts/interface_discovery_autoconnect.rs`
+  (`a_python_backbone_announce_is_auto_connected_and_detached_once_offline`,
+  `announces_python_would_not_connect_are_not_connected`,
+  `no_more_than_the_maximum_is_auto_connected`, on the Python 1.6.2
+  `discovery.autoconnect` vectors in `rns_1_6_2_stamps.json`) and
+  `discovery/autoconnect_parts/tests.rs`.
+- `DiscoveryClientOptions::with_shared_instance_rpc(endpoint, key)` and the
+  getter `shared_instance_rpc`: the worker registers
+  `rnstransport.discovery.interface` with the shared instance at the start,
+  as Python does (`RNS/Discovery.py:524`), so a shared instance that only
+  passes required destination types passes discovery announces on; a
+  failed call is logged at debug. The call itself is the new
+  `transport::shared_instance_rpc::wants_destination_type`
+  (`RNS/Reticulum.py:2409-2422`), `Ok(true)` or `Ok(false)` for the
+  server's answer and `RpcError::NotServed` from a server that closes
+  without one. Pinned by `transport/shared_instance_rpc/tests/discovery.rs`,
+  whose ignored
+  `a_pinned_python_shared_instance_registers_the_requester_and_refuses_a_blocked_type`
+  runs the call against a pinned Python 1.6.2 shared instance, and by
+  `transport/tests_parts/interface_discovery_shared_instance.rs`, where a
+  client attached to a Rust shared instance registers and stores the Python
+  1.6.2 discovery announce the instance hears.
 
 ### Changed
 
@@ -1340,6 +1379,15 @@ Removed) bullet of its own, marked as such.
   which also holds the unexpanded stamp invalid over the 20-round workblock),
   `transport/tests_parts/interface_discovery_worker.rs` and
   `rns_1_6_2_stamps_parts/discovery_python_verify.rs`.
+- App-side only, no library change: `reticulumd` publishes a discoverable
+  interface whose `discovery_stamp_value` is negative or above
+  `STAMP_COST_CAP` (100, `stamp.rs`) at the default value of 16 with a
+  warning; Python uses any value but 0 as given (`RNS/Discovery.py:135`).
+  Unset and 0 still mean the default. Pinned by the daemon's
+  `discovery_publish` unit tests
+  (`a_negative_discovery_stamp_value_falls_back_to_the_default`,
+  `a_discovery_stamp_value_above_the_stamp_cost_cap_falls_back_to_the_default`
+  and `discovery_stamp_values_from_zero_to_the_cap_are_kept_and_zero_means_the_default`).
 
 ## 0.18.5 - 2026-11-23
 

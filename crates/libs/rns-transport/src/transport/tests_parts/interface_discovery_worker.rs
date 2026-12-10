@@ -446,8 +446,14 @@ async fn a_lagged_announce_stream_is_warned_and_the_worker_continues() {
         &DiscoveryClientOptions::default(),
         InterfaceDiscoveryStore::new(root.path()),
     );
-    let worker =
-        spawn(name.to_string(), announces, transport.get_handler(), settings, CancellationToken::new());
+    let worker = spawn(
+        name.to_string(),
+        announces,
+        transport.get_handler(),
+        transport.iface_manager(),
+        settings,
+        CancellationToken::new(),
+    );
 
     let short = source.as_identity().address_hash.short();
     let records = || discovery_worker_records_for(name);

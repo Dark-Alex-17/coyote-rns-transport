@@ -288,7 +288,9 @@ fn hash_request(verb: &str, name: &str, hash: &AddressHash) -> Result<Vec<u8>, R
 /// the io error path exists only to keep the builder free of panics, and it
 /// reads as [`RpcError::Protocol`], the variant for bytes that are wrong,
 /// since no variant names a request that would not encode.
-fn request<'a>(pairs: impl IntoIterator<Item = (&'a str, Value)>) -> Result<Vec<u8>, RpcError> {
+pub(super) fn request<'a>(
+    pairs: impl IntoIterator<Item = (&'a str, Value)>,
+) -> Result<Vec<u8>, RpcError> {
     let map = Value::Map(pairs.into_iter().map(|(key, value)| (Value::from(key), value)).collect());
     let mut bytes = Vec::new();
     rmpv::encode::write_value(&mut bytes, &map)

@@ -9,6 +9,7 @@ use super::*;
 
 mod asserts;
 mod captured;
+mod discovery;
 mod mock_server;
 mod paths;
 mod rate_table;
@@ -19,6 +20,29 @@ const KEY_HEX: &str = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1
 
 fn key() -> RpcKey {
     RpcKey::from_hex(KEY_HEX).expect("test key")
+}
+
+/// A mock shared-instance RPC listener that answers one request with `true`, for the
+/// transport tests that start discovery on a client of a shared instance.
+pub(in crate::transport) struct AcceptingRpcListener(MockServer);
+
+impl AcceptingRpcListener {
+    pub(in crate::transport) async fn spawn() -> Self {
+        Self(paths::served(Value::from(true)).await)
+    }
+
+    pub(in crate::transport) fn endpoint(&self) -> RpcEndpoint {
+        paths::endpoint(&self.0)
+    }
+
+    pub(in crate::transport) fn key() -> RpcKey {
+        key()
+    }
+
+    /// The msgpack request the listener received, once its one exchange is over.
+    pub(in crate::transport) async fn request(self) -> Vec<u8> {
+        paths::request(&self.0.finish().await).to_vec()
+    }
 }
 
 fn map(pairs: Vec<(&str, Value)>) -> Value {

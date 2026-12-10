@@ -41,6 +41,8 @@ include!("tests_parts/announce_identity_drift.rs");
 include!("tests_parts/announce_stamp_enforcement.rs");
 include!("tests_parts/interface_discovery_worker.rs");
 include!("tests_parts/interface_discovery_worker_lifecycle.rs");
+include!("tests_parts/interface_discovery_autoconnect.rs");
+include!("tests_parts/interface_discovery_shared_instance.rs");
 include!("tests_parts/announce_app_data_budget.rs");
 include!("tests_parts/announce_emit_transport.rs");
 include!("tests_parts/announce_emit_throttle.rs");

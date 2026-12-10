@@ -1353,14 +1353,29 @@ excludes the checkout from the candidate status check.
 the new `tools/scripts/python_reference_pins_rns16.py`, which takes its
 candidates from `git ls-files` and finds every pin of that target by
 shape: the `PINNED_RETICULUM` and `PINNED` constants, the generator
-`REFERENCE` and the fixture `"reference"` in files whose path names 1.6,
-the `"1.6.x"` revision entries, `PYTHON_RETICULUM_RNS16_REF`, and any
-commit whose nearest version within two lines is an RNS 1.6 version.
-Each must match the manifest; the manifest, the workflow and the stamps
-fixture must each carry one; the crate CHANGELOG and this ledger are not
-scanned. The script's self-test covers a stale stamps test pin, a stale
-README cite, a stale workflow pin, a deleted fixture reference and a
-newly added pin site. `tests/fork_publish_contract_parts/ci_stamp_policy_flags_probe.rs`
+`REFERENCE` and the fixture `"reference"` in files whose path names 1.6
+or whose text names a 1.6 release and no 1.5 release (in a file naming
+both, only where the nearest version within two lines is 1.6), the
+`"1.6.x"` revision entries, `PYTHON_RETICULUM_RNS16_REF`, and any commit
+whose nearest version within two lines is an RNS 1.6 version. A full
+40-character commit counts whatever its digits; a shorter one needs a hex
+letter, since an all-digit run reads as a date or an id, unless it is a
+prefix of the pinned revision. Each must match the manifest; the
+manifest, the workflow and the stamps fixture must each carry one. Any
+other tracked file carrying the pinned revision, in full or as its
+8-character prefix, is reported as carrying it with no recognised pin
+site. A tracked file that is missing, unreadable or not UTF-8 text is an
+error; a file with a NUL byte is skipped as binary unless it carries the
+revision. Exempt by full path: `crates/libs/rns-transport/CHANGELOG.md`
+and this ledger, which record what was verified at the time, and
+`tools/scripts/python_reference_pins_rns16.py`, whose self-test pins are
+stale on purpose. The script's self-test covers a stale stamps test pin,
+a stale README cite, an all-digit full commit, a stale workflow pin, a
+deleted fixture reference, a newly added pin site, a stale pin whose 1.6
+cue is more than two lines away, files naming both 1.5 and 1.6, the
+pinned revision in full and as a prefix outside any pin site, a
+`CHANGELOG.md` outside the exempt paths, and non-UTF-8, binary and
+missing files. `tests/fork_publish_contract_parts/ci_stamp_policy_flags_probe.rs`
 holds the `contracts` jobs of `ci.yml` and `ci-full.yml` to running the
 `stamp_policy_pins` and `stamp_policy_legacy_feature` targets.
 

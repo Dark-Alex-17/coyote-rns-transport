@@ -1132,12 +1132,21 @@ Removed) bullet of its own, marked as such.
   Python reference pin check now finds every tracked file that pins that
   target by the shape of the pin rather than its current value: the
   `PINNED_RETICULUM` and `PINNED` constants, the generator `REFERENCE` and
-  the fixture `"reference"` in files whose path names 1.6, the `"1.6.x"`
-  revision entries, `PYTHON_RETICULUM_RNS16_REF`, and any commit whose
-  nearest version within two lines is an RNS 1.6 version, and fails on
-  any that differ from the manifest, so a file left on the old pin after
-  a move is reported. Release ledgers are not checked, as they record
-  what was verified at the time. Pinned by the pin check's self-test and
+  the fixture `"reference"` in files whose path names 1.6 or whose text
+  names a 1.6 release (in a file that also names a 1.5 release, only where
+  the nearest version within two lines is 1.6), the `"1.6.x"` revision
+  entries, `PYTHON_RETICULUM_RNS16_REF`, and any commit whose nearest
+  version within two lines is an RNS 1.6 version, and fails on any that
+  differ from the manifest, so a file left on the old pin after a move is
+  reported. A full 40-character commit counts whatever its digits; a shorter
+  one needs a hex letter or must be a prefix of the pinned revision. Any
+  other tracked file that carries the pinned revision, in full or as its
+  8-character prefix, fails the check, as does a tracked file that is
+  missing, unreadable or not UTF-8 text; a file with a NUL byte is skipped
+  as binary unless it carries the revision. Only this CHANGELOG,
+  `docs/fork/PATCHSET.md` and the check's own module are exempt: the two
+  ledgers record what was verified at the time, and the module holds stale
+  self-test pins on purpose. Pinned by the pin check's self-test and
   `fork_publish_contract_parts/ci_stamp_policy_flags_probe.rs`, which
   holds the `contracts` jobs of `ci.yml` and `ci-full.yml` to running
   the `stamp_policy_pins` and `stamp_policy_legacy_feature` targets.

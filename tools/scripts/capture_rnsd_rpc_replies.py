@@ -420,11 +420,12 @@ def main() -> int:
     RNS.Reticulum.sigint_handler = RNS.Reticulum.sigterm_handler = staticmethod(exit_on_signal)
 
     shared_port, control_port, listen_port = free_ports(3)
+    rate_capture = any(c.name == "rate_table" for c in captures)
     with tempfile.TemporaryDirectory(prefix="rnsd-rpc-capture-") as tmp:
         workdir = Path(tmp)
         server_interfaces = (
             "  [[Capture TCP Server]]\n    type = TCPServerInterface\n    enabled = yes\n"
-            f"    listen_ip = 127.0.0.1\n    listen_port = {listen_port}\n{RATE_CONFIG}"
+            f"    listen_ip = 127.0.0.1\n    listen_port = {listen_port}\n{RATE_CONFIG if rate_capture else ''}"
         )
         peer_interfaces = (
             "  [[Capture TCP Client]]\n    type = TCPClientInterface\n    enabled = yes\n"
@@ -438,7 +439,7 @@ def main() -> int:
             wait_for_listener(shared_port, deadline, server.process, server.label)
             instances = [server, stack.enter_context(Rnsd(reference, workdir, "peer", transport_config(False),
                                                           peer_interfaces))]
-            if any(c.name == "rate_table" for c in captures):
+            if rate_capture:
                 instances.append(stack.enter_context(Rnsd(
                     reference, workdir, "announcer", "  enable_transport = No\n  share_instance = No\n",
                     announcer_interfaces, announcer=True,
@@ -452,7 +453,7 @@ def main() -> int:
 
     topology = ("captured rnsd with a TCPServerInterface, dialled by a peer rnsd over TCPClientInterface; "
                 f"both run enable_transport and publish_blackhole, {stamps}")
-    if any(c.name == "rate_table" for c in captures):
+    if rate_capture:
         topology += (f"; the server interface sets announce_rate_target {RATE_TARGET}, announce_rate_grace 0 and "
                      "announce_rate_penalty 0, and an announcer without transport dials it over TCPClientInterface "
                      f"and announces one destination once and another twice, {ANNOUNCE_REPEAT_GAP} s apart")

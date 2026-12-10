@@ -1108,8 +1108,8 @@ Removed) bullet of its own, marked as such.
 - No library change: the `PathRow::state` rustdoc
   (`transport/shared_instance_rpc/path_row.rs`) says that `None`, no state
   reported, differs from `Some(PathState::Unknown)`, the server reporting
-  `STATE_UNKNOWN`. `tools/scripts/capture_rnsd_rpc_replies.py` writes the
-  fixture and its sidecar to temp files beside them and moves both into
+  `STATE_UNKNOWN`. The rnsd RPC capture script writes the fixture and its
+  sidecar to temp files beside them and moves both into
   place, removing the temp files on failure; counts a reply of an
   unexpected shape as not ready and keeps polling, printing every
   process's log tail on the final timeout; and records the capture time,

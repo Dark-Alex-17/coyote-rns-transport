@@ -30,7 +30,7 @@ per fork task.
 
 Every file changed since the `0.18.5` release and the patch each change
 belongs to. Patch ids: R1 is ci macos runner, R2 is stamp math,
-R3 is stamp grinder, R4 is stamp policy, R5 is announce receive, R6 is announce emit, R7 is announce emit transport, R8 is connect cancel test, R9 is stamp persistence, R10 is stamped path requests, R11 is stamped link requests, R12 is resource 1.6 deltas, R13 is rpc additive fields, R14 is request timestamp interop, R15 is rpc rate table, R16 is python 1.6 reference pin. The `ci macos runner` patch is fork commits
+R3 is stamp grinder, R4 is stamp policy, R5 is announce receive, R6 is announce emit, R7 is announce emit transport, R8 is connect cancel test, R9 is stamp persistence, R10 is stamped path requests, R11 is stamped link requests, R12 is resource 1.6 deltas, R13 is rpc additive fields, R14 is request timestamp interop, R15 is rpc rate table, R16 is python 1.6 reference pin, R17 is discovery 1.6 format. The `ci macos runner` patch is fork commits
 `2e1cd507`, `2fd17928` and `6cc8c6e3`. The `stamp math` patch is fork
 commits `d4cfa857`, `f3e5e1e1`, `06da6014` and `9287dd1b`. The `stamp
 grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
@@ -39,7 +39,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 `0556922b` and `9eb87c99`. The `announce receive` patch is fork commits
 `428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b`, `ee251ad7`,
 `45951ffd`, `da14fdae`, `3b06bd0f`, `ca3fe65c`, `2c205cae`, `ec77a9ba`,
-`b50359f4`, `b57d7f55`, `138f4725`, `12bdefda`, `b250e36a` and `90654660`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`, `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`, `66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55`, `ef7f5607`, `9f8f007a`, `da148adb`, `7c276d41`, `f1fa97a0`, `12bdefda`, `f83466e4`, `f5e3647e`, `619f39f7`, `4f4680c7`, `ae9bf2c5` and `6ee9406d`. The `connect cancel test` patch is fork commits `ab4cdb12`, `bf10de3b`, `b50359f4`, `138f4725`, `9b2cc7f7` and `6e48b468`. The `stamp persistence` patch is fork commits `35e57326`, `69cd3e33`, `e3cdca48`, `4118adb6`, `7e2f0f40`, `5ef893e5` and `9719b46e`. The `stamped path requests` patch is fork commits `c54dcd81`, `23e555ff`, `cf953902`, `9715e398`, `00c62be7` and `4d765a34`. The `stamped link requests` patch is fork commits `7d2feb8c`, `b7df73fe`, `2b5fa26c` and `10479bc4`. The `resource 1.6 deltas` patch is fork commits `8f6a6e5d`, `5653cbf3` and `14dbb237`. The `rpc additive fields` patch is fork commits `f5ca2193`, `4c9fc454` and `f0df68a5`. The `request timestamp interop` patch is fork commits `210c92bf`, `73dca79a` and `6dbdebb4`. The `rpc rate table` patch is fork commits `91695d86`, `a4cc909e`, `983ac64d` and `015801b2`. The `python 1.6 reference pin` patch is fork commits `b0f995ec` and `8085ef8f`.
+`b50359f4`, `b57d7f55`, `138f4725`, `12bdefda`, `b250e36a` and `90654660`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`, `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`, `66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55`, `ef7f5607`, `9f8f007a`, `da148adb`, `7c276d41`, `f1fa97a0`, `12bdefda`, `f83466e4`, `f5e3647e`, `619f39f7`, `4f4680c7`, `ae9bf2c5` and `6ee9406d`. The `connect cancel test` patch is fork commits `ab4cdb12`, `bf10de3b`, `b50359f4`, `138f4725`, `9b2cc7f7` and `6e48b468`. The `stamp persistence` patch is fork commits `35e57326`, `69cd3e33`, `e3cdca48`, `4118adb6`, `7e2f0f40`, `5ef893e5` and `9719b46e`. The `stamped path requests` patch is fork commits `c54dcd81`, `23e555ff`, `cf953902`, `9715e398`, `00c62be7` and `4d765a34`. The `stamped link requests` patch is fork commits `7d2feb8c`, `b7df73fe`, `2b5fa26c` and `10479bc4`. The `resource 1.6 deltas` patch is fork commits `8f6a6e5d`, `5653cbf3` and `14dbb237`. The `rpc additive fields` patch is fork commits `f5ca2193`, `4c9fc454` and `f0df68a5`. The `request timestamp interop` patch is fork commits `210c92bf`, `73dca79a` and `6dbdebb4`. The `rpc rate table` patch is fork commits `91695d86`, `a4cc909e`, `983ac64d` and `015801b2`. The `python 1.6 reference pin` patch is fork commits `b0f995ec` and `8085ef8f`. The `discovery 1.6 format` patch is fork commit `f3aa9f4d`.
 
 | File | Patch |
 | --- | --- |
@@ -49,13 +49,14 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/apps/reticulumd/Cargo.toml` | stamp policy, announce emit transport |
 | `crates/apps/reticulumd/src/bin/reticulumd/announce_send.rs` | announce emit transport |
 | `crates/apps/reticulumd/src/bin/reticulumd/announce_send_tests.rs` | announce emit transport |
-| `crates/apps/reticulumd/src/bin/reticulumd/announce_worker.rs` | announce emit transport |
+| `crates/apps/reticulumd/src/bin/reticulumd/announce_worker.rs` | announce emit transport, discovery 1.6 format |
 | `crates/apps/reticulumd/src/bin/reticulumd/bootstrap_interface_startup_parts/shared_instance_attach_probe_tests.rs` | announce emit transport |
 | `crates/apps/reticulumd/src/bin/reticulumd/bootstrap_parts/configure_startup_rpc_token_auth.rs` | announce emit transport |
-| `crates/apps/reticulumd/src/bin/reticulumd/bootstrap_parts/module_core.rs` | announce emit transport |
+| `crates/apps/reticulumd/src/bin/reticulumd/bootstrap_parts/module_core.rs` | announce emit transport, discovery 1.6 format |
 | `crates/apps/reticulumd/src/bin/reticulumd/bootstrap_transport.rs` | stamp policy, stamp persistence |
 | `crates/apps/reticulumd/src/bin/reticulumd/bridge_announce.rs` | announce emit transport |
 | `crates/apps/reticulumd/src/bin/reticulumd/bridge_service_identity.rs` | announce emit transport |
+| `crates/apps/reticulumd/src/bin/reticulumd/discovery_publish.rs` | discovery 1.6 format |
 | `crates/apps/reticulumd/src/bin/reticulumd/main.rs` | announce emit transport |
 | `crates/apps/reticulumd/src/bin/reticulumd/test_log.rs` | announce emit transport |
 | `crates/apps/reticulumd/tests/fork_publish_contract.rs` | python 1.6 reference pin |
@@ -84,12 +85,13 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/lxmf-runtime/examples/in_process_sdk_benchmark.rs` | stamp policy |
 | `crates/libs/lxmf-runtime/src/tests.rs` | stamp policy |
 | `crates/libs/lxmf-runtime/src/tests_link_delivery.rs` | stamp policy |
-| `crates/libs/rns-transport/CHANGELOG.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table, python 1.6 reference pin |
+| `crates/libs/rns-transport/CHANGELOG.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table, python 1.6 reference pin, discovery 1.6 format |
 | `crates/libs/rns-transport/Cargo.toml` | stamp policy |
-| `crates/libs/rns-transport/README.md` | stamp policy, announce receive, announce emit, announce emit transport, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table |
+| `crates/libs/rns-transport/README.md` | stamp policy, announce receive, announce emit, announce emit transport, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table, discovery 1.6 format |
 | `crates/libs/rns-transport/benches/link_hotpaths.rs` | resource 1.6 deltas |
-| `crates/libs/rns-transport/fuzz/Cargo.toml` | announce receive, stamped path requests, resource 1.6 deltas |
+| `crates/libs/rns-transport/fuzz/Cargo.toml` | announce receive, stamped path requests, resource 1.6 deltas, discovery 1.6 format |
 | `crates/libs/rns-transport/fuzz/fuzz_targets/announce_stamp_ext_decode.rs` | announce receive |
+| `crates/libs/rns-transport/fuzz/fuzz_targets/discovery_announce_decode.rs` | discovery 1.6 format |
 | `crates/libs/rns-transport/fuzz/fuzz_targets/path_request_stamp_ext_decode.rs` | stamped path requests |
 | `crates/libs/rns-transport/fuzz/fuzz_targets/resource_request_decode.rs` | resource 1.6 deltas |
 | `crates/libs/rns-transport/src/destination.rs` | announce receive, announce emit |
@@ -108,8 +110,14 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/destination_parts/destination.rs` | announce emit |
 | `crates/libs/rns-transport/src/destination_parts/module_core.rs` | announce receive, announce emit |
 | `crates/libs/rns-transport/src/destination_parts/module_prelude.rs` | announce receive, announce emit |
-| `crates/libs/rns-transport/src/discovery/announce.rs` | stamp math |
-| `crates/libs/rns-transport/src/discovery/announce_tests.rs` | stamp math |
+| `crates/libs/rns-transport/src/discovery.rs` | discovery 1.6 format |
+| `crates/libs/rns-transport/src/discovery/announce.rs` | stamp math, discovery 1.6 format |
+| `crates/libs/rns-transport/src/discovery/announce_parts/fields.rs` | discovery 1.6 format |
+| `crates/libs/rns-transport/src/discovery/announce_parts/stamp_check.rs` | discovery 1.6 format |
+| `crates/libs/rns-transport/src/discovery/announce_parts/wire.rs` | discovery 1.6 format |
+| `crates/libs/rns-transport/src/discovery/announce_tests.rs` | stamp math, discovery 1.6 format |
+| `crates/libs/rns-transport/src/discovery/lifecycle.rs` | discovery 1.6 format |
+| `crates/libs/rns-transport/src/discovery/lifecycle_tests.rs` | discovery 1.6 format |
 | `crates/libs/rns-transport/src/error.rs` | announce emit, announce emit transport, stamped link requests |
 | `crates/libs/rns-transport/src/iface_parts/interfacemanager_send.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/lib.rs` | stamp math |
@@ -134,8 +142,8 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/resource/tests_split_unconfirmed_served.rs` | resource 1.6 deltas |
 | `crates/libs/rns-transport/src/resource/tests_timeouts.rs` | resource 1.6 deltas |
 | `crates/libs/rns-transport/src/resource/tests_timeouts_lifecycle.rs` | resource 1.6 deltas |
-| `crates/libs/rns-transport/src/stamp.rs` | stamp math, stamp grinder, stamp policy, announce receive, announce emit, stamped path requests |
-| `crates/libs/rns-transport/src/stamp_parts/announce_ext.rs` | announce receive, announce emit |
+| `crates/libs/rns-transport/src/stamp.rs` | stamp math, stamp grinder, stamp policy, announce receive, announce emit, stamped path requests, discovery 1.6 format |
+| `crates/libs/rns-transport/src/stamp_parts/announce_ext.rs` | announce receive, announce emit, discovery 1.6 format |
 | `crates/libs/rns-transport/src/stamp_parts/announce_ext_tests.rs` | announce receive, announce emit |
 | `crates/libs/rns-transport/src/stamp_parts/cost.rs` | stamp math, stamp grinder, announce receive |
 | `crates/libs/rns-transport/src/stamp_parts/grind.rs` | stamp grinder, stamp policy, announce receive |
@@ -143,7 +151,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/stamp_parts/grind_tests.rs` | stamp grinder |
 | `crates/libs/rns-transport/src/stamp_parts/path_request_ext.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/stamp_parts/path_request_ext_tests.rs` | stamped path requests |
-| `crates/libs/rns-transport/src/stamp_parts/policy.rs` | stamp policy, announce receive, announce emit |
+| `crates/libs/rns-transport/src/stamp_parts/policy.rs` | stamp policy, announce receive, announce emit, discovery 1.6 format |
 | `crates/libs/rns-transport/src/stamp_parts/policy_tests.rs` | stamp policy |
 | `crates/libs/rns-transport/src/stamp_parts/tab.rs` | stamp math |
 | `crates/libs/rns-transport/src/stamp_parts/target.rs` | stamp math |
@@ -263,12 +271,13 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/tests/request_receipt_api.rs` | request timestamp interop |
 | `crates/libs/rns-transport/tests/request_receipt_readme.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/resolve_destination_deadline_api.rs` | stamp policy |
-| `crates/libs/rns-transport/tests/rns_1_6_2_stamps.rs` | stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, stamped path requests, stamped link requests, resource 1.6 deltas |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps.rs` | stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, stamped path requests, stamped link requests, resource 1.6 deltas, discovery 1.6 format |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_python.rs` | announce emit |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_python_rebuild.rs` | announce emit |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_transport.rs` | announce emit transport |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_usage_probe.rs` | announce emit |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_receive.rs` | announce receive, announce emit |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/discovery_python_verify.rs` | discovery 1.6 format |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/grinder.rs` | stamp grinder |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/link_request_python_verify.rs` | stamped link requests |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/path_request_ingress.rs` | stamped path requests |
@@ -297,13 +306,13 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/test-support/fixtures/rnsd_rpc_1_5_2.msgpack` | rpc additive fields, rpc rate table |
 | `crates/libs/test-support/fixtures/rnsd_rpc_1_6_2.json` | rpc additive fields, rpc rate table |
 | `crates/libs/test-support/fixtures/rnsd_rpc_1_6_2.msgpack` | rpc additive fields, rpc rate table |
-| `docs/fork/PATCHSET.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table, python 1.6 reference pin |
+| `docs/fork/PATCHSET.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table, python 1.6 reference pin, discovery 1.6 format |
 | `docs/runbooks/fuzzing-campaign.md` | announce receive, stamped path requests, resource 1.6 deltas |
 | `tools/interop/independent-implementations.toml` | python 1.6 reference pin |
 | `tools/scripts/capture_rnsd_rpc_replies.py` | rpc additive fields, rpc rate table |
 | `tools/scripts/check_python_reference_pins.py` | python 1.6 reference pin |
 | `tools/scripts/fuzz-campaign.sh` | announce receive, stamped path requests, resource 1.6 deltas |
-| `tools/scripts/generate_rns_1_6_2_stamp_vectors.py` | stamp math, announce receive, announce emit, stamp persistence, stamped path requests, stamped link requests, request timestamp interop |
+| `tools/scripts/generate_rns_1_6_2_stamp_vectors.py` | stamp math, announce receive, announce emit, stamp persistence, stamped path requests, stamped link requests, request timestamp interop, discovery 1.6 format |
 | `tools/scripts/python_reference_pins_rns16.py` | python 1.6 reference pin |
 | `tools/scripts/test_capture_rnsd_rpc_replies.py` | rpc rate table |
 | `xtask/src/main_parts/run_key_management_check.rs` | stamped path requests, resource 1.6 deltas |
@@ -1378,6 +1387,51 @@ pinned revision in full and as a prefix outside any pin site, a
 missing files. `tests/fork_publish_contract_parts/ci_stamp_policy_flags_probe.rs`
 holds the `contracts` jobs of `ci.yml` and `ci-full.yml` to running the
 `stamp_policy_pins` and `stamp_policy_legacy_feature` targets.
+
+Fork commit `f3aa9f4d`: R17, discovery 1.6 format. RNS 1.6.2 interface
+discovery announces (`RNS/Discovery.py:77-82`, `:168-173`, `:239-257`,
+`:328-338`, `:356-357`, `:494-497`, `:793-826` at Python Reticulum commit
+`88bbf939a8e2a3b61f2504d011cfd685c9de290c`), whose 32-byte stamp is ground
+at a fractional cost over the unexpanded info hash and which carry the
+announcing transport's destination and path request stamp costs.
+Upstream site: `encode_announce` and `decode_announce` in
+`src/discovery/announce.rs`, which ground and checked the stamp over a
+20-round workblock with an integer leading-zero rule, `InterfaceDiscoveryStore`
+in `src/discovery.rs`, and `plan_autoconnect_with_policy` in
+`src/discovery/lifecycle.rs`, which auto-connected RNS 1.5.2 or later.
+`encode_announce` now takes an `f64` cost and `GrindOptions`, grinds through
+`stamp::generate_stamp` with `WORKBLOCK_EXPAND_ROUNDS` 0 and returns a
+`GrindOutcome`; `DiscoverableInterface` gains `destination_cost` and
+`pr_cost`, packed quantized under keys `0xFB` and `0xFA`. The packing moves
+to `src/discovery/announce_parts/wire.rs` and `announce_parts/fields.rs`.
+`decode_announce` takes an `f64` required value and accepts a stamp valid
+over the unexpanded workblock, else over the 20-round one
+(`WORKBLOCK_EXPAND_ROUNDS_LEGACY`), taking the fractional value from the
+one that matched (`announce_parts/stamp_check.rs`);
+`DiscoveredInterface.value` is an `f64`, a stored integer value still
+loads, and the record gains `dst_cost` and `pr_cost`.
+`DiscoveryAnnounceError` is `#[non_exhaustive]`, drops `Copy` and `Eq`,
+wraps `GrindError` as `Grind`, reports a failed encryption as
+`EncryptionFailed` and no longer has `StampGenerationExhausted`. The store
+no longer keeps `TCPClientInterface` records, as `DISCOVERABLE_TYPES` at
+`RNS/Discovery.py:494` does not. Auto-connect requires a transport node and,
+unless unverified implementations are allowed, RNS
+`AUTOCONNECT_MIN_VERSION` 1.6.1 or later (`autoconnect_qualified`), and
+announced costs no higher than the policy's `destination_value` and
+`pr_value` (`autoconnect_costs_acceptable`), the latter defaulting to the
+new `stamp::PR_VALUE`. reticulumd announces its configured interfaces with
+the Python 1.6.2 default costs, 23.5 and 15.8, reads a fractional
+`discovery_stamp_value`, and grinds each announce on the blocking pool with
+a cancel token its publisher task cancels when dropped. The new fuzz target
+`discovery_announce_decode` decodes arbitrary payloads plain and through a
+pass-through decryptor at required values 0 and 16. The generator gains a
+`discovery` verify kind that runs `InterfaceAnnounceHandler.received_announce`
+at the record's required value and requires the stamp to be valid over the
+unexpanded workblock, through which an ignored test has pinned Python 1.6.2
+accept Rust Backbone, TCP server and RNode announces at the default cost 16
+and refuse the same announce stamped over the 20-round workblock. The
+README lists the `TCPClientInterface` announce and the absent stamp cache
+as divergences.
 
 ## 0.18.5 (upstream 0.14.0)
 

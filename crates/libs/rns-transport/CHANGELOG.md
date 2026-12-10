@@ -15,9 +15,11 @@ Removed) bullet of its own, marked as such.
 - `discovery::announce::{stamp_workblock, stamp_value, stamp_valid}` are
   removed with no shim; the stamp math now lives in the new `stamp` module
   (`src/stamp.rs`), where a cost is a fractional `f64` and a stamp has two
-  values. Discovery announces keep their bytes and their acceptance rule
-  (`discovery/announce.rs`): 20 workblock expansion rounds and the integer
-  leading-zero value compared `>=` against the `u32` required value.
+  values. Discovery announces use that module too and follow RNS 1.6.2
+  (`discovery/announce.rs`): the stamp is ground over the unexpanded
+  workblock and checked against the fractional target, and a stamp over
+  the 20-round workblock is still accepted on receive; the discovery
+  entries below give the details.
   Migration: `stamp::stamp_workblock(material, rounds)` is unchanged for
   `rounds > 0` and returns the material itself for 0, where the old
   function returned an empty workblock; the old `stamp_value` is
@@ -31,7 +33,7 @@ Removed) bullet of its own, marked as such.
   value by up to 255/256. The rustdoc of all three says so. Pinned by
   `discovery/announce_tests.rs` (the 20-round workblock digest, the legacy
   value of the all-zero stamp, and the pinned Python 1.6.2 legacy-round
-  discovery payload decoded with its integer value 17, accepted at the
+  discovery payload decoded with its value 17.1875, accepted at the
   default required value 16 and rejected at 18).
 - `destination::AnnounceInfo` is `#[non_exhaustive]` and gains the public
   fields `stamp_value: Option<f64>` and `link_cost: Option<f64>`.
@@ -247,6 +249,83 @@ Removed) bullet of its own, marked as such.
   `HashmapStatus::Exhausted` or send `NotExhausted`. Pinned by
   `resource/tests_hmu_less.rs`
   and `rns_1_6_2_stamps_parts/resource_request_empty.rs`.
+- `discovery::announce::encode_announce(interface, stamp_cost, options,
+  encrypt)` and `encode_plain_announce(interface, stamp_cost, options)`
+  take an `f64` cost and a `stamp::GrindOptions`, and return
+  `GrindOutcome<Vec<u8>>`: the stamp is ground by `stamp::generate_stamp`
+  over the unexpanded info hash (`RNS/Discovery.py:239-257`), honouring the
+  options' cancel token and deadline, and the call blocks until the grind
+  ends (`discovery/announce.rs`). `decode_announce` and
+  `decode_plain_announce` take an `f64` required value and accept a stamp
+  valid over the unexpanded workblock, else over the 20-round one
+  (`RNS/Discovery.py:328-338`, `discovery/announce_parts/stamp_check.rs`).
+  `DEFAULT_STAMP_VALUE` is the `f64` 16.0 and `WORKBLOCK_EXPAND_ROUNDS` is
+  0, where they were the `u32` values 16 and 20. Migration: pass the cost as
+  `f64` and `&GrindOptions::default()` (or options carrying a cancel token
+  or deadline), call the encoder from `spawn_blocking` or a dedicated thread,
+  and match `GrindOutcome::Found(payload)`, treating `Cancelled` and
+  `DeadlineExpired` as no announce; pass the required value as `f64`; use
+  `WORKBLOCK_EXPAND_ROUNDS_LEGACY` where the 20-round count was meant.
+  Pinned by `discovery/announce_tests.rs` (the grind over the unexpanded
+  workblock, the cancelled grind, and the pinned Python 1.6.2 unexpanded
+  and legacy payloads decoded with their fractional values) and
+  `rns_1_6_2_stamps_parts/discovery_python_verify.rs`.
+- `discovery::announce::DiscoveryAnnounceError` is `#[non_exhaustive]` and
+  no longer `Copy` or `Eq` (`discovery/announce.rs`). It gains
+  `Grind(GrindError)`, for a cost `stamp::generate_stamp` refuses, and
+  `EncryptionFailed`, which an `encrypt` closure returning `None` now
+  reports in place of `DecryptionFailed`; `StampGenerationExhausted` is
+  removed, as the grind no longer gives up after a fixed number of rounds.
+  Migration: add a wildcard arm to a `match` on the error, compare it with
+  `matches!` rather than `==`, clone it where it was copied, and handle
+  `EncryptionFailed` where an encryption failure was handled as
+  `DecryptionFailed`. Pinned by `discovery/announce_tests.rs`.
+- `discovery::announce::DiscoverableInterface` gains the public fields
+  `destination_cost: f64` and `pr_cost: f64`, the announce and path request
+  stamp costs the announcing transport requires, packed quantized under
+  keys `0xFB` and `0xFA` (`RNS/Discovery.py:172-173`,
+  `discovery/announce_parts/wire.rs`). Migration: set both in a struct
+  literal, to the costs of the transport's `StampPolicy`
+  (`destination_cost()` and `pr_cost()`). Pinned by
+  `discovery/announce_tests.rs`.
+- `discovery::DiscoveredInterface::value` is an `f64`, the fractional stamp
+  value of RNS 1.6.2, where it was a `u64`, and the record gains
+  `dst_cost: Option<f64>` and `pr_cost: Option<f64>`, the quantized costs
+  the announce carried or `None` when it carried none
+  (`RNS/Discovery.py:356-357`, `src/discovery.rs`). A record stored with an
+  integer value still loads, with both costs `None`; the store lists
+  records of equal status by the fractional value. Migration: read `value`
+  as `f64` and set `dst_cost` and `pr_cost` in a struct literal. Pinned by
+  `discovery/announce_tests.rs` and `src/discovery.rs`.
+- `discovery::lifecycle::AutoconnectInterfacePolicy` gains the public
+  fields `destination_value: f64` and `pr_value: f64`, the highest announced
+  costs auto-connected, and no longer derives `Eq` or `Default`; its
+  `Default` is written out and sets them to `stamp::DESTINATION_VALUE` and
+  `stamp::PR_VALUE`, as Python compares with `Transport.DESTINATION_VALUE`
+  and `PR_VALUE` (`RNS/Discovery.py:815-826`, `discovery/lifecycle.rs`).
+  Migration: add the two fields to a struct literal or spread
+  `..AutoconnectInterfacePolicy::default()`, and compare policies with
+  `PartialEq`. Pinned by `discovery/lifecycle_tests.rs`.
+- `discovery::lifecycle::plan_autoconnect_with_policy`, and so
+  `plan_autoconnect`, auto-connects only a record whose `transport` is
+  true, then, unless `allow_unverified` is set, only RNS 1.6.1 or later,
+  where it took any RNS 1.5.2 or later and did not look at `transport`
+  (`InterfaceDiscovery.autoconnect_qualified`, `RNS/Discovery.py:793-802`);
+  a record announcing a destination or path request cost above the
+  policy's values is not auto-connected either (`discovery/lifecycle.rs`).
+  Migration: set `allow_unverified` to keep auto-connecting older or other
+  implementations, and raise `destination_value` or `pr_value` to accept
+  higher announced costs; a non-transport node is never auto-connected.
+  Pinned by `discovery/lifecycle_tests.rs`.
+- `discovery::InterfaceDiscoveryStore::observe` refuses a
+  `TCPClientInterface` record with an `InvalidData` error and `list` skips
+  and deletes one stored before, since the types it stores now equal
+  Python's `InterfaceDiscovery.DISCOVERABLE_TYPES`
+  (`RNS/Discovery.py:494`, `:565`, `:607`, `src/discovery.rs`). A
+  `TCPClientInterface` announce still decodes. Migration: none to keep
+  Python's behaviour; a consumer that wants such a record keeps the
+  `DiscoveredInterface` that `decode_announce` returns rather than reading
+  it back from the store. Pinned by `src/discovery.rs`.
 
 ### Added
 
@@ -920,6 +999,36 @@ Removed) bullet of its own, marked as such.
   past, an int and an absent block, `NotServed` for both calls, a cut
   reply, bad msgpack and bad entries, a wrong key, silence, a refused
   dial, and the captured rnsd bytes served over the wire).
+- `discovery::lifecycle::autoconnect_qualified(info, allow_unverified)`,
+  Python's auto-connect criteria: a transport node, then either
+  `allow_unverified` or an `RNS` implementation at
+  `AUTOCONNECT_MIN_VERSION`, the new `[1, 6, 1]`, or later
+  (`InterfaceDiscovery.autoconnect_qualified` and `AUTOCONNECT_MIN_V`,
+  `RNS/Discovery.py:497`, `:793-802`, `discovery/lifecycle.rs`). Pinned by
+  `discovery/lifecycle_tests.rs`.
+- `discovery::lifecycle::autoconnect_costs_acceptable(info,
+  destination_value, pr_value)`, true when each announced cost is at most
+  its value, both quantized and an absent cost counting as 0
+  (`RNS/Discovery.py:815-826`, `discovery/lifecycle.rs`). Pinned by
+  `discovery/lifecycle_tests.rs`.
+- `discovery::announce::ANNOUNCEABLE_INTERFACE_TYPES`, the interface types
+  a discovery announce may carry on send and receive
+  (`InterfaceAnnouncer.DISCOVERABLE_INTERFACE_TYPES`,
+  `RNS/Discovery.py:81-82`), and `WORKBLOCK_EXPAND_ROUNDS_LEGACY`, the 20
+  rounds of announcers older than RNS 1.6.2, still accepted on receive
+  (`RNS/Discovery.py:79`, `discovery/announce.rs`). Pinned by
+  `discovery/announce_tests.rs`.
+- `stamp::PR_VALUE`, 15.8, the value a path request stamp is ground to
+  when none is configured (`Transport.PR_VALUE`, `RNS/Transport.py:203`,
+  `stamp_parts/announce_ext.rs`); `StampPolicy::python_1_6_2()` takes its
+  `pr_value` from it. Pinned by `discovery/lifecycle_tests.rs`.
+- The fuzz target `discovery_announce_decode`
+  (`fuzz/fuzz_targets/discovery_announce_decode.rs`) runs
+  `decode_plain_announce` and `decode_announce`, with a pass-through
+  decryptor, on arbitrary bytes at required values 0 and 16; an accepted
+  record must carry a 32-character hex transport id. Pinned by
+  `discovery/announce_tests.rs` (truncated and corrupted payloads decode
+  without a panic).
 
 ### Changed
 
@@ -1150,6 +1259,16 @@ Removed) bullet of its own, marked as such.
   `fork_publish_contract_parts/ci_stamp_policy_flags_probe.rs`, which
   holds the `contracts` jobs of `ci.yml` and `ci-full.yml` to running
   the `stamp_policy_pins` and `stamp_policy_legacy_feature` targets.
+- Test-only, no library change: the RNS 1.6.2 stamp vector generator gains
+  a `discovery` verify kind, which hands a discovery announce payload to
+  Python's `InterfaceAnnounceHandler.received_announce` at the record's
+  required value and passes only when one record with the expected name,
+  transport id and costs reaches the callback and the stamp is valid over
+  the unexpanded workblock (`RNS/Discovery.py:282-479`). An ignored test
+  feeds it Backbone, TCP server and RNode announces encoded at the default
+  cost 16, which pass, and the Backbone one stamped over the 20-round
+  workblock, which fails. Pinned by
+  `rns_1_6_2_stamps_parts/discovery_python_verify.rs`.
 
 ## 0.18.5 - 2026-11-23
 

@@ -40,6 +40,7 @@ include!("tests_parts/roaming_path_response_suppression.rs");
 include!("tests_parts/announce_identity_drift.rs");
 include!("tests_parts/announce_stamp_enforcement.rs");
 include!("tests_parts/interface_discovery_worker.rs");
+include!("tests_parts/interface_discovery_worker_lifecycle.rs");
 include!("tests_parts/announce_app_data_budget.rs");
 include!("tests_parts/announce_emit_transport.rs");
 include!("tests_parts/announce_emit_throttle.rs");

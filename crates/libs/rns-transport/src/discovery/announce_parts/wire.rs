@@ -192,7 +192,8 @@ fn operator_lxmf_address(
     };
     if address.len() != OPERATOR_LXMF_ADDRESS_LENGTH {
         log::debug!(
-            "discovery announce from network {network_id} carries a {}-byte operator LXMF address, ignored",
+            "discovery announce from network {} carries a {}-byte operator LXMF address, ignored",
+            network_id.get(..8).unwrap_or(network_id),
             address.len()
         );
         return Ok(None);

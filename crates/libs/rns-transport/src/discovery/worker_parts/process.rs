@@ -78,7 +78,7 @@ pub(super) async fn process_event(
     });
     match job.await {
         Ok(Ok(record)) => log::debug!(
-            "tp({name}): discovered {} {} hop(s) away from {short} with stamp value {}: {}",
+            "tp({name}): discovered {:?} {} hop(s) away from {short} with stamp value {}: {:?}",
             record.interface_type,
             record.hops,
             record.value,

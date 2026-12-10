@@ -145,22 +145,25 @@ impl Transport {
             .map_err(|error| DiscoveryStartError::Storage(io::Error::other(error)))?
             .map_err(DiscoveryStartError::Storage)?;
         let directory = store.directory().display().to_string();
-        {
+        let replaced = {
             // Re-checked under the guard that inserts, so of two racing starts one wins.
             let mut slot = self.discovery_worker.lock().unwrap_or_else(PoisonError::into_inner);
             if self.cancel.is_cancelled() {
                 return Err(DiscoveryStartError::TransportStopped);
             }
-            if slot.is_some() {
+            if slot.as_ref().is_some_and(|worker| !worker.is_finished()) {
                 return Err(DiscoveryStartError::AlreadyRunning);
             }
-            *slot = Some(crate::discovery::worker::spawn(
+            slot.replace(crate::discovery::worker::spawn(
                 self.name.clone(),
                 announces,
                 self.handler.clone(),
                 WorkerSettings::new(&options, store),
                 self.cancel.child_token(),
-            ));
+            ))
+        };
+        if let Some(worker) = replaced {
+            worker.join(Instant::now() + STOP_BUDGET, &self.name).await;
         }
         log::debug!("tp({}): interface discovery started, storing in {directory}", self.name);
         Ok(())

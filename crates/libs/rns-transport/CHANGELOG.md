@@ -1046,12 +1046,15 @@ Removed) bullet of its own, marked as such.
   `AlreadyRunning` while a worker runs, `TransportStopped` after
   `Transport::stop`, `NoStoragePath` and `Storage`. `stop_interface_discovery`
   returns whether a worker was started and joins it; `Transport::stop` joins
-  it within its budget and dropping the transport ends it. Pinned by
+  it within its budget and dropping the transport ends it. A worker that
+  panics or ends early does not stop the transport: the next start or stop
+  reaps it, warning about a panic. Pinned by
   `transport/tests_parts/interface_discovery_worker.rs`
   (`python_discovery_announce_from_an_interface_is_stored_like_python`,
   `encrypted_python_discovery_announce_is_decrypted_with_the_network_identity`,
   `a_network_identity_set_after_start_decrypts_later_announces`,
   `encrypted_announce_without_a_network_identity_is_dropped_and_logged`,
+  `encrypted_announce_under_another_network_identity_is_dropped_and_logged`,
   `announces_of_another_aspect_are_ignored`,
   `a_source_outside_the_allowed_sources_is_dropped`,
   `an_announce_below_the_required_value_is_dropped`,
@@ -1062,7 +1065,11 @@ Removed) bullet of its own, marked as such.
   `a_second_start_is_refused_and_the_first_options_stay_in_force`,
   `dropping_the_transport_ends_the_worker`,
   `start_needs_a_storage_root_and_the_options_root_wins`,
-  `a_lagged_announce_stream_is_warned_and_the_worker_continues`) and
+  `a_lagged_announce_stream_is_warned_and_the_worker_continues`),
+  `transport/tests_parts/interface_discovery_worker_lifecycle.rs`
+  (`a_worker_whose_announce_stream_closed_leaves_the_transport_running`,
+  `a_panicked_worker_is_warned_and_replaced_by_the_next_start`,
+  `a_panicked_worker_is_warned_by_stop_and_a_later_start_succeeds`) and
   `discovery/worker_parts/tests.rs`.
 
 ### Changed

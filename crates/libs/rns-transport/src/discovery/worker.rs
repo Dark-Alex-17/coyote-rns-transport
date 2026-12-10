@@ -68,6 +68,8 @@ impl DiscoveryClientOptions {
         self
     }
 
+    /// The required stamp value after [`Self::with_required_value`] mapped `0.0`, NaN and
+    /// the infinities to [`DEFAULT_STAMP_VALUE`].
     pub fn required_value(&self) -> f64 {
         self.required_value
     }
@@ -128,6 +130,11 @@ pub(crate) struct DiscoveryWorker {
 }
 
 impl DiscoveryWorker {
+    #[cfg(test)]
+    pub(crate) fn from_task(cancel: CancellationToken, task: JoinHandle<()>) -> Self {
+        Self { cancel, task }
+    }
+
     pub(crate) fn is_finished(&self) -> bool {
         self.task.is_finished()
     }

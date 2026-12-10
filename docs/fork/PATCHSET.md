@@ -234,6 +234,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_transport.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_stamp_enforcement.rs` | announce receive, announce emit transport, request timestamp interop |
 | `crates/libs/rns-transport/src/transport/tests_parts/interface_discovery_worker.rs` | discovery receive worker |
+| `crates/libs/rns-transport/src/transport/tests_parts/interface_discovery_worker_lifecycle.rs` | discovery receive worker |
 | `crates/libs/rns-transport/src/transport/tests_parts/link_request_stamp_ingress.rs` | stamped link requests, request timestamp interop |
 | `crates/libs/rns-transport/src/transport/tests_parts/link_request_stamped_emit.rs` | stamped link requests |
 | `crates/libs/rns-transport/src/transport/tests_parts/link_request_stamped_race.rs` | stamped link requests |

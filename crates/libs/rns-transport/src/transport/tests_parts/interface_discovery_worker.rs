@@ -181,7 +181,7 @@ async fn python_discovery_announce_from_an_interface_is_stored_like_python() {
 
     assert_matches_python(&harness.stored().await, &expected);
     assert_eq!(expected["network_id"], discovery_source().to_hex_string());
-    let (level, _) = harness.log_line(&["discovered BackboneInterface 1 hop(s) away"]).await;
+    let (level, _) = harness.log_line(&["discovered \"BackboneInterface\" 1 hop(s) away"]).await;
     assert_eq!(level, log::Level::Debug);
 }
 
@@ -213,6 +213,19 @@ async fn encrypted_announce_without_a_network_identity_is_dropped_and_logged() {
     let short = discovery_source().short();
     let (level, line) =
         harness.log_line(&[short.as_str(), "encrypted, no network identity"]).await;
+    assert_eq!(level, log::Level::Debug);
+    assert!(!line.contains(&discovery_source().to_hex_string()), "{line}");
+    assert!(harness.records().is_empty());
+}
+
+#[tokio::test]
+async fn encrypted_announce_under_another_network_identity_is_dropped_and_logged() {
+    let harness = DiscoveryHarness::new("discovery-wrong-identity", StampPolicy::python_1_6_2()).await;
+    assert!(harness.transport.set_network_identity(PrivateIdentity::new_from_rand(OsRng)).await);
+    harness.transport.start_interface_discovery(Default::default()).await.expect("start");
+    harness.inject(discovery_case("encrypted").0).await;
+    let short = discovery_source().short();
+    let (level, line) = harness.log_line(&[short.as_str(), "could not be decrypted"]).await;
     assert_eq!(level, log::Level::Debug);
     assert!(!line.contains(&discovery_source().to_hex_string()), "{line}");
     assert!(harness.records().is_empty());

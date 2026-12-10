@@ -287,7 +287,13 @@ async fn run(
     }
     let mut autoconnect = Autoconnect::new(&name, &settings, handler.clone(), iface_manager).await;
     if let Some(autoconnect) = autoconnect.as_mut() {
-        autoconnect.initial().await;
+        // A stop during start-up falls through to the teardown below, which stops what the
+        // pass had already spawned.
+        tokio::select! {
+            biased;
+            () = cancel.cancelled() => {}
+            () = autoconnect.initial() => {}
+        }
     }
     let period = autoconnect.as_ref().map(Autoconnect::timing).unwrap_or_default();
     let period = period.monitor_interval();

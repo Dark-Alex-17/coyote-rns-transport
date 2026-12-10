@@ -1553,7 +1553,11 @@ qualifies when it comes from a transport node running RNS 1.6.1 or later
 (`RNS/Discovery.py:793-802`), announces stamp costs no higher than this
 transport's stamp policy grinds to (`:815-826`), and names an endpoint not
 already connected. Yggdrasil and onion addresses, `127.0.0.1` and `0.0.0.0`
-are never dialled (`:838-848`). Each connection is a `TcpClient` with the
+are never dialled (`:838-848`). Only those two IP literals are refused, so a
+record can still point the transport at `localhost`, other loopback addresses
+or LAN addresses, as in Python 1.6.2 (`RNS/Discovery.py:1006-1009`); with
+auto-connect on, set `with_sources` to the network identities you trust.
+Each connection is a `TcpClient` with the
 backbone socket tuning and the IFAC the record published, registered under
 the record's name, or `name (2)`, `name (3)` and so on when that is taken
 (`:783-791`).

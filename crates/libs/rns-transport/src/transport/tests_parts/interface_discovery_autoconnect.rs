@@ -133,6 +133,7 @@ async fn a_python_backbone_announce_is_auto_connected_and_detached_once_offline(
     harness.wait_autoconnected("the offline backbone to be detached", &[]).await;
     let (level, _) = harness.log_line(&[&name, "detaching"]).await;
     assert_eq!(level, log::Level::Debug);
+    assert!(harness.transport.stop_interface_discovery().await);
 }
 
 #[tokio::test]
@@ -155,6 +156,7 @@ async fn announces_python_would_not_connect_are_not_connected() {
         let (level, _) = harness.log_line(&["not auto-connecting", name, "criteria"]).await;
         assert_eq!(level, log::Level::Debug);
     }
+    assert!(harness.transport.stop_interface_discovery().await);
 }
 
 #[tokio::test]
@@ -174,4 +176,40 @@ async fn no_more_than_the_maximum_is_auto_connected() {
     harness.announce_case("tcp-server").await;
 
     assert_eq!(harness.autoconnected().await, [(record_name(&first), false)]);
+    assert!(harness.transport.stop_interface_discovery().await);
+}
+
+#[tokio::test]
+async fn the_maximum_is_capped_and_warned_about_in_the_log_as_python_does() {
+    // (requested, caps disabled, "capped to 12" warned, "more than 6" warned)
+    let cases = [
+        (20, false, true, true),
+        (7, false, false, true),
+        (6, false, false, false),
+        (20, true, false, false),
+    ];
+    for (requested, caps_disabled, capped, warned) in cases {
+        let name = format!("autoconnect-caps-{requested}-{caps_disabled}");
+        let harness = DiscoveryHarness::new(&name, lenient_policy()).await;
+        let options = DiscoveryClientOptions::default()
+            .with_autoconnect_discovered_interfaces(requested)
+            .with_caps_disabled(caps_disabled);
+        harness.transport.start_interface_discovery(options).await.expect("start");
+        // The caps are logged when the worker starts, before it reads any announce, so once
+        // this stored record is logged every warning the start made is in the log.
+        harness.announce_case("tcp-server").await;
+
+        let levels_of = |needle: &str| -> Vec<log::Level> {
+            discovery_worker_records_for(&name)
+                .into_iter()
+                .filter(|(_, line)| line.contains(needle))
+                .map(|(level, _)| level)
+                .collect()
+        };
+        let expected = |logged: bool| if logged { vec![log::Level::Warn] } else { Vec::new() };
+        let label = format!("{requested} requested, caps disabled {caps_disabled}");
+        assert_eq!(levels_of("capped to 12"), expected(capped), "{label}");
+        assert_eq!(levels_of("more than 6 auto-connect"), expected(warned), "{label}");
+        assert!(harness.transport.stop_interface_discovery().await);
+    }
 }

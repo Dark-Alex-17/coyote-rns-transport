@@ -1,19 +1,21 @@
 //! The path calls `rpc_loop` answers (`RNS/Reticulum.py:1274-1334`): the
 //! `get` requests `path_table` (`:1283-1285`), `next_hop_if_name` (`:1289`)
-//! and `first_hop_timeout` (`:1291`), and the `drop` requests `path`
-//! (`:1305`) and `all_via` (`:1306`). Each call is one fresh connection, the
-//! handshake, one request and one reply, after which the server closes.
+//! `first_hop_timeout` (`:1291`) and `rate_table` (`:1288`), and the `drop`
+//! requests `path` (`:1305`) and `all_via` (`:1306`). Each call is one fresh
+//! connection, the handshake, one request and one reply, after which the
+//! server closes.
 //!
 //! Destination hashes travel as msgpack bin: Python's `path_table` dict is
 //! keyed by `bytes` (`RNS/Transport.py:2459`), which umsgpack packs as bin
 //! (`RNS/vendor/umsgpack.py:505-506`); a str key would miss the entry and
 //! `drop path` would answer `False`.
 
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use rmpv::Value;
 
-use super::{call, path_row::PathRow, RpcEndpoint, RpcError, RpcKey};
+use super::rate_row::{self, RateEntry};
+use super::{call, call_array, path_row::PathRow, RpcEndpoint, RpcError, RpcKey};
 use crate::hash::AddressHash;
 
 /// How often [`drop_path_settled`] re-reads the next hop while the cull is
@@ -42,6 +44,50 @@ pub async fn path_table(
     })
     .await
     .map_err(|_| RpcError::Timeout)?
+}
+
+/// The shared instance's announce rate table, the `{"get": "rate_table"}`
+/// request `Reticulum.get_rate_table` sends (RNS 1.6.2
+/// `RNS/Reticulum.py:2062-2071`), served at RNS 1.6.2
+/// `RNS/Reticulum.py:1599` (1.5.2 `:1288`) and read by rnpath
+/// (RNS 1.6.2 `RNS/Utilities/rnpath.py:336`). The whole call runs under
+/// `timeout`; outrunning it is [`RpcError::Timeout`].
+///
+/// The error contract: a server that closes before a single reply byte, or
+/// replies with anything but an array, is [`RpcError::NotServed`], which a
+/// caller reads as unknown, so not blocked; that variant's docs say which
+/// servers answer that way. A non-map entry, a missing key or a wrong type
+/// inside the array is [`RpcError::Decode`]. Connect, authentication,
+/// framing, io and timeout failures keep the variants every other call
+/// uses.
+pub async fn rate_table(
+    endpoint: &RpcEndpoint,
+    key: &RpcKey,
+    timeout: Duration,
+) -> Result<Vec<RateEntry>, RpcError> {
+    tokio::time::timeout(timeout, async {
+        let request = request([("get", Value::from("rate_table"))])?;
+        rate_row::rate_table(&call_array(endpoint, key, &request).await?)
+    })
+    .await
+    .map_err(|_| RpcError::Timeout)?
+}
+
+/// [`rate_table`] read for one destination: `Some` of its `blocked_until`
+/// while that is later than the local clock, `None` when the destination has
+/// no entry, was never blocked (`0`) or its block has run out, the test
+/// rnpath applies (RNS 1.6.2 `RNS/Utilities/rnpath.py:391`), against this
+/// host's clock. Errors are those of [`rate_table`], so
+/// [`RpcError::NotServed`] is still an error here for the caller to read as
+/// not blocked.
+pub async fn blocked_until(
+    endpoint: &RpcEndpoint,
+    key: &RpcKey,
+    destination: &AddressHash,
+    timeout: Duration,
+) -> Result<Option<f64>, RpcError> {
+    let entries = rate_table(endpoint, key, timeout).await?;
+    Ok(rate_row::blocked_until_at(&entries, destination, unix_seconds(SystemTime::now())))
 }
 
 /// The `Type[name]` of the interface the next hop towards `destination` is
@@ -247,4 +293,12 @@ fn request<'a>(pairs: impl IntoIterator<Item = (&'a str, Value)>) -> Result<Vec<
     rmpv::encode::write_value(&mut bytes, &map)
         .map_err(|err| RpcError::Protocol(err.to_string()))?;
     Ok(bytes)
+}
+
+/// `time` as Python's `time.time()` would read it, negative before 1970.
+pub(super) fn unix_seconds(time: SystemTime) -> f64 {
+    match time.duration_since(UNIX_EPOCH) {
+        Ok(since) => since.as_secs_f64(),
+        Err(before) => -before.duration().as_secs_f64(),
+    }
 }

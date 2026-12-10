@@ -10,9 +10,9 @@ use super::*;
 use crate::hash::AddressHash;
 use crate::transport::shared_instance_rpc::PathState;
 
-const RNSD_1_6_2: &[u8] =
+pub(super) const RNSD_1_6_2: &[u8] =
     include_bytes!("../../../../../test-support/fixtures/rnsd_rpc_1_6_2.msgpack");
-const RNSD_1_5_2: &[u8] =
+pub(super) const RNSD_1_5_2: &[u8] =
     include_bytes!("../../../../../test-support/fixtures/rnsd_rpc_1_5_2.msgpack");
 
 const PATH_ROW_KEYS: [&str; 5] = ["value", "used", "lr_cost", "interface_hash", "state"];
@@ -26,7 +26,7 @@ const INTERFACE_KEYS: [&str; 7] = [
     "rem_pr_cost",
 ];
 
-fn reply(capture: &[u8], call: &str) -> Value {
+pub(super) fn reply(capture: &[u8], call: &str) -> Value {
     let calls = rmpv::decode::read_value(&mut &capture[..]).expect("captured msgpack");
     calls.as_map().and_then(|map| decode::field(map, call)).cloned().expect(call)
 }
@@ -44,7 +44,7 @@ fn raw_field<'a>(raw: &'a Value, key: &str) -> Option<&'a Value> {
 }
 
 /// `entry` with `key` removed, then set to `value` when there is one.
-fn with(entry: &Value, key: &str, value: Option<Value>) -> Value {
+pub(super) fn with(entry: &Value, key: &str, value: Option<Value>) -> Value {
     let mut pairs: Vec<_> = entry
         .as_map()
         .expect("map")

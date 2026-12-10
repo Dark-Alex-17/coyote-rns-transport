@@ -81,6 +81,10 @@ their own are in the [Patch list](#patch-list)):
   path requests rnsd serves rnpath; in-process, `Transport::path_interface`
   and `PathIface` in `rns_transport::transport`, the interface one path
   rests on with its display name and learn time.
+- [Reading rnsd's announce rate table](#reading-rnsds-announce-rate-table):
+  `rate_table`, `blocked_until`, `RateEntry` and `RpcError::NotServed` in
+  `rns_transport::transport::shared_instance_rpc`, the client side of the
+  `rate_table` request rnpath reads.
 
 The [Patch list](#patch-list) is the per-release summary of what each release
 changed and why, with `docs/fork/PATCHSET.md` as the per-file, per-commit
@@ -1090,7 +1094,8 @@ included (except the failure notice to a server that has already hung up,
 which stays `Authentication`), `Decode` an unexpected reply shape,
 `UnsupportedDigest` a challenge digest outside the stdlib's allowed set,
 `InvalidKeyMaterial` a key that cannot be parsed or derived, and `Timeout`
-the budget running out.
+the budget running out. `NotServed` comes only from `rate_table` and
+`blocked_until`, described with them below.
 
 `RpcError::io_kind()` returns the `std::io::ErrorKind` behind `Io` and
 `Connect` (`None` for every other variant), and the kinds worth a retry
@@ -1407,6 +1412,54 @@ through a transport-enabled relay on the learner's own interface, matches
 the record to the `path_table` row including `learned_at` against
 `timestamp_secs`, and drives the `#[non_exhaustive]` compile failures
 through rustc.
+
+## Reading rnsd's announce rate table
+
+`rate_table` and `blocked_until` in
+`rns_transport::transport::shared_instance_rpc` are the client side of the
+`{"get": "rate_table"}` request `Reticulum.get_rate_table` sends (RNS 1.6.2
+`RNS/Reticulum.py:2062-2071`), which `rpc_loop` serves (RNS 1.6.2
+`RNS/Reticulum.py:1599`, 1.5.2 `:1288`) and rnpath reads
+(RNS 1.6.2 `RNS/Utilities/rnpath.py:336`). Each call is one fresh
+connection under the caller's timeout, with the same `RpcEndpoint`,
+`RpcKey` and `RpcError` as `interface_stats` above.
+
+`rate_table` returns one `#[non_exhaustive]` `RateEntry` per destination
+whose announces rnsd rate checked: `hash` as an `AddressHash`, `last`,
+`blocked_until` and `timestamps` as Unix seconds in `f64`,
+`rate_violations` as `u64`, and the whole map as `raw` (RNS 1.6.2
+`RNS/Storage.py:157-165`, `RNS/Reticulum.py:2073-2080`). All five keys are
+required and read the same from RNS 1.5.2, where a never-blocked
+`blocked_until` is the int `0` rather than `0.0`
+(`RNS/Transport.py:2306`); an extra key stays in `raw`, and a missing key,
+a wrong type or an entry that is not a map is `RpcError::Decode`. rnsd
+checks only announces received on an interface with an
+`announce_rate_target`, never a path response (RNS 1.6.2
+`RNS/Transport.py:2703-2708`), so a destination heard only from a
+shared-instance client has no entry. `blocked_until(destination)` is
+`Some(t)` while that destination's `blocked_until` is later than this
+host's clock, the test rnpath applies (RNS 1.6.2
+`RNS/Utilities/rnpath.py:391`), and `None` with no entry, a `0` or a time
+already past.
+
+An rnsd that does not serve the call returns `RpcError::NotServed`; read
+it as unknown, which means not blocked. That is a server that closed the
+connection before a single reply byte, as `rpc_loop` does for a `get` it
+does not know (RNS 1.6.2 `RNS/Reticulum.py:1668`, 1.5.2 `:1331`), or one
+that answered with anything but an array, such as nil or `False`. Python
+has served `rate_table` since RNS 0.3.6, so in practice this is an older
+rnsd or a shared-instance server that is not Python's; an RNS 1.6.2 rnsd
+whose handler raised and a server that departed mid-call close the same
+way. `NotServed` is not transient (`RpcError::is_transient()` is false): a
+server without the call answers the same way every time, so a caller that
+wants certainty against a departing server repeats the call once. Only
+these two calls return it; every other call keeps reading that close as
+`Io` (`UnexpectedEof`) and an unexpected reply as `Decode`. Connect,
+authentication, framing, io and timeout failures keep their usual
+variants. Pinned by `src/transport/shared_instance_rpc/tests/rate_table.rs`
+against replies captured from real rnsd 1.6.2 and 1.5.2 with
+`tools/scripts/capture_rnsd_rpc_replies.py`, each holding one blocked and
+one unblocked destination.
 
 ## Stamp policy
 
@@ -2158,6 +2211,13 @@ Not divergences:
   serves (`RNS/Reticulum.py:1283-1306`); the settling helper is client-side
   polling of what Python's cull does on its own tick
   (`RNS/Transport.py:855`). API shape, not behaviour.
+- `rate_table`, `blocked_until` and `RpcError::NotServed` are a fork-only
+  typed client of the `rate_table` request rnpath reads through
+  `Reticulum.get_rate_table` (RNS 1.6.2 `RNS/Utilities/rnpath.py:336`,
+  `RNS/Reticulum.py:2062-2071`). Python's own client logs a failed call
+  and returns an empty table, which reads as nothing blocked (RNS 1.6.2
+  `RNS/Reticulum.py:2069-2071`), where this client returns the error and
+  leaves the not-blocked reading to the caller. API shape, not behaviour.
 - `RpcError::is_transient()` is a fork-only predicate; Python's clients
   have no retry rule: rnstatus makes one call and swallows any exception
   into "Could not get RNS status" (`RNS/Reticulum.py:1397-1402`,

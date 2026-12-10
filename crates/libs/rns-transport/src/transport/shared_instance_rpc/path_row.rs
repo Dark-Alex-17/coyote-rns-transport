@@ -9,8 +9,8 @@
 use rmpv::Value;
 
 use super::decode::{
-    optional_bin, optional_f64, optional_u64, required, required_hash, required_str, required_u64,
-    wrong_type, Map,
+    optional_bin, optional_f64, optional_u64, required_f64, required_hash, required_str,
+    required_u64, wrong_type,
 };
 use super::RpcError;
 use crate::hash::AddressHash;
@@ -65,6 +65,9 @@ pub struct PathRow {
     /// and 2, a state a newer server may define, reads `None` and is logged
     /// at warn with the destination hash and the value, which `raw` keeps.
     /// A value that is not a non-negative integer is `RpcError::Decode`.
+    /// `None` is the server reporting no state (the key absent or nil, or an
+    /// unrecognized number) and differs from `Some(PathState::Unknown)`, the
+    /// server reporting `STATE_UNKNOWN`, `0`.
     pub state: Option<PathState>,
     /// This entry's whole map as received (`RNS/Reticulum.py:1642-1645`),
     /// any key a newer server adds included.
@@ -134,11 +137,4 @@ fn path_state(hash: &AddressHash, state: u64) -> Option<PathState> {
             None
         }
     }
-}
-
-/// A Python float arrives as msgpack float, but `expire_path` writes the
-/// int `0` into the timestamp slot (`RNS/Transport.py:3219-3226`), so both
-/// read as a number.
-fn required_f64(map: &Map, key: &str) -> Result<f64, RpcError> {
-    required(map, key)?.as_f64().ok_or_else(|| wrong_type(key, "a number"))
 }

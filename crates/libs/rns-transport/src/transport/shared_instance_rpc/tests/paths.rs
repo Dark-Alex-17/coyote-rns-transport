@@ -12,11 +12,11 @@ const DESTINATION: [u8; 16] = [
 const VIA: [u8; 16] = [0x5a; 16];
 const INTERFACE_NAME: &str = "TCPInterface[A/127.0.0.1:4242]";
 
-fn destination() -> AddressHash {
+pub(super) fn destination() -> AddressHash {
     AddressHash::new(DESTINATION)
 }
 
-fn answering(reply: Value) -> Script {
+pub(super) fn answering(reply: Value) -> Script {
     Script::Exchange {
         form: ServerForm::Modern(Digest::Sha256),
         key: key().as_bytes().to_vec(),
@@ -25,15 +25,15 @@ fn answering(reply: Value) -> Script {
     }
 }
 
-async fn served(reply: Value) -> MockServer {
+pub(super) async fn served(reply: Value) -> MockServer {
     MockServer::spawn(answering(reply)).await
 }
 
-fn endpoint(server: &MockServer) -> RpcEndpoint {
+pub(super) fn endpoint(server: &MockServer) -> RpcEndpoint {
     RpcEndpoint::Tcp(server.addr())
 }
 
-fn request(observed: &mock_server::Observed) -> &[u8] {
+pub(super) fn request(observed: &mock_server::Observed) -> &[u8] {
     observed.request.as_deref().expect("request frame")
 }
 
@@ -323,6 +323,7 @@ fn is_transient_follows_the_io_kind_retry_rule() {
         RpcError::Decode("x".into()),
         RpcError::UnsupportedDigest("x".into()),
         RpcError::InvalidKeyMaterial,
+        RpcError::NotServed,
     ] {
         assert!(!err.is_transient(), "{err:?}");
     }
@@ -340,6 +341,7 @@ fn every_rpc_error_variant_is_in_the_census() {
         | RpcError::Decode(_)
         | RpcError::UnsupportedDigest(_)
         | RpcError::InvalidKeyMaterial
-        | RpcError::Timeout => {}
+        | RpcError::Timeout
+        | RpcError::NotServed => {}
     }
 }

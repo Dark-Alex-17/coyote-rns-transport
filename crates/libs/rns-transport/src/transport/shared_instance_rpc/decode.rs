@@ -1,7 +1,7 @@
 //! The `interface_stats` reply as `get_interface_stats` builds it
 //! (`RNS/Reticulum.py:1405-1628`): a map with an `interfaces` array of
 //! per-interface maps. Keys arrive as msgpack str (`RNS.vendor.umsgpack`).
-//! The map helpers below also serve the path-table decoder.
+//! The map helpers below also serve the path-table and rate-table decoders.
 
 use rmpv::Value;
 
@@ -63,6 +63,14 @@ pub(super) fn required_str(map: &Map, key: &str) -> Result<String, RpcError> {
 
 pub(super) fn required_u64(map: &Map, key: &str) -> Result<u64, RpcError> {
     required(map, key)?.as_u64().ok_or_else(|| wrong_type(key, "non-negative integer"))
+}
+
+/// A Python float arrives as msgpack float, but `expire_path` writes the
+/// int `0` into the path timestamp slot (`RNS/Transport.py:3219-3226`) and
+/// RNS 1.5.2 starts `blocked_until` at the int `0`
+/// (`RNS/Transport.py:2306`), so both read as a number.
+pub(super) fn required_f64(map: &Map, key: &str) -> Result<f64, RpcError> {
+    required(map, key)?.as_f64().ok_or_else(|| wrong_type(key, "a number"))
 }
 
 /// Python packs `bytes` as msgpack bin (`RNS/vendor/umsgpack.py:505-506`).

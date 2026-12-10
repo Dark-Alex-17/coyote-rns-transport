@@ -9,8 +9,10 @@
 //! path calls [`path_table`] (rows of [`PathRow`]),
 //! [`next_hop_interface_name`], [`first_hop_timeout`], [`drop_path`] and
 //! [`drop_all_via`], with [`drop_path_settled`] waiting out the cull that
-//! follows a drop. Typed fields keep the raw msgpack beside them. Python has
-//! no typed client and this crate hosts no RPC listener.
+//! follows a drop; and [`rate_table`] (entries of [`RateEntry`]), the
+//! announce rate table rnpath reads, with [`blocked_until`] for one
+//! destination. Typed fields keep the raw msgpack beside them. Python has no
+//! typed client and this crate hosts no RPC listener.
 
 use std::fmt;
 use std::net::{Ipv4Addr, SocketAddr};
@@ -31,14 +33,16 @@ mod framing;
 mod handshake;
 mod path_row;
 mod paths;
+mod rate_row;
 #[cfg(test)]
 mod tests;
 
 pub use path_row::{PathRow, PathState};
 pub use paths::{
-    drop_all_via, drop_path, drop_path_settled, first_hop_timeout, next_hop_interface_name,
-    path_table,
+    blocked_until, drop_all_via, drop_path, drop_path_settled, first_hop_timeout,
+    next_hop_interface_name, path_table, rate_table,
 };
+pub use rate_row::RateEntry;
 
 /// Python's default `instance_control_port` (`RNS/Reticulum.py:296`).
 const DEFAULT_CONTROL_PORT: u16 = 37429;
@@ -204,7 +208,8 @@ pub enum RpcError {
     Io(#[source] std::io::Error),
     /// The reply was not the msgpack shape the call expects: the map
     /// `get_interface_stats` builds (`RNS/Reticulum.py:1397-1628`), the row
-    /// array of `get_path_table` (`RNS/Reticulum.py:1638-1648`), or the
+    /// array of `get_path_table` (`RNS/Reticulum.py:1638-1648`), an entry of
+    /// the `get_rate_table` array (`RNS/Reticulum.py:1650-1669`), or the
     /// scalar the next-hop, timeout and drop calls answer with.
     #[error("shared instance rpc reply did not decode: {0}")]
     Decode(String),
@@ -223,6 +228,34 @@ pub enum RpcError {
     /// Fork-only: Python's `Client` blocks without one.
     #[error("shared instance rpc call timed out")]
     Timeout,
+    /// The server took the request but did not answer it the way the call
+    /// expects: it closed the connection before a single reply byte, or
+    /// replied with a value that is not the call's top-level shape (for
+    /// [`rate_table`], anything but an array, such as the nil or `False` a
+    /// server that is not Python's might send). Only [`rate_table`] and
+    /// [`blocked_until`] return it; every other call reads the same close as
+    /// [`RpcError::Io`] (`UnexpectedEof`) and the same reply as
+    /// [`RpcError::Decode`]. Fork-only.
+    ///
+    /// An rnsd whose `rpc_loop` does not know a `get` falls through its
+    /// if-chain and closes without replying: the `finally` close of RNS 1.6.2
+    /// `RNS/Reticulum.py:1668` after the chain at `:1591-1665`, and the
+    /// explicit close at RNS 1.5.2 `RNS/Reticulum.py:1331`. Python has served
+    /// `rate_table` since RNS 0.3.6 (RNS 1.6.2 `RNS/Reticulum.py:1599`, 1.5.2
+    /// `:1288`), so in practice this is an older rnsd or a shared-instance
+    /// server that is not Python's. The same close also comes from an RNS
+    /// 1.6.2 rnsd whose handler raised (logged at `RNS/Reticulum.py:1667`,
+    /// then closed by the `finally`), and from a server that departed between
+    /// the request and the reply; RNS 1.5.2 skips the close when the handler
+    /// raises (`RNS/Reticulum.py:1331-1334`), so that call waits for rnsd's
+    /// next accept to drop the connection, or for the timeout.
+    ///
+    /// Not transient ([`RpcError::is_transient`]): a server without the call
+    /// answers the same way every time. A departing server looks identical,
+    /// so a caller that wants certainty repeats the call once. Read it as
+    /// unknown, which for rate limiting means not blocked.
+    #[error("shared instance rpc call not served")]
+    NotServed,
 }
 
 impl RpcError {
@@ -256,7 +289,8 @@ impl RpcError {
     /// bounds its attempts and backs off briefly between them. A `Timeout`
     /// from [`drop_path_settled`] can also mean the destination was
     /// re-learned or is local to rnsd; that helper's docs say what to
-    /// re-read before retrying.
+    /// re-read before retrying. [`RpcError::NotServed`] is not transient;
+    /// its docs say why.
     #[must_use]
     pub fn is_transient(&self) -> bool {
         use std::io::ErrorKind::{BrokenPipe, ConnectionAborted, ConnectionReset, UnexpectedEof};
@@ -349,6 +383,11 @@ pub async fn interface_stats(
     .map_err(|_| RpcError::Timeout)?
 }
 
+/// A connected stream of either endpoint type.
+trait RpcStream: AsyncRead + AsyncWrite + Unpin + Send {}
+
+impl<S: AsyncRead + AsyncWrite + Unpin + Send> RpcStream for S {}
+
 /// One connection to `endpoint` carrying `request`; the reply as decoded
 /// msgpack, left to the caller to shape.
 async fn call(
@@ -356,15 +395,42 @@ async fn call(
     key: &RpcKey,
     request: &[u8],
 ) -> Result<rmpv::Value, RpcError> {
+    let mut stream = open(endpoint, key, request).await?;
+    decode_reply(&framing::recv_frame(&mut stream, REPLY_MAX_LEN).await?)
+}
+
+/// [`call`] for a reply that must be an array, where a close before any
+/// reply byte and a reply of another shape are [`RpcError::NotServed`].
+async fn call_array(
+    endpoint: &RpcEndpoint,
+    key: &RpcKey,
+    request: &[u8],
+) -> Result<Vec<rmpv::Value>, RpcError> {
+    let mut stream = open(endpoint, key, request).await?;
+    let reply =
+        framing::recv_reply_frame(&mut stream, REPLY_MAX_LEN).await?.ok_or(RpcError::NotServed)?;
+    match decode_reply(&reply)? {
+        rmpv::Value::Array(entries) => Ok(entries),
+        _ => Err(RpcError::NotServed),
+    }
+}
+
+/// Connects, runs the handshake and sends `request`; the stream is left at
+/// the start of the reply.
+async fn open(
+    endpoint: &RpcEndpoint,
+    key: &RpcKey,
+    request: &[u8],
+) -> Result<Box<dyn RpcStream>, RpcError> {
     let result = match endpoint {
         RpcEndpoint::Tcp(addr) => {
             let stream = TcpStream::connect(addr).await.map_err(RpcError::Connect)?;
-            exchange(stream, key, request).await
+            send_request(Box::new(stream), key, request).await
         }
         #[cfg(unix)]
         RpcEndpoint::Unix(unix) => {
             let stream = UnixStream::connect(unix.tokio_path()).await.map_err(RpcError::Connect)?;
-            exchange(stream, key, request).await
+            send_request(Box::new(stream), key, request).await
         }
     };
     if let Err(RpcError::Authentication) = &result {
@@ -378,13 +444,17 @@ async fn call(
     result
 }
 
-async fn exchange<S>(mut stream: S, key: &RpcKey, request: &[u8]) -> Result<rmpv::Value, RpcError>
-where
-    S: AsyncRead + AsyncWrite + Unpin + Send,
-{
+async fn send_request(
+    mut stream: Box<dyn RpcStream>,
+    key: &RpcKey,
+    request: &[u8],
+) -> Result<Box<dyn RpcStream>, RpcError> {
     let form = handshake::answer_challenge(&mut stream, key.as_bytes()).await?;
     handshake::deliver_challenge(&mut stream, key.as_bytes(), form).await?;
     framing::send_frame(&mut stream, request).await?;
-    let reply = framing::recv_frame(&mut stream, REPLY_MAX_LEN).await?;
-    rmpv::decode::read_value(&mut reply.as_slice()).map_err(|err| RpcError::Decode(err.to_string()))
+    Ok(stream)
+}
+
+fn decode_reply(reply: &[u8]) -> Result<rmpv::Value, RpcError> {
+    rmpv::decode::read_value(&mut &reply[..]).map_err(|err| RpcError::Decode(err.to_string()))
 }

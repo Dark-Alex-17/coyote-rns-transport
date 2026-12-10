@@ -11,6 +11,7 @@ mod asserts;
 mod captured;
 mod mock_server;
 mod paths;
+mod rate_table;
 use mock_server::{Answer, MockServer, Reply, Script, ServerForm};
 
 const WAIT: Duration = Duration::from_secs(5);

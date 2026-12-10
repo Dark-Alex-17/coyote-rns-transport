@@ -1,24 +1,38 @@
 {
   "reference": "88bbf939a8e2a3b61f2504d011cfd685c9de290c",
   "reference_version": "1.6.2",
-  "captured_at": "2026-12-09T20:14:14+00:00",
-  "command": "RETICULUM_PY_REPO=$RETICULUM_PY_REPO python tools/scripts/capture_rnsd_rpc_replies.py",
-  "python": "3.15.0",
   "layout": "one msgpack map from RPC call name to that call's reply, the reply bytes as rnsd sent them",
-  "topology": "captured rnsd with a TCPServerInterface, dialled by a peer rnsd over TCPClientInterface; both run enable_transport and publish_blackhole, with a stamps destination_cost and destination_value of 12",
   "parts": {
     "path_table": {
       "request": {
         "get": "path_table",
         "max_hops": null
       },
-      "client_api": "RNS.Reticulum.get_path_table"
+      "client_api": "RNS.Reticulum.get_path_table",
+      "captured_at": "2026-12-09T20:14:14+00:00",
+      "command": "RETICULUM_PY_REPO=$RETICULUM_PY_REPO python tools/scripts/capture_rnsd_rpc_replies.py",
+      "python": "3.15.0",
+      "topology": "captured rnsd with a TCPServerInterface, dialled by a peer rnsd over TCPClientInterface; both run enable_transport and publish_blackhole, with a stamps destination_cost and destination_value of 12"
     },
     "interface_stats": {
       "request": {
         "get": "interface_stats"
       },
-      "client_api": "RNS.Reticulum.get_interface_stats"
+      "client_api": "RNS.Reticulum.get_interface_stats",
+      "captured_at": "2026-12-09T20:14:14+00:00",
+      "command": "RETICULUM_PY_REPO=$RETICULUM_PY_REPO python tools/scripts/capture_rnsd_rpc_replies.py",
+      "python": "3.15.0",
+      "topology": "captured rnsd with a TCPServerInterface, dialled by a peer rnsd over TCPClientInterface; both run enable_transport and publish_blackhole, with a stamps destination_cost and destination_value of 12"
+    },
+    "rate_table": {
+      "request": {
+        "get": "rate_table"
+      },
+      "client_api": "RNS.Reticulum.get_rate_table",
+      "captured_at": "2026-12-10T01:09:16+00:00",
+      "command": "RETICULUM_PY_REPO=$RETICULUM_PY_REPO python tools/scripts/capture_rnsd_rpc_replies.py --merge rate_table",
+      "python": "3.15.0",
+      "topology": "captured rnsd with a TCPServerInterface, dialled by a peer rnsd over TCPClientInterface; both run enable_transport and publish_blackhole, with a stamps destination_cost and destination_value of 12; the server interface sets announce_rate_target 3600, announce_rate_grace 0 and announce_rate_penalty 0, and an announcer without transport dials it over TCPClientInterface and announces one destination once and another twice, 1.5 s apart"
     }
   }
 }

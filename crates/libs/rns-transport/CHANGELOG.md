@@ -878,6 +878,43 @@ Removed) bullet of its own, marked as such.
   interfaces, the 1.5.2 capture decoding with every new field `None`, the
   three states, an unrecognized state reading `None`, wrong-typed states
   rejected, and absent, nil and wrong-typed values for each new key).
+- The shared instance's announce rate table is read on
+  `transport::shared_instance_rpc` (`transport/shared_instance_rpc/paths.rs`):
+  `rate_table(endpoint, key, timeout)` sends the `{"get": "rate_table"}`
+  request `Reticulum.get_rate_table` sends (RNS 1.6.2
+  `RNS/Reticulum.py:2062-2071`) and returns one `RateEntry`
+  (`transport/shared_instance_rpc/rate_row.rs`) per entry, a
+  `#[non_exhaustive]` struct with `hash` as `AddressHash`, `last`,
+  `blocked_until` and `timestamps` as Unix seconds in `f64`,
+  `rate_violations` as `u64`, and the whole map as `raw` (RNS 1.6.2
+  `RNS/Storage.py:157-165`). The five keys are required; an int reads as
+  a number, as RNS 1.5.2 sends the int `0` for a never-blocked
+  `blocked_until`; an extra key is kept in `raw`; a missing key, a wrong
+  type or an entry that is not a map is `RpcError::Decode`.
+  `blocked_until(endpoint, key, destination, timeout)` is `Some` of the
+  destination's `blocked_until` while it is later than the local clock and
+  `None` without an entry, for `0` or for a time already past. The new
+  `RpcError::NotServed` (`transport/shared_instance_rpc.rs`; the enum was
+  already `#[non_exhaustive]`, so the variant is additive) is what these
+  two calls return when the server closes before a single reply byte, as
+  `rpc_loop` does for a `get` it does not serve (RNS 1.6.2
+  `RNS/Reticulum.py:1668`), or replies with anything but an array; a
+  caller reads it as unknown, so not blocked, and `is_transient()` is false
+  for it. Every other call keeps `Io` (`UnexpectedEof`) for that close and
+  `Decode` for that reply (`transport/shared_instance_rpc/framing.rs`).
+  The fixtures `crates/libs/test-support/fixtures/rnsd_rpc_1_6_2.msgpack`
+  and `rnsd_rpc_1_5_2.msgpack` gain a `rate_table` reply with one blocked
+  and one unblocked destination, captured from real Python rnsd by
+  `tools/scripts/capture_rnsd_rpc_replies.py --merge rate_table`, which
+  splices the new reply in and keeps the `path_table` and
+  `interface_stats` reply bytes as they were. Pinned by
+  `shared_instance_rpc/tests/rate_table.rs` (both captures decoding with a
+  blocked and an unblocked entry, the int and float zero, extra, missing
+  and wrong-typed keys, the request bytes, the not-served close and
+  nil, `False` and map replies, the same close staying `Io` on
+  `path_table`, `interface_stats` and `first_hop_timeout`, and the
+  `blocked_until` comparison), `shared_instance_rpc/tests/paths.rs` and
+  `tests/shared_instance_rpc_api.rs` (the variant census).
 
 ### Changed
 
@@ -1068,6 +1105,15 @@ Removed) bullet of its own, marked as such.
   (`transport/announce_parts/stamp_admission.rs`). Pinned by
   `transport/tests_parts/link_request_stamp_ingress.rs` and
   `transport/tests_parts/announce_stamp_enforcement.rs`.
+- No library change: the `PathRow::state` rustdoc
+  (`transport/shared_instance_rpc/path_row.rs`) says that `None`, no state
+  reported, differs from `Some(PathState::Unknown)`, the server reporting
+  `STATE_UNKNOWN`. `tools/scripts/capture_rnsd_rpc_replies.py` writes the
+  fixture and its sidecar to temp files beside them and moves both into
+  place, removing the temp files on failure; counts a reply of an
+  unexpected shape as not ready and keeps polling, printing every
+  process's log tail on the final timeout; and records the capture time,
+  command, Python version and topology per sidecar part.
 
 ## 0.18.5 - 2026-11-23
 

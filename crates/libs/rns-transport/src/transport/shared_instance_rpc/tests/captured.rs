@@ -4,6 +4,7 @@
 //! 1.6.2 capture carries a tunnel on the spawned interface and a costed path.
 
 use rmpv::Value;
+use sha2::{Digest as _, Sha256};
 
 use super::asserts::assert_decode;
 use super::*;
@@ -29,6 +30,21 @@ const INTERFACE_KEYS: [&str; 7] = [
 pub(super) fn reply(capture: &[u8], call: &str) -> Value {
     let calls = rmpv::decode::read_value(&mut &capture[..]).expect("captured msgpack");
     calls.as_map().and_then(|map| decode::field(map, call)).cloned().expect(call)
+}
+
+/// `call`'s reply bytes exactly as they sit in the capture's top-level map.
+fn reply_bytes<'a>(capture: &'a [u8], call: &str) -> &'a [u8] {
+    let mut rest = capture;
+    let calls = rmp::decode::read_map_len(&mut rest).expect("captured map");
+    for _ in 0..calls {
+        let name = rmpv::decode::read_value(&mut rest).expect("call name");
+        let start = capture.len() - rest.len();
+        rmpv::decode::read_value(&mut rest).expect("reply");
+        if name.as_str() == Some(call) {
+            return &capture[start..capture.len() - rest.len()];
+        }
+    }
+    panic!("the capture has no {call} reply");
 }
 
 fn rows(capture: &[u8]) -> Vec<PathRow> {
@@ -76,6 +92,46 @@ fn decode_row(entry: Value) -> Result<Vec<PathRow>, RpcError> {
 
 fn decode_interface(entry: Value) -> Result<InterfaceStats, RpcError> {
     decode::interface_stats(map(vec![("interfaces", Value::Array(vec![entry]))]))
+}
+
+/// These replies are rnsd's bytes as first captured, and `--merge` splices new calls in
+/// beside them without touching them. A deliberate re-capture of either call updates its pins.
+#[test]
+fn path_table_and_interface_stats_replies_keep_the_bytes_rnsd_sent() {
+    for (label, capture, call, len, sha256) in [
+        (
+            "1.6.2",
+            RNSD_1_6_2,
+            "path_table",
+            253,
+            "e672807f23c93b5444ec64f057340c3a6e3e5be9bc3c87af4679d5cf529a6285",
+        ),
+        (
+            "1.6.2",
+            RNSD_1_6_2,
+            "interface_stats",
+            4640,
+            "83add143c4b4999fc15218cc2ca71ceb210e550289544b9c8c830d8d4bbb53b8",
+        ),
+        (
+            "1.5.2",
+            RNSD_1_5_2,
+            "path_table",
+            159,
+            "1bf284c10995e519088f9ff3dc5de3a4b49be6c1f619e07b6ef87131e7f00ba9",
+        ),
+        (
+            "1.5.2",
+            RNSD_1_5_2,
+            "interface_stats",
+            3787,
+            "3c311824647ef99f9fbd7c1bbbdee457e920bc00c5d0326410294ddbefb7032e",
+        ),
+    ] {
+        let bytes = reply_bytes(capture, call);
+        assert_eq!(bytes.len(), len, "{label} {call}");
+        assert_eq!(hex::encode(Sha256::digest(bytes)), sha256, "{label} {call}");
+    }
 }
 
 #[test]

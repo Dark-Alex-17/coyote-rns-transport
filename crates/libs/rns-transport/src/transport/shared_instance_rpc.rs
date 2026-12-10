@@ -253,7 +253,9 @@ pub enum RpcError {
     /// Not transient ([`RpcError::is_transient`]): a server without the call
     /// answers the same way every time. A departing server looks identical,
     /// so a caller that wants certainty repeats the call once. Read it as
-    /// unknown, which for rate limiting means not blocked.
+    /// unknown, which for rate limiting means not blocked. That reading is
+    /// advisory and must not gate a security decision: the server, or
+    /// anything on the TCP path to it, can force this variant.
     #[error("shared instance rpc call not served")]
     NotServed,
 }

@@ -79,7 +79,8 @@ pub async fn rate_table(
 /// rnpath applies (RNS 1.6.2 `RNS/Utilities/rnpath.py:391`), against this
 /// host's clock. Errors are those of [`rate_table`], so
 /// [`RpcError::NotServed`] is still an error here for the caller to read as
-/// not blocked.
+/// not blocked, an advisory reading that must not gate a security decision,
+/// since the server or anything on the TCP path to it can force it.
 pub async fn blocked_until(
     endpoint: &RpcEndpoint,
     key: &RpcKey,

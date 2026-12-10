@@ -120,7 +120,7 @@ def wait_for_listener(port: int, deadline: float, process: subprocess.Popen, lab
 
 
 class Rnsd:
-    """One rnsd, or this script's announcer, from `reference`, run from its own config directory and stopped on exit."""
+    """One rnsd, or this script's announcer, in its own config directory, stopped on exit."""
 
     def __init__(self, reference: Path, workdir: Path, label: str, reticulum: str, interfaces: str,
                  announcer: bool = False):
@@ -343,6 +343,10 @@ def merge_base(output: Path, sidecar: Path, head: str) -> tuple:
         raise ValueError(f"{sidecar} was captured from {meta['reference']}, not {head}")
     parts = {name: dict(part, **{key: part.get(key, meta.get(key)) for key in PART_KEYS})
              for name, part in meta["parts"].items()}
+    for name, part in parts.items():
+        absent = [key for key in PART_KEYS if part[key] is None]
+        if absent:
+            raise ValueError(f"{sidecar} records no {', '.join(absent)} for {name}")
     raw = split_map(output.read_bytes())
     if raw.keys() != parts.keys():
         raise ValueError(f"{output} holds {sorted(raw)} but {sidecar} describes {sorted(parts)}")

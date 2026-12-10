@@ -1108,12 +1108,18 @@ Removed) bullet of its own, marked as such.
 - No library change: the `PathRow::state` rustdoc
   (`transport/shared_instance_rpc/path_row.rs`) says that `None`, no state
   reported, differs from `Some(PathState::Unknown)`, the server reporting
-  `STATE_UNKNOWN`. The rnsd RPC capture script writes the fixture and its
-  sidecar to temp files beside them and moves both into
+  `STATE_UNKNOWN`.
+- Test-only, no library change: the rnsd RPC capture script writes the
+  fixture and its sidecar to temp files beside them and moves both into
   place, removing the temp files on failure; counts a reply of an
   unexpected shape as not ready and keeps polling, printing every
   process's log tail on the final timeout; and records the capture time,
-  command, Python version and topology per sidecar part.
+  command, Python version and topology per sidecar part, refusing to merge
+  into a sidecar part that lacks one. A stdlib unittest beside the script,
+  run in CI, covers those paths with fake rnsd instances. Pinned by
+  `transport/shared_instance_rpc/tests/captured.rs`, which fixes the
+  length and SHA-256 of the captured `path_table` and `interface_stats`
+  reply bytes of both fixtures.
 
 ## 0.18.5 - 2026-11-23
 

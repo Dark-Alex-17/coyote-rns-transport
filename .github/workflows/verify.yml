@@ -317,6 +317,9 @@ jobs:
           EOF
           test -z "$(git status --porcelain --untracked-files=all)"
 
+      - name: Test the rnsd RPC capture script
+        run: python3 tools/scripts/test_capture_rnsd_rpc_replies.py
+
       - name: Run exact-target Python compatibility matrix
         env:
           RETICULUM_PY_REPO: ${{ github.workspace }}/Reticulum-parity

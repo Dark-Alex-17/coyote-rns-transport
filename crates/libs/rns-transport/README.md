@@ -1447,12 +1447,16 @@ it as unknown, which means not blocked. That is a server that closed the
 connection before a single reply byte, as `rpc_loop` does for a `get` it
 does not know (RNS 1.6.2 `RNS/Reticulum.py:1668`, 1.5.2 `:1331`), or one
 that answered with anything but an array, such as nil or `False`. Python
-has served `rate_table` since RNS 0.3.6, so in practice this is an older
-rnsd or a shared-instance server that is not Python's; an RNS 1.6.2 rnsd
-whose handler raised and a server that departed mid-call close the same
-way. `NotServed` is not transient (`RpcError::is_transient()` is false): a
-server without the call answers the same way every time, so a caller that
-wants certainty against a departing server repeats the call once. Only
+has served `rate_table` since RNS 0.3.6 (upstream commit d66c31b4,
+2022-05-14, "Added announce rate information to rnpath utility"), so in
+practice this is an older rnsd or a shared-instance server that is not
+Python's; an RNS 1.6.2 rnsd whose handler raised and a server that
+departed mid-call close the same way. `NotServed` is not transient
+(`RpcError::is_transient()` is false): a server without the call answers
+the same way every time, so a caller that wants certainty against a
+departing server repeats the call once. The
+not-blocked reading is advisory and must not gate a security decision: the
+server, or anything on the TCP path to it, can force `NotServed`. Only
 these two calls return it; every other call keeps reading that close as
 `Io` (`UnexpectedEof`) and an unexpected reply as `Decode`. Connect,
 authentication, framing, io and timeout failures keep their usual

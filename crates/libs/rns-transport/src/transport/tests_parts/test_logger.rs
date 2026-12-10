@@ -14,7 +14,7 @@ use std::sync::Once;
 /// from the stamp admission target the announces dropped for their stamp, and from the
 /// announce throttle target the deferred announces a stop dropped, and every stamp store
 /// record, and from the shared instance RPC path row target the unrecognized path state
-/// warnings.
+/// warnings, and every record of the interface discovery worker.
 /// Tests share one process and
 /// `log::set_logger` installs once, so there must be exactly one logger in the binary and
 /// this is it; a record is attributed to a test by the link id, resource hash or
@@ -40,6 +40,7 @@ struct TestLogger {
     deferred_drops: StdMutex<Vec<String>>,
     unsent_announces: StdMutex<Vec<(log::Level, String)>>,
     path_state_warnings: StdMutex<Vec<(log::Level, String)>>,
+    discovery_worker: StdMutex<Vec<(log::Level, String)>>,
 }
 
 static TEST_LOG: TestLogger = TestLogger {
@@ -60,6 +61,7 @@ static TEST_LOG: TestLogger = TestLogger {
     deferred_drops: StdMutex::new(Vec::new()),
     unsent_announces: StdMutex::new(Vec::new()),
     path_state_warnings: StdMutex::new(Vec::new()),
+    discovery_worker: StdMutex::new(Vec::new()),
 };
 
 /// The target `attach_shared_instance` and `detach_shared_instance` log under: their
@@ -96,6 +98,9 @@ const TIMEBASE_LOG_TARGET: &str = "rns_transport::transport::announce_emit::time
 /// The target the shared instance RPC `path_table` row decoder logs under.
 const PATH_ROW_LOG_TARGET: &str = "rns_transport::transport::shared_instance_rpc::path_row";
 
+/// The prefix of the targets the interface discovery worker and its event pipeline log under.
+const DISCOVERY_WORKER_LOG_TARGET: &str = "rns_transport::discovery::worker";
+
 impl log::Log for TestLogger {
     fn enabled(&self, metadata: &log::Metadata) -> bool {
         metadata.target().starts_with("rns_transport::destination::link")
@@ -109,6 +114,7 @@ impl log::Log for TestLogger {
             || metadata.target() == STAMP_STORE_LOG_TARGET
             || metadata.target() == TIMEBASE_LOG_TARGET
             || metadata.target() == PATH_ROW_LOG_TARGET
+            || metadata.target().starts_with(DISCOVERY_WORKER_LOG_TARGET)
     }
 
     fn log(&self, record: &log::Record) {
@@ -201,6 +207,11 @@ impl log::Log for TestLogger {
                     .expect("path state warning store")
                     .push((record.level(), message));
             }
+        } else if record.target().starts_with(DISCOVERY_WORKER_LOG_TARGET) {
+            self.discovery_worker
+                .lock()
+                .expect("discovery worker record store")
+                .push((record.level(), message));
         } else if message.contains("dropped, dispatch") {
             self.dropped_requests.lock().expect("dropped-request record store").push(message);
         } else if message.contains("can't create data packet") {
@@ -244,6 +255,20 @@ fn shared_instance_records_for(transport_name: &str) -> Vec<(log::Level, String)
         .shared_instance
         .lock()
         .expect("shared-instance record store")
+        .iter()
+        .filter(|(_, record)| record.contains(&needle))
+        .cloned()
+        .collect()
+}
+
+/// The interface discovery worker records a transport named `transport_name` emitted so
+/// far, oldest first, with their levels.
+fn discovery_worker_records_for(transport_name: &str) -> Vec<(log::Level, String)> {
+    let needle = format!("tp({transport_name})");
+    TEST_LOG
+        .discovery_worker
+        .lock()
+        .expect("discovery worker record store")
         .iter()
         .filter(|(_, record)| record.contains(&needle))
         .cloned()

@@ -1465,6 +1465,61 @@ against replies captured from real rnsd 1.6.2 and 1.5.2 with
 `tools/scripts/capture_rnsd_rpc_replies.py`, each holding one blocked and
 one unblocked destination.
 
+## Interface discovery
+
+`Transport::start_interface_discovery(options)` stores the interface
+discovery announces the transport accepts, the receive side of Python's
+`Transport.discover_interfaces` (`RNS/Transport.py:755-757`) and
+`InterfaceAnnounceHandler` (`RNS/Discovery.py:259-479`); the cites in this
+section resolve against RNS 1.6.2, commit `88bbf939`. Nothing is connected
+to: the records are for the application to read, with
+`InterfaceDiscoveryStore::list` and the auto-connect planners in
+`discovery::lifecycle`. The options and errors live in
+`rns_transport::discovery::worker`: start with
+`DiscoveryClientOptions::default()`, adjust it with the builder methods
+below, and pass it to `start_interface_discovery`.
+
+The worker reads the transport's announce stream and handles one announce
+at a time. It keeps an announce of `rnstransport.discovery.interface` that
+is not a path response (`RNS/Discovery.py:264`, `RNS/Transport.py:2904-2906`),
+came from at most `PATHFINDER_M - 1` hops (`RNS/Discovery.py:297`), came
+from an allowed source, and carries a discovery stamp at the required value
+over the unexpanded workblock or the 20-round one older announcers use
+(`RNS/Discovery.py:328-338`). Each one is written to
+`<root>/discovery/interfaces/<discovery hash>` (`RNS/Discovery.py:520`) as
+`InterfaceDiscoveryStore::observe` does. A dropped announce is logged at
+debug with the short source hash and the reason; a record the store cannot
+write is logged at warn.
+
+`DiscoveryClientOptions`:
+
+- `with_required_value`: the stamp value an announce must reach, default 16
+  (`InterfaceAnnouncer.DEFAULT_STAMP_VALUE`, `RNS/Discovery.py:77`). 0, NaN
+  and infinities map to 16, as Python maps 0 (`RNS/Discovery.py:506`).
+- `with_sources`: the network identity hashes allowed to publish; empty, the
+  default, allows any (`interface_discovery_sources`,
+  `RNS/Discovery.py:284-285`).
+- `with_storage_path`: the Reticulum storage root, with the meaning of
+  `TransportConfig::set_storage_path`; without it the transport's root is
+  used, and with neither the start fails with `NoStoragePath`. The start
+  creates `<root>/discovery/interfaces` (`RNS/Discovery.py:521`) and fails
+  with `Storage` if it cannot.
+
+An encrypted announce (`RNS/Discovery.py:313-317`) is decrypted with the
+transport's network identity (`Transport::set_network_identity`), read when
+the announce arrives, so one set after the start applies to later
+announces. Without a network identity an encrypted announce is dropped.
+
+One worker runs at a time. A second start returns
+`DiscoveryStartError::AlreadyRunning` and the running worker keeps its
+options; to change them, call `stop_interface_discovery` and start again.
+`stop_interface_discovery` cancels the worker, waits up to 5 s for it, an
+announce being written included, and returns whether one was started.
+`Transport::stop` does the same within its budget, and a start afterwards
+returns `TransportStopped`. Dropping the transport cancels the worker,
+which ends at its next announce wait. A worker that panics is logged at
+warn by the next start or stop; it does not stop the transport.
+
 ## Stamp policy
 
 `rns_transport::stamp::StampPolicy` holds the stamp settings of Python
@@ -2165,6 +2220,30 @@ parity ledger; the `docs/status/*` matrices are not updated per fork task.
   keyed by the hash of the packed interface fields and sends it again
   (`InterfaceAnnouncer.stamp_cache`, `RNS/Discovery.py:242-245`, at RNS
   1.6.2, commit `88bbf939`).
+- `Transport::start_interface_discovery` validates discovery announces one
+  after another off the transport's announce stream, so a burst waits its
+  turn, and when the worker falls more than 1024 announces behind the
+  oldest are skipped with a warning. Python drops a discovery announce that
+  arrives while another stamp is being validated (`validation_lock`,
+  `RNS/Discovery.py:319-321`)
+  and keeps no queue. Python also caches every validated payload by full
+  hash and skips a repeat, valid or not (`RNS/Discovery.py:301-312`,
+  `:340-345`); the worker keeps no such cache and validates each announce
+  the transport accepts (at RNS 1.6.2, commit `88bbf939`).
+- Interface discovery has a fork-only lifecycle. Python starts it once with
+  `Transport.discover_interfaces`, which does nothing when it is already
+  running (`RNS/Transport.py:755-757`), never stops it, and stores under
+  `Reticulum.storagepath` (`RNS/Discovery.py:520`). Here
+  `stop_interface_discovery` and `Transport::stop` end it, a second
+  `start_interface_discovery` returns `DiscoveryStartError::AlreadyRunning`,
+  and the storage root can be set per start (at RNS 1.6.2, commit
+  `88bbf939`).
+- `start_interface_discovery` does not ask a shared instance to forward
+  discovery announces: Python calls
+  `wants_destination_type("rnstransport.discovery.interface")` when it
+  starts (`RNS/Discovery.py:524`, at RNS 1.6.2, commit `88bbf939`), and the
+  crate has no such request, so a client attached to a shared instance only
+  sees the discovery announces the instance passes on anyway.
 
 Not divergences:
 

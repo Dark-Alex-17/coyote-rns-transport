@@ -4710,6 +4710,76 @@
         "impl_name": "RNS",
         "version": "1.6.2"
       }
+    },
+    "announce_packets": {
+      "app_name": "rnstransport",
+      "aspects": [
+        "discovery",
+        "interface"
+      ],
+      "network_identity_private_key": "4ce6a756ffe78c57bc73662f04e590bde7f6fc93da609e14add9b00865e77f2a78a114d51486d486472088c3719de9107c64443b40795af28040a0840f078f1a",
+      "network_identity_hash": "9fcd82f349754fbd737ca8789f2351c2",
+      "destination_hash": "16dc40ed542fe4dd2cb360c8afaac33b",
+      "name_hash": "55aa39e85c3e045e9cb1",
+      "stamp": "07e0566cf1f9000000000025a8fd",
+      "stamp_value": 25.01953125,
+      "required_value": 16,
+      "cases": [
+        {
+          "name": "plain",
+          "encrypted": false,
+          "raw": "010016dc40ed542fe4dd2cb360c8afaac33b00c32a6800c179c6590fe9aea0f207ce7b047859f71b1190004e19d8705696bd5e71d216ae9321d00197bbe7069f36d3d5cbd06fe2934e10a0acf26622642b2d6655aa39e85c3e045e9cb1c00e7afeb7006933c3bb28fdd46ce3703a7aa8a4a2a3251c4e6a954eacf2e7193a382f01b213127d29e896ce2d0f2d93a65833dfd14ff4384d5cb346f8cffae89fa50b784e329137800c008d00b14261636b626f6e65496e7465726661636501c3ccfec410405a6b6b7ec0166692a1a65b50425d3fccfda3524e53ccfca5312e362e32ccfbcb4037800000000000ccfacb402f9a0000000000ccffb5726e73313620766563746f72206261636b626f6e6503cb404640000000000004cbc04fc0000000000005cb402800000000000002ad72656c61792e6578616d706c6506cd1092a80108f5dc48f1cad4bee687119ee9707d4dfb5c65a65e00000000000000304dc10007e0566cf1f9000000000025a8fd800c",
+          "app_data": "008d00b14261636b626f6e65496e7465726661636501c3ccfec410405a6b6b7ec0166692a1a65b50425d3fccfda3524e53ccfca5312e362e32ccfbcb4037800000000000ccfacb402f9a0000000000ccffb5726e73313620766563746f72206261636b626f6e6503cb404640000000000004cbc04fc0000000000005cb402800000000000002ad72656c61792e6578616d706c6506cd1092a80108f5dc48f1cad4bee687119ee9707d4dfb5c65a65e00000000000000304d",
+          "python_validate_announce": true,
+          "record": {
+            "type": "BackboneInterface",
+            "transport": true,
+            "name": "rns16 vector backbone",
+            "value": 16.2421875,
+            "transport_id": "405a6b6b7ec0166692a1a65b50425d3f",
+            "network_id": "9fcd82f349754fbd737ca8789f2351c2",
+            "dst_cost": 23.5,
+            "pr_cost": 15.80078125,
+            "hops": 1,
+            "latitude": 44.5,
+            "longitude": -63.5,
+            "height": 12.0,
+            "reachable_on": "relay.example",
+            "port": 4242,
+            "impl_name": "RNS",
+            "version": "1.6.2",
+            "discovery_hash": "dacb9cb4a50c749bc68d3e5719d7bebfd6519fe98f88449733c7a6b3da40c6b8",
+            "stamp": "a80108f5dc48f1cad4bee687119ee9707d4dfb5c65a65e00000000000000304d"
+          }
+        },
+        {
+          "name": "encrypted",
+          "encrypted": true,
+          "raw": "010016dc40ed542fe4dd2cb360c8afaac33b00c32a6800c179c6590fe9aea0f207ce7b047859f71b1190004e19d8705696bd5e71d216ae9321d00197bbe7069f36d3d5cbd06fe2934e10a0acf26622642b2d6655aa39e85c3e045e9cb1c78b76e066006933c3bb9b45e6de4a34857c28d7af245382f91eb79e7edcee9a6c60dd6415d018fc03d831d9856500618e34bf2fcf39ba93bb5396793d0251c222bff4c80413d20d120e02d162495df18624c8fc76054f7f4c8f411c70b3fa1dd022ef85deddd9e4e06f6fc933e13312fc5d8ec49285fe05ec2fad3111d999d015a188f26a882cb39560a12bcdaf490e9e2c63676f885d61d4cc613d98165adfd6e085151753f998866a142e51b9bb47c9ca51d0dcd61cc3da0fda958c40fc2ec577dfd134d2d19ec15d4445d2162f2ac85ece9bc55206385d4416f2d680ae1cb3dd83bab3fa557c6cdfbb78543fad5d62903095a2a014e1fabc3a787f4d6e06ab5fe9871b636faa26e1d419e0fb04c7f5877fc5c18eeecdc4f64db8cb8aaf176e324065d132b56bbaccb3b3279a2d588fa12c8d132bff18b81d417d5bc67975fed86376009a1b864d26fdfb0b3a3372a792b9360745a7f9574a54c10007e0566cf1f9000000000025a8fd800c",
+          "app_data": "02d162495df18624c8fc76054f7f4c8f411c70b3fa1dd022ef85deddd9e4e06f6fc933e13312fc5d8ec49285fe05ec2fad3111d999d015a188f26a882cb39560a12bcdaf490e9e2c63676f885d61d4cc613d98165adfd6e085151753f998866a142e51b9bb47c9ca51d0dcd61cc3da0fda958c40fc2ec577dfd134d2d19ec15d4445d2162f2ac85ece9bc55206385d4416f2d680ae1cb3dd83bab3fa557c6cdfbb78543fad5d62903095a2a014e1fabc3a787f4d6e06ab5fe9871b636faa26e1d419e0fb04c7f5877fc5c18eeecdc4f64db8cb8aaf176e324065d132b56bbaccb3b3279a2d588fa12c8d132bff18b81d417d5bc67975fed86376009a1b864d26fdfb0b3a3372a792b9360745a7f9574a54",
+          "python_validate_announce": true,
+          "record": {
+            "type": "BackboneInterface",
+            "transport": true,
+            "name": "rns16 vector backbone",
+            "value": 16.2421875,
+            "transport_id": "405a6b6b7ec0166692a1a65b50425d3f",
+            "network_id": "9fcd82f349754fbd737ca8789f2351c2",
+            "dst_cost": 23.5,
+            "pr_cost": 15.80078125,
+            "hops": 1,
+            "latitude": 44.5,
+            "longitude": -63.5,
+            "height": 12.0,
+            "reachable_on": "relay.example",
+            "port": 4242,
+            "impl_name": "RNS",
+            "version": "1.6.2",
+            "discovery_hash": "dacb9cb4a50c749bc68d3e5719d7bebfd6519fe98f88449733c7a6b3da40c6b8",
+            "stamp": "a80108f5dc48f1cad4bee687119ee9707d4dfb5c65a65e00000000000000304d"
+          }
+        }
+      ]
     }
   },
   "resource_request": {

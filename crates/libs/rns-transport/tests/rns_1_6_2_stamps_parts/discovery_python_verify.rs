@@ -53,12 +53,19 @@ fn encoded(interface: &DiscoverableInterface) -> Vec<u8> {
     }
 }
 
-fn discovery_record(payload: &[u8], interface: &DiscoverableInterface) -> Value {
+/// The value of `payload`'s stamp over the workblock of `expand_rounds`.
+fn stamp_value(payload: &[u8], expand_rounds: u32) -> f64 {
+    let (packed, stamp) = payload[1..].split_at(payload.len() - 1 - STAMP_SIZE);
+    stamp::stamp_value(&stamp::stamp_workblock(&Sha256::digest(packed), expand_rounds), stamp)
+}
+
+fn discovery_record(payload: &[u8], interface: &DiscoverableInterface, value: f64) -> Value {
     json!({
         "kind": "discovery",
         "hex": hex::encode(payload),
         "params": {
             "required_value": DEFAULT_STAMP_VALUE,
+            "value": value,
             "name": interface.name,
             "transport_id": hex::encode(interface.transport_id),
             "dst_cost": stamp::quantize_cost(interface.destination_cost),
@@ -98,7 +105,9 @@ fn rust_discovery_announces_validate_in_pinned_python() {
     let records: Vec<_> = interfaces
         .iter()
         .zip(&payloads)
-        .map(|(interface, payload)| discovery_record(payload, interface))
+        .map(|(interface, payload)| {
+            discovery_record(payload, interface, stamp_value(payload, WORKBLOCK_EXPAND_ROUNDS))
+        })
         .collect();
     let output = run_python_verify(
         &python_repo,
@@ -113,10 +122,23 @@ fn rust_discovery_announces_validate_in_pinned_python() {
     );
     println!("{}", String::from_utf8_lossy(&output.stdout).trim());
 
-    let legacy = legacy_stamped(&payloads[0]);
+    let misvalued = discovery_record(
+        &payloads[0],
+        &interfaces[0],
+        stamp_value(&payloads[0], WORKBLOCK_EXPAND_ROUNDS) + 1.0,
+    );
     let rejected = run_python_verify(
         &python_repo,
-        &[discovery_record(&legacy, &interfaces[0])],
+        &[misvalued],
+        "rust_discovery_announces_validate_in_pinned_python_misvalued",
+    );
+    assert!(!rejected.status.success(), "the verifier accepted a record with the wrong value");
+
+    let legacy = legacy_stamped(&payloads[0]);
+    let legacy_value = stamp_value(&legacy, WORKBLOCK_EXPAND_ROUNDS_LEGACY);
+    let rejected = run_python_verify(
+        &python_repo,
+        &[discovery_record(&legacy, &interfaces[0], legacy_value)],
         "rust_discovery_announces_validate_in_pinned_python_rejects",
     );
     assert!(!rejected.status.success(), "the verifier accepted a 20-round discovery stamp");

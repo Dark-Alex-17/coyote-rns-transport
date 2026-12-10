@@ -30,7 +30,7 @@ per fork task.
 
 Every file changed since the `0.18.5` release and the patch each change
 belongs to. Patch ids: R1 is ci macos runner, R2 is stamp math,
-R3 is stamp grinder, R4 is stamp policy, R5 is announce receive, R6 is announce emit, R7 is announce emit transport, R8 is connect cancel test, R9 is stamp persistence, R10 is stamped path requests, R11 is stamped link requests, R12 is resource 1.6 deltas, R13 is rpc additive fields, R14 is request timestamp interop, R15 is rpc rate table, R16 is python 1.6 reference pin, R17 is discovery 1.6 format. The `ci macos runner` patch is fork commits
+R3 is stamp grinder, R4 is stamp policy, R5 is announce receive, R6 is announce emit, R7 is announce emit transport, R8 is connect cancel test, R9 is stamp persistence, R10 is stamped path requests, R11 is stamped link requests, R12 is resource 1.6 deltas, R13 is rpc additive fields, R14 is request timestamp interop, R15 is rpc rate table, R16 is python 1.6 reference pin, R17 is discovery 1.6 format, R18 is discovery receive worker. The `ci macos runner` patch is fork commits
 `2e1cd507`, `2fd17928` and `6cc8c6e3`. The `stamp math` patch is fork
 commits `d4cfa857`, `f3e5e1e1`, `06da6014` and `9287dd1b`. The `stamp
 grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
@@ -85,13 +85,13 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/lxmf-runtime/examples/in_process_sdk_benchmark.rs` | stamp policy |
 | `crates/libs/lxmf-runtime/src/tests.rs` | stamp policy |
 | `crates/libs/lxmf-runtime/src/tests_link_delivery.rs` | stamp policy |
-| `crates/libs/rns-transport/CHANGELOG.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table, python 1.6 reference pin, discovery 1.6 format |
+| `crates/libs/rns-transport/CHANGELOG.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table, python 1.6 reference pin, discovery 1.6 format, discovery receive worker |
 | `crates/libs/rns-transport/Cargo.toml` | stamp policy |
-| `crates/libs/rns-transport/README.md` | stamp policy, announce receive, announce emit, announce emit transport, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table, discovery 1.6 format |
+| `crates/libs/rns-transport/README.md` | stamp policy, announce receive, announce emit, announce emit transport, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table, discovery 1.6 format, discovery receive worker |
 | `crates/libs/rns-transport/benches/link_hotpaths.rs` | resource 1.6 deltas |
 | `crates/libs/rns-transport/fuzz/Cargo.toml` | announce receive, stamped path requests, resource 1.6 deltas, discovery 1.6 format |
 | `crates/libs/rns-transport/fuzz/fuzz_targets/announce_stamp_ext_decode.rs` | announce receive |
-| `crates/libs/rns-transport/fuzz/fuzz_targets/discovery_announce_decode.rs` | discovery 1.6 format |
+| `crates/libs/rns-transport/fuzz/fuzz_targets/discovery_announce_decode.rs` | discovery 1.6 format, discovery receive worker |
 | `crates/libs/rns-transport/fuzz/fuzz_targets/path_request_stamp_ext_decode.rs` | stamped path requests |
 | `crates/libs/rns-transport/fuzz/fuzz_targets/resource_request_decode.rs` | resource 1.6 deltas |
 | `crates/libs/rns-transport/src/destination.rs` | announce receive, announce emit |
@@ -110,14 +110,17 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/destination_parts/destination.rs` | announce emit |
 | `crates/libs/rns-transport/src/destination_parts/module_core.rs` | announce receive, announce emit |
 | `crates/libs/rns-transport/src/destination_parts/module_prelude.rs` | announce receive, announce emit |
-| `crates/libs/rns-transport/src/discovery.rs` | discovery 1.6 format |
+| `crates/libs/rns-transport/src/discovery.rs` | discovery 1.6 format, discovery receive worker |
 | `crates/libs/rns-transport/src/discovery/announce.rs` | stamp math, discovery 1.6 format |
-| `crates/libs/rns-transport/src/discovery/announce_parts/fields.rs` | discovery 1.6 format |
+| `crates/libs/rns-transport/src/discovery/announce_parts/fields.rs` | discovery 1.6 format, discovery receive worker |
 | `crates/libs/rns-transport/src/discovery/announce_parts/stamp_check.rs` | discovery 1.6 format |
-| `crates/libs/rns-transport/src/discovery/announce_parts/wire.rs` | discovery 1.6 format |
-| `crates/libs/rns-transport/src/discovery/announce_tests.rs` | stamp math, discovery 1.6 format |
+| `crates/libs/rns-transport/src/discovery/announce_parts/wire.rs` | discovery 1.6 format, discovery receive worker |
+| `crates/libs/rns-transport/src/discovery/announce_tests.rs` | stamp math, discovery 1.6 format, discovery receive worker |
 | `crates/libs/rns-transport/src/discovery/lifecycle.rs` | discovery 1.6 format |
 | `crates/libs/rns-transport/src/discovery/lifecycle_tests.rs` | discovery 1.6 format |
+| `crates/libs/rns-transport/src/discovery/worker.rs` | discovery receive worker |
+| `crates/libs/rns-transport/src/discovery/worker_parts/process.rs` | discovery receive worker |
+| `crates/libs/rns-transport/src/discovery/worker_parts/tests.rs` | discovery receive worker |
 | `crates/libs/rns-transport/src/error.rs` | announce emit, announce emit transport, stamped link requests |
 | `crates/libs/rns-transport/src/iface_parts/interfacemanager_send.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/lib.rs` | stamp math |
@@ -168,7 +171,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/transport/announce_parts/retransmit.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/announce_parts/stamp_admission.rs` | announce receive |
 | `crates/libs/rns-transport/src/transport/config.rs` | stamp policy, announce receive, announce emit transport, stamp persistence, stamped path requests, stamped link requests |
-| `crates/libs/rns-transport/src/transport/core.rs` | announce receive, announce emit transport, stamp persistence, stamped path requests, stamped link requests |
+| `crates/libs/rns-transport/src/transport/core.rs` | announce receive, announce emit transport, stamp persistence, stamped path requests, stamped link requests, discovery receive worker |
 | `crates/libs/rns-transport/src/transport/core_parts/announce_send.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/handler.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/transport/handler_parts/path_request.rs` | stamped path requests |
@@ -179,7 +182,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/transport/jobs_parts/link_table_cleanup.rs` | announce receive |
 | `crates/libs/rns-transport/src/transport/jobs_parts/stamped_path_requests.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/transport/jobs_parts/tests.rs` | stamped path requests |
-| `crates/libs/rns-transport/src/transport/lifecycle.rs` | announce emit transport |
+| `crates/libs/rns-transport/src/transport/lifecycle.rs` | announce emit transport, discovery receive worker |
 | `crates/libs/rns-transport/src/transport/link_stamp.rs` | stamped link requests |
 | `crates/libs/rns-transport/src/transport/link_stamp_parts/probe.rs` | stamped link requests |
 | `crates/libs/rns-transport/src/transport/link_stamp_parts/tests.rs` | stamped link requests |
@@ -192,7 +195,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/transport/links_parts/transport_sections/shared_instance_announce.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/links_parts/transport_sections/shared_instance_reconnect.rs` | announce receive, announce emit transport |
 | `crates/libs/rns-transport/src/transport/mod.rs` | stamp policy, announce receive, announce emit transport, stamped path requests, stamped link requests |
-| `crates/libs/rns-transport/src/transport/mod_parts/transport.rs` | announce emit transport, stamped link requests |
+| `crates/libs/rns-transport/src/transport/mod_parts/transport.rs` | announce emit transport, stamped link requests, discovery receive worker |
 | `crates/libs/rns-transport/src/transport/path.rs` | announce emit, stamped link requests |
 | `crates/libs/rns-transport/src/transport/path_parts/link_request_stamp.rs` | stamped link requests |
 | `crates/libs/rns-transport/src/transport/path_parts/local_path_response.rs` | announce emit, announce emit transport |
@@ -205,6 +208,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/transport/path_requests_parts/stamp_ingress_tests.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/transport/path_requests_parts/stamped_queue.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/transport/reticulum_announce_cache.rs` | announce receive |
+| `crates/libs/rns-transport/src/transport/runtime_management.rs` | discovery receive worker |
 | `crates/libs/rns-transport/src/transport/shared_instance_rpc.rs` | rpc additive fields, rpc rate table |
 | `crates/libs/rns-transport/src/transport/shared_instance_rpc/decode.rs` | rpc additive fields, rpc rate table |
 | `crates/libs/rns-transport/src/transport/shared_instance_rpc/framing.rs` | rpc rate table |
@@ -217,7 +221,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/transport/shared_instance_rpc/tests/mod.rs` | rpc additive fields, rpc rate table |
 | `crates/libs/rns-transport/src/transport/shared_instance_rpc/tests/paths.rs` | rpc additive fields, rpc rate table |
 | `crates/libs/rns-transport/src/transport/shared_instance_rpc/tests/rate_table.rs` | rpc rate table |
-| `crates/libs/rns-transport/src/transport/tests.rs` | announce receive, announce emit, announce emit transport, stamp persistence, stamped path requests, stamped link requests, rpc additive fields, request timestamp interop |
+| `crates/libs/rns-transport/src/transport/tests.rs` | announce receive, announce emit, announce emit transport, stamp persistence, stamped path requests, stamped link requests, rpc additive fields, request timestamp interop, discovery receive worker |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_app_data_budget.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_adversary.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_seam.rs` | announce emit transport |
@@ -229,6 +233,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_throttle.rs` | announce emit transport, stamped path requests |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_transport.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_stamp_enforcement.rs` | announce receive, announce emit transport, request timestamp interop |
+| `crates/libs/rns-transport/src/transport/tests_parts/interface_discovery_worker.rs` | discovery receive worker |
 | `crates/libs/rns-transport/src/transport/tests_parts/link_request_stamp_ingress.rs` | stamped link requests, request timestamp interop |
 | `crates/libs/rns-transport/src/transport/tests_parts/link_request_stamped_emit.rs` | stamped link requests |
 | `crates/libs/rns-transport/src/transport/tests_parts/link_request_stamped_race.rs` | stamped link requests |
@@ -242,7 +247,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/src/transport/tests_parts/roaming_path_response_suppression.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/transport/tests_parts/send_packet_outcome_and_resource_request_responses.rs` | resource 1.6 deltas |
 | `crates/libs/rns-transport/src/transport/tests_parts/tcp_connect_cancel.rs` | connect cancel test |
-| `crates/libs/rns-transport/src/transport/tests_parts/test_logger.rs` | rpc additive fields |
+| `crates/libs/rns-transport/src/transport/tests_parts/test_logger.rs` | rpc additive fields, discovery receive worker |
 | `crates/libs/rns-transport/src/transport/tests_parts/two_transport_loopback_lifecycle.rs` | announce emit |
 | `crates/libs/rns-transport/src/transport/tests_parts/two_transport_loopback_lifecycle_probe.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/tests_parts/two_transport_loopback_requests_int_requested_at.rs` | request timestamp interop |
@@ -277,7 +282,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_transport.rs` | announce emit transport |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_usage_probe.rs` | announce emit |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_receive.rs` | announce receive, announce emit |
-| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/discovery_python_verify.rs` | discovery 1.6 format |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/discovery_python_verify.rs` | discovery 1.6 format, discovery receive worker |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/grinder.rs` | stamp grinder |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/link_request_python_verify.rs` | stamped link requests |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/path_request_ingress.rs` | stamped path requests |
@@ -301,18 +306,18 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 | `crates/libs/rns-transport/tests/support/client_transport.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/support/every_rpc_error.rs` | rpc rate table |
 | `crates/libs/rns-transport/tests/support/tcp_server_on.rs` | stamp policy |
-| `crates/libs/test-support/fixtures/rns_1_6_2_stamps.json` | stamp math, announce receive, stamped path requests, request timestamp interop |
+| `crates/libs/test-support/fixtures/rns_1_6_2_stamps.json` | stamp math, announce receive, stamped path requests, request timestamp interop, discovery receive worker |
 | `crates/libs/test-support/fixtures/rnsd_rpc_1_5_2.json` | rpc additive fields, rpc rate table |
 | `crates/libs/test-support/fixtures/rnsd_rpc_1_5_2.msgpack` | rpc additive fields, rpc rate table |
 | `crates/libs/test-support/fixtures/rnsd_rpc_1_6_2.json` | rpc additive fields, rpc rate table |
 | `crates/libs/test-support/fixtures/rnsd_rpc_1_6_2.msgpack` | rpc additive fields, rpc rate table |
-| `docs/fork/PATCHSET.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table, python 1.6 reference pin, discovery 1.6 format |
+| `docs/fork/PATCHSET.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table, python 1.6 reference pin, discovery 1.6 format, discovery receive worker |
 | `docs/runbooks/fuzzing-campaign.md` | announce receive, stamped path requests, resource 1.6 deltas |
 | `tools/interop/independent-implementations.toml` | python 1.6 reference pin |
 | `tools/scripts/capture_rnsd_rpc_replies.py` | rpc additive fields, rpc rate table |
 | `tools/scripts/check_python_reference_pins.py` | python 1.6 reference pin |
 | `tools/scripts/fuzz-campaign.sh` | announce receive, stamped path requests, resource 1.6 deltas |
-| `tools/scripts/generate_rns_1_6_2_stamp_vectors.py` | stamp math, announce receive, announce emit, stamp persistence, stamped path requests, stamped link requests, request timestamp interop, discovery 1.6 format |
+| `tools/scripts/generate_rns_1_6_2_stamp_vectors.py` | stamp math, announce receive, announce emit, stamp persistence, stamped path requests, stamped link requests, request timestamp interop, discovery 1.6 format, discovery receive worker |
 | `tools/scripts/python_reference_pins_rns16.py` | python 1.6 reference pin |
 | `tools/scripts/test_capture_rnsd_rpc_replies.py` | rpc rate table |
 | `xtask/src/main_parts/run_key_management_check.rs` | stamped path requests, resource 1.6 deltas |

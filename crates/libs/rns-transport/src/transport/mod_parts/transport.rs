@@ -26,4 +26,7 @@ pub struct Transport {
     /// The link request key grinds in flight, which `link` and `restart_link` share per
     /// destination.
     link_grinds: link_stamp::LinkGrinds,
+    /// The interface discovery worker [`Self::start_interface_discovery`] spawned, on a
+    /// child of `cancel`; [`Self::stop`] joins it.
+    discovery_worker: std::sync::Mutex<Option<crate::discovery::worker::DiscoveryWorker>>,
 }

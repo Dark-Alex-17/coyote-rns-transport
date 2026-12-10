@@ -35,6 +35,7 @@ pub(super) const CHANNEL: i64 = 0x0e;
 pub(super) const OPERATOR_LXMF_ADDRESS: i64 = 0xf0;
 
 const TRANSPORT_ID_LENGTH: usize = 16;
+const OPERATOR_LXMF_ADDRESS_LENGTH: usize = 16;
 
 pub(super) fn encode_interface(
     interface: &DiscoverableInterface,
@@ -164,9 +165,11 @@ pub(super) fn decode_interface(
         latitude: optional_f64(map, LATITUDE)?,
         longitude: optional_f64(map, LONGITUDE)?,
         height: optional_f64(map, HEIGHT)?,
-        operator_lxmf_address: optional_binary(map, OPERATOR_LXMF_ADDRESS)?.map(hex::encode),
+        operator_lxmf_address: operator_lxmf_address(map, network_id)?,
         reachable_on,
-        port: optional_u64(map, PORT)?.map(|port| port as u16),
+        port: optional_u64(map, PORT)?
+            .map(|port| u16::try_from(port).map_err(|_| DiscoveryAnnounceError::InvalidField(PORT)))
+            .transpose()?,
         ifac_netname: normalized_ifac(optional(map, IFAC_NETNAME).and_then(Value::as_str)),
         ifac_netkey: normalized_ifac(optional(map, IFAC_NETKEY).and_then(Value::as_str)),
         config_entry: None,
@@ -176,4 +179,23 @@ pub(super) fn decode_interface(
         status: Default::default(),
         status_code: 0,
     })
+}
+
+/// The operator address as hex, or `None` when it is absent or not 16 bytes long. Python
+/// keeps the record and drops only a wrong-length address (`RNS/Discovery.py:471-474`).
+fn operator_lxmf_address(
+    map: &[(Value, Value)],
+    network_id: &str,
+) -> Result<Option<String>, DiscoveryAnnounceError> {
+    let Some(address) = optional_binary(map, OPERATOR_LXMF_ADDRESS)? else {
+        return Ok(None);
+    };
+    if address.len() != OPERATOR_LXMF_ADDRESS_LENGTH {
+        log::debug!(
+            "discovery announce from network {network_id} carries a {}-byte operator LXMF address, ignored",
+            address.len()
+        );
+        return Ok(None);
+    }
+    Ok(Some(hex::encode(address)))
 }

@@ -460,18 +460,93 @@ class DeterministicStamper:
         return stamp, S.stamp_value(S.stamp_workblock(material, expand_rounds=expand_rounds), stamp)
 
 
-def discovery_vectors() -> dict:
-    import RNS
-    import RNS.Discovery as D
-
-    S = stamps_module()
+def discovery_interface(encrypt: bool):
     interface = type("BackboneInterface", (), {})()
     interface.__dict__.update({
         "discovery_stamp_value": None, "discovery_location": None, "destination_cost": 23.5, "pr_cost": 15.8,
         "discovery_name": "rns16 vector backbone", "discovery_latitude": 44.5, "discovery_longitude": -63.5,
         "discovery_height": 12.0, "discovery_lxmf_address": None, "reachable_on": "relay.example",
-        "bind_port": 4242, "kiss_framing": False, "discovery_publish_ifac": False, "discovery_encrypt": False,
+        "bind_port": 4242, "kiss_framing": False, "discovery_publish_ifac": False, "discovery_encrypt": encrypt,
     })
+    return interface
+
+
+def discovery_announce_packets(network_identity) -> dict:
+    """Full announces of the discovery destination as `InterfaceAnnouncer.job` emits them
+    (`RNS/Discovery.py:91-120`), announced by the network identity with its stamped ext
+    block (`RNS/Destination.py:366-375`), once plain and once encrypted for the network
+    identity (`RNS/Discovery.py:247-253`). The ephemeral key and IV of the encryption and
+    the random hash of each announce are seeded so `--check` reproduces them. Each case
+    carries the record `InterfaceAnnounceHandler` builds from the app data Python's
+    `validate_announce` hands it, with the network identity set for decryption."""
+    import RNS
+    import RNS.Discovery as D
+
+    S = stamps_module()
+    owner = types.SimpleNamespace(has_network_identity=lambda: True, network_identity=network_identity,
+                                  identity=network_identity, interfaces=[])
+    announcer = D.InterfaceAnnouncer(owner)
+    # The label of the unexpanded format, so the plain app data equals that payload.
+    announcer.stamper = DeterministicStamper("discovery-unexpanded")
+    destination = announcer.discovery_destination
+    material = destination.stamp_material()
+    stamp = grind(material, RNS.Transport.DESTINATION_VALUE, RNS.Identity.STAMPLENGTH, "discovery-announce")
+    destination.stamp, destination.stamp_value = stamp, S.stamp_value(material, stamp)
+    real_x25519 = RNS.Cryptography.X25519PrivateKey
+    ephemeral = real_x25519.from_private_bytes(hashlib.sha256(b"discovery-encrypt-ephemeral").digest())
+    iv = hashlib.sha256(b"discovery-encrypt-iv").digest()
+    cases = []
+    for name, encrypt in (("plain", False), ("encrypted", True)):
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(patched(RNS.Reticulum, "transport_enabled", staticmethod(lambda: True)))
+            stack.enter_context(patched(sys.modules["RNS.Identity"], "X25519PrivateKey", types.SimpleNamespace(
+                generate=lambda: ephemeral, from_private_bytes=real_x25519.from_private_bytes)))
+            stack.enter_context(patched(sys.modules["RNS.Cryptography.Token"], "os",
+                                        types.SimpleNamespace(urandom=lambda size: iv[:size])))
+            app_data = announcer.get_interface_announce_data(discovery_interface(encrypt))
+        random_blob = hashlib.sha256(f"discovery-announce-random-{name}".encode()).digest()
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(patched(sys.modules["RNS.Destination"], "time",
+                                        types.SimpleNamespace(time=lambda: ANNOUNCE_TIME)))
+            stack.enter_context(patched(RNS.Identity, "get_random_hash", staticmethod(lambda: random_blob)))
+            stack.enter_context(ratchets_not_stored())
+            packet = destination._announce(app_data=app_data, send=False)
+        packet.pack()
+        verdict, result = validate_received(packet.raw, enforced=True)
+        if verdict is not True or result is None:
+            raise ValueError(f"RNS.Identity rejected the {name} discovery announce")
+        received = []
+        handler = D.InterfaceAnnounceHandler(callback=received.append)
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(patched(RNS.Transport, "network_identity", network_identity))
+            stack.enter_context(patched(RNS.Reticulum, "interface_discovery_sources", staticmethod(lambda: [])))
+            stack.enter_context(patched(RNS.Transport, "hops_to", staticmethod(lambda destination_hash: 1)))
+            handler.received_announce(destination.hash, network_identity, result["app_data"])
+        if len(received) != 1:
+            raise ValueError(f"RNS.Discovery rejected the {name} discovery announce")
+        info = received[0]
+        record = {key: info[key] for key in ("type", "transport", "name", "value", "transport_id", "network_id",
+                                             "dst_cost", "pr_cost", "hops", "latitude", "longitude", "height",
+                                             "reachable_on", "port", "impl_name", "version")}
+        record["discovery_hash"] = info["discovery_hash"].hex()
+        record["stamp"] = info["stamp"].hex()
+        cases.append({"name": name, "encrypted": encrypt, "raw": packet.raw.hex(), "app_data": app_data.hex(),
+                      "python_validate_announce": verdict, "record": record})
+    return {
+        "app_name": D.APP_NAME, "aspects": ["discovery", "interface"],
+        "network_identity_private_key": network_identity.get_private_key().hex(),
+        "network_identity_hash": network_identity.hash.hex(), "destination_hash": destination.hash.hex(),
+        "name_hash": destination.name_hash.hex(), "stamp": stamp.hex(), "stamp_value": destination.stamp_value,
+        "required_value": handler.required_value, "cases": cases,
+    }
+
+
+def discovery_vectors() -> dict:
+    import RNS
+    import RNS.Discovery as D
+
+    S = stamps_module()
+    interface = discovery_interface(encrypt=False)
     network_identity = seeded_identity("discovery-network")
     formats = {}
     with contextlib.ExitStack() as stack:
@@ -501,7 +576,8 @@ def discovery_vectors() -> dict:
                              "dst_cost": info["dst_cost"], "pr_cost": info["pr_cost"],
                              "impl_name": info["impl_name"], "version": info["version"]}
     return {"required_value": handler.required_value,
-            "network_identity_hash": network_identity.hash.hex(), "formats": formats}
+            "network_identity_hash": network_identity.hash.hex(), "formats": formats,
+            "announce_packets": discovery_announce_packets(network_identity)}
 
 
 def resource_request_vector() -> dict:
@@ -677,7 +753,7 @@ def verify_discovery(record: dict) -> bool:
     """`InterfaceAnnounceHandler.received_announce` (`RNS/Discovery.py:282-479`) on the
     discovery announce payload at `params.required_value`, announced by the seeded
     `discovery-network` identity one hop away, which must hand exactly one record with the
-    name, transport id and costs in `params` to its callback. The stamp must also be valid
+    name, transport id, costs and stamp value in `params` to its callback. The stamp must also be valid
     over the unexpanded workblock (`RNS/Discovery.py:328-333`), so the legacy 20-round
     fallback (`:335-338`) cannot pass a stamp in the old format."""
     import RNS
@@ -697,6 +773,8 @@ def verify_discovery(record: dict) -> bool:
         return False
     info = received[0]
     if any(info[key] != params[key] for key in ("name", "transport_id", "dst_cost", "pr_cost")):
+        return False
+    if info["value"] != float(params["value"]):
         return False
     body = payload[1:]
     stamp, packed = body[-S.STAMP_SIZE:], body[:-S.STAMP_SIZE]

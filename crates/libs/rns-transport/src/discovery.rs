@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 
 pub mod announce;
 pub mod lifecycle;
+pub mod worker;
 
 pub const THRESHOLD_UNKNOWN_SECS: f64 = 24.0 * 60.0 * 60.0;
 pub const THRESHOLD_STALE_SECS: f64 = 3.0 * 24.0 * 60.0 * 60.0;
@@ -105,6 +106,14 @@ pub struct InterfaceDiscoveryStore {
 impl InterfaceDiscoveryStore {
     pub fn new(reticulum_storage_path: impl AsRef<Path>) -> Self {
         Self { directory: reticulum_storage_path.as_ref().join("discovery/interfaces") }
+    }
+
+    pub(crate) fn directory(&self) -> &Path {
+        &self.directory
+    }
+
+    pub(crate) fn ensure_directory(&self) -> io::Result<()> {
+        fs::create_dir_all(&self.directory)
     }
 
     pub fn observe(&self, mut info: DiscoveredInterface) -> io::Result<DiscoveredInterface> {

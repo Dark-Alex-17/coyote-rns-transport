@@ -51,7 +51,6 @@ pub(super) fn optional_binary(
             value.as_slice().map(ToOwned::to_owned).ok_or(DiscoveryAnnounceError::InvalidField(key))
         })
         .transpose()
-        .map(|value| value.filter(|bytes| bytes.len() == 16))
 }
 pub(super) fn string(map: &[(Value, Value)], key: i64) -> Result<String, DiscoveryAnnounceError> {
     value(map, key)?

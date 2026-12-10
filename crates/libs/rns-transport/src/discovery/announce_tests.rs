@@ -102,6 +102,14 @@ fn pinned_python_unexpanded_discovery_payload_decodes_with_its_fractional_value(
     assert_eq!(decoded.name, format["name"].as_str().expect("name"));
     assert_eq!(decoded.impl_name.as_deref(), format["impl_name"].as_str());
     assert_eq!(decoded.version.as_deref(), format["version"].as_str());
+
+    let info_hash = hex::decode(format["info_hash"].as_str().expect("info_hash")).expect("hex");
+    let stamp = hex::decode(format["stamp"].as_str().expect("stamp")).expect("stamp hex");
+    let legacy = stamp_workblock(&info_hash, WORKBLOCK_EXPAND_ROUNDS_LEGACY);
+    assert!(
+        !stamp_valid(&stamp, required, &legacy),
+        "the unexpanded stamp must not also pass over the legacy workblock"
+    );
 }
 
 #[test]
@@ -345,6 +353,23 @@ fn rns_1_5_wrong_length_operator_address_is_ignored_like_python() {
     let record = decode_packed(&malformed_optional)
         .expect("wrong-length optional address must not invalidate the announce");
     assert_eq!(record.operator_lxmf_address, None);
+}
+
+#[test]
+fn decode_refuses_a_port_above_u16_instead_of_wrapping() {
+    let fields = packed_fields(&backbone());
+    let decoded = decode_packed(&with_field(fields.clone(), PORT, Some(Value::from(65_535))))
+        .expect("the largest port");
+    assert_eq!(decoded.port, Some(65_535));
+    for port in [65_536_u64, 65_536 + 4242, u64::MAX] {
+        assert!(
+            matches!(
+                decode_packed(&with_field(fields.clone(), PORT, Some(Value::from(port)))),
+                Err(DiscoveryAnnounceError::InvalidField(PORT))
+            ),
+            "port {port}"
+        );
+    }
 }
 
 #[test]

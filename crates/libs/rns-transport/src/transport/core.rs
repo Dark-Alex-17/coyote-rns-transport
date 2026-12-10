@@ -207,6 +207,7 @@ impl Transport {
             shared_instance_tasks: Arc::new(std::sync::Mutex::new(tokio::task::JoinSet::new())),
             announce_emitter,
             link_grinds: Default::default(),
+            discovery_worker: std::sync::Mutex::new(None),
         }
     }
 

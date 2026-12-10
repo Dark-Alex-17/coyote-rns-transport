@@ -1029,6 +1029,41 @@ Removed) bullet of its own, marked as such.
   record must carry a 32-character hex transport id. Pinned by
   `discovery/announce_tests.rs` (truncated and corrupted payloads decode
   without a panic).
+- `Transport::start_interface_discovery(options)` and
+  `Transport::stop_interface_discovery()`, the receive side of interface
+  discovery (`Transport.discover_interfaces`, `RNS/Transport.py:755-757`,
+  `InterfaceAnnounceHandler`, `RNS/Discovery.py:259-479`,
+  `discovery/worker.rs`, `transport/runtime_management.rs`). A worker on the
+  transport's announce stream decodes each accepted
+  `rnstransport.discovery.interface` announce, decrypting it with the
+  network identity set at the time, checks source, hops and stamp value, and
+  writes the record to `<root>/discovery/interfaces`; it connects to
+  nothing. Path responses are skipped. Options are the new
+  `discovery::worker::DiscoveryClientOptions` (required value, default 16,
+  with 0 and non-finite values mapped to it; allowed sources; storage root,
+  default the `TransportConfig` one). Start errors are the new
+  `#[non_exhaustive]` `discovery::worker::DiscoveryStartError`:
+  `AlreadyRunning` while a worker runs, `TransportStopped` after
+  `Transport::stop`, `NoStoragePath` and `Storage`. `stop_interface_discovery`
+  returns whether a worker was started and joins it; `Transport::stop` joins
+  it within its budget and dropping the transport ends it. Pinned by
+  `transport/tests_parts/interface_discovery_worker.rs`
+  (`python_discovery_announce_from_an_interface_is_stored_like_python`,
+  `encrypted_python_discovery_announce_is_decrypted_with_the_network_identity`,
+  `a_network_identity_set_after_start_decrypts_later_announces`,
+  `encrypted_announce_without_a_network_identity_is_dropped_and_logged`,
+  `announces_of_another_aspect_are_ignored`,
+  `a_source_outside_the_allowed_sources_is_dropped`,
+  `an_announce_below_the_required_value_is_dropped`,
+  `malformed_discovery_app_data_is_dropped_and_logged`,
+  `path_responses_are_not_stored`, `discovery_is_off_until_started`,
+  `stop_interface_discovery_joins_the_worker_and_stores_nothing_more`,
+  `transport_stop_ends_the_worker_and_refuses_a_later_start`,
+  `a_second_start_is_refused_and_the_first_options_stay_in_force`,
+  `dropping_the_transport_ends_the_worker`,
+  `start_needs_a_storage_root_and_the_options_root_wins`,
+  `a_lagged_announce_stream_is_warned_and_the_worker_continues`) and
+  `discovery/worker_parts/tests.rs`.
 
 ### Changed
 
@@ -1268,6 +1303,34 @@ Removed) bullet of its own, marked as such.
   feeds it Backbone, TCP server and RNode announces encoded at the default
   cost 16, which pass, and the Backbone one stamped over the 20-round
   workblock, which fails. Pinned by
+  `rns_1_6_2_stamps_parts/discovery_python_verify.rs`.
+- `discovery::announce::decode_announce` refuses a port above 65535 with
+  `DiscoveryAnnounceError::InvalidField(0x06)` instead of truncating it to
+  16 bits (`discovery/announce_parts/wire.rs`). Pinned by
+  `discovery/announce_tests.rs`
+  (`decode_refuses_a_port_above_u16_instead_of_wrapping`).
+- `discovery::announce::decode_announce` still keeps a record whose operator
+  LXMF address is not 16 bytes and drops only the address, as Python 1.6.2
+  does (`RNS/Discovery.py:471-474`), and now logs the dropped address at
+  debug (`discovery/announce_parts/wire.rs`). Pinned by
+  `discovery/announce_tests.rs`
+  (`rns_1_5_wrong_length_operator_address_is_ignored_like_python`).
+- Test-only, no library change: the RNS 1.6.2 stamp vector fixture gains
+  `discovery.announce_packets`, a plain and a network-encrypted full
+  announce of `rnstransport.discovery.interface` from the seeded
+  `discovery-network` identity as `InterfaceAnnouncer` emits them, stamped
+  ext block included, with the record Python's handler stores from each;
+  the generator seeds the encryption's ephemeral key and IV and each
+  announce's random hash. The `discovery` verify kind also compares the
+  record's stamp value with `params.value`. The fuzz target
+  `discovery_announce_decode` also mutates the fixture's unexpanded and
+  legacy payloads with the input, decodes through a failing decryptor and
+  with matching and non-matching allowed sources, and requires an accepted
+  value to be finite and at least the required value. Pinned by
+  `discovery/announce_tests.rs`
+  (`pinned_python_unexpanded_discovery_payload_decodes_with_its_fractional_value`,
+  which also holds the unexpanded stamp invalid over the 20-round workblock),
+  `transport/tests_parts/interface_discovery_worker.rs` and
   `rns_1_6_2_stamps_parts/discovery_python_verify.rs`.
 
 ## 0.18.5 - 2026-11-23

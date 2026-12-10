@@ -693,7 +693,7 @@ def verify_discovery(record: dict) -> bool:
         stack.enter_context(patched(RNS.Reticulum, "interface_discovery_sources", staticmethod(lambda: [])))
         stack.enter_context(patched(RNS.Transport, "hops_to", staticmethod(lambda destination_hash: 1)))
         handler.received_announce(bytes(16), seeded_identity("discovery-network"), payload)
-    if len(received) != 1 or received[0] is None:
+    if len(received) != 1:
         return False
     info = received[0]
     if any(info[key] != params[key] for key in ("name", "transport_id", "dst_cost", "pr_cost")):

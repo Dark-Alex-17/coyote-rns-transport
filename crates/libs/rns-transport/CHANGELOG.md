@@ -1519,6 +1519,11 @@ Removed) bullet of its own, marked as such.
   `discovery.formats.<name>.payload` with `serde_json`, now a direct
   dependency of the fuzz crate, where it split the fixture text on quotes
   (`fuzz/fuzz_targets/discovery_announce_decode.rs`).
+- Test-only, no library change: a `rate_table` reply frame of length zero
+  stays `RpcError::Decode`, a malformed reply rather than an absent one,
+  where a close before any reply byte is `RpcError::NotServed`
+  (`transport/shared_instance_rpc.rs`). Pinned by
+  `transport/shared_instance_rpc/tests/rate_table.rs`.
 
 ## 0.18.5 - 2026-11-23
 

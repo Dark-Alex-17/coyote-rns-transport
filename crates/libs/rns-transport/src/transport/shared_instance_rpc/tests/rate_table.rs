@@ -200,6 +200,22 @@ async fn rate_table_keeps_decode_for_a_bad_entry_and_io_for_a_cut_reply() {
     server.finish().await;
 }
 
+/// A zero-length reply frame is a malformed reply, not an absent one, so it
+/// stays a decode error rather than [`RpcError::NotServed`].
+#[tokio::test]
+async fn rate_table_with_a_zero_length_reply_frame_is_decode() {
+    let server = MockServer::spawn(Script::Exchange {
+        form: ServerForm::Modern(Digest::Sha256),
+        key: key().as_bytes().to_vec(),
+        answer: Answer::Correct,
+        reply: Reply::Frame(Vec::new()),
+    })
+    .await;
+    let result = rate_table(&endpoint(&server), &key(), WAIT).await;
+    assert!(matches!(result, Err(RpcError::Decode(_))), "{result:?}");
+    assert_eq!(request(&server.finish().await), RATE_TABLE_REQUEST);
+}
+
 #[tokio::test]
 async fn rate_table_outrunning_its_budget_is_timeout() {
     let server = MockServer::spawn(Script::Silent).await;

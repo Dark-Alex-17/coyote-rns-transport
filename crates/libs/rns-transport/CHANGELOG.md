@@ -21,10 +21,10 @@ Removed) bullet of its own, marked as such.
   visible on the wire: on a link with a link MDU below 431 (an interface
   MTU below 500), an advertisement whose first segment does not fit now
   goes without its hashmap, and the receiver asks for it with `0xFE`.
-  Python 1.6.2 receivers
-  no longer fail with an `IndexError` at `RNS/Resource.py:506` on the second
-  hashmap segment, including on a 300-byte link, where a resource of up to
-  46 parts now takes its whole hashmap in one update. Where the largest
+  Python 1.6.2 receivers no longer fail with an `IndexError` at
+  `RNS/Resource.py:506` on the second hashmap segment, including on a
+  300-byte link, where a resource of up to 46 parts now takes its whole
+  hashmap in one update. Where the largest
   stride-74 update does not fit, the MDU-derived stride stays, so Rust peers
   still complete such resources, which Python cannot, as it refuses to send
   an update larger than the link MTU (`RNS/Packet.py:245`).
@@ -38,10 +38,10 @@ Removed) bullet of its own, marked as such.
   instead). It sends no cancel, so the old receiver waits out its own
   timeout, as it already does against Python senders on such links.
   Upgrade receivers first. A 0.18.x sender still completes into this
-  receiver, which takes
-  the stride from an advertisement holding fewer hashes than the resource
-  has parts, else from a short first segment zero update, else from the
-  link as a sender would (`src/resource/receiver.rs`). A hashmap update
+  receiver, which takes the stride from an advertisement holding fewer
+  hashes than the resource has parts, else from a short first segment zero
+  update, else from the link as a sender would
+  (`src/resource/receiver.rs`). A hashmap update
   reaching past the hashmap is still dropped without failing the transfer,
   now with a debug log naming the resource, segment, stride and the number
   of hashes dropped (`src/resource/receiver_parts/hashmap.rs`). The pinned

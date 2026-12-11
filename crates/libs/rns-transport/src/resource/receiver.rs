@@ -102,7 +102,6 @@ impl ResourceReceiver {
     ) -> Result<Self, RnsError> {
         let now = Instant::now();
         let resource_mdu = resource_packet_mdu_for_mtu(interface_mtu)?;
-        let local_hashmap_segment_len = resource_hashmap_segment_len_for_mtu(interface_mtu)?;
         let max_parts = max_advertised_parts(adv.transfer_size, resource_mdu)?;
         if adv.total_segments == 0
             || adv.segment_index == 0
@@ -117,11 +116,16 @@ impl ResourceReceiver {
             return Err(RnsError::InvalidArgument);
         }
         let total_parts = adv.parts as usize;
+        // A sender's stride shows in an advertisement that holds fewer hashes
+        // than the resource has parts: Python's always holds 74, a 0.18 Rust
+        // sender's its MTU-derived stride. An empty or complete hashmap shows
+        // nothing, so the stride this link would give a sender is assumed
+        // until a short segment zero says otherwise (see `handle_hash_update`).
         let advertised_hashes = adv.hashmap.len() / MAPHASH_LEN;
         let hashmap_segment_len = if advertised_hashes > 0 && advertised_hashes < total_parts {
             advertised_hashes
         } else {
-            local_hashmap_segment_len
+            resource_hashmap_segment_len(interface_mtu, total_parts)?
         };
         let mut receiver = Self {
             resource_hash: adv.hash,

@@ -88,7 +88,6 @@ impl ResourceSender {
     ) -> Result<Self, RnsError> {
         let resource_mdu = resource_packet_mdu_for_mtu(interface_mtu)?;
         let link_mdu = link_mdu_for_mtu(interface_mtu)?;
-        let hashmap_segment_len = resource_hashmap_segment_len_for_mtu(interface_mtu)?;
         let has_metadata = metadata.is_some();
         let has_request_id = request_id.is_some();
         let metadata_prefix = if let Some(payload) = metadata.as_ref() {
@@ -165,6 +164,7 @@ impl ResourceSender {
         for chunk in cipher_text.chunks(resource_mdu) {
             parts.push(chunk.to_vec());
         }
+        let hashmap_segment_len = resource_hashmap_segment_len(interface_mtu, parts.len())?;
 
         // Reticulum's four-byte map hashes are only unique within a moving
         // collision-guard window. If a collision is found in that window, it

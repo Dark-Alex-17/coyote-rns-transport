@@ -70,6 +70,8 @@ pub const LINK_PACKET_MDU: usize =
         / FERNET_MAX_PADDING_SIZE)
         * FERNET_MAX_PADDING_SIZE
         - 1;
+/// Map hashes per hashmap segment in Python, fixed by its default link MDU
+/// whatever the link's MTU (`RNS/Resource.py:1279-1280`).
 pub const HASHMAP_MAX_LEN: usize =
     (LINK_PACKET_MDU.saturating_sub(ADVERTISEMENT_OVERHEAD)) / MAPHASH_LEN;
 /// Sender-side serving window guard from Reticulum 1.4.2. The receiver may
@@ -128,6 +130,35 @@ fn resource_hashmap_segment_len_for_mtu(interface_mtu: usize) -> Result<usize, R
         .map(|available| available / MAPHASH_LEN)
         .filter(|entries| *entries > 0)
         .ok_or(RnsError::InvalidArgument)
+}
+
+/// Map hashes per hashmap segment for a resource of `parts` parts on a link of
+/// `link_mtu`. Python cuts every hashmap at the fixed [`HASHMAP_MAX_LEN`]
+/// (`RNS/Resource.py:1074-1081`) and places every update by it
+/// (`RNS/Resource.py:500-507`), so that stride is used wherever a full update
+/// fits one link packet. Where it does not, Python cannot send the update at
+/// all (`RNS/Packet.py:245`), and the MTU-derived stride keeps multi-segment
+/// transfers working between Rust peers.
+fn resource_hashmap_segment_len(link_mtu: usize, parts: usize) -> Result<usize, RnsError> {
+    if full_hashmap_update_packet_len(parts)? <= link_mtu {
+        return Ok(HASHMAP_MAX_LEN);
+    }
+    resource_hashmap_segment_len_for_mtu(link_mtu)
+}
+
+/// Wire length of a link packet carrying [`HASHMAP_MAX_LEN`] hashes for the last
+/// segment of a resource of `parts` parts, the largest update it can need.
+fn full_hashmap_update_packet_len(parts: usize) -> Result<usize, RnsError> {
+    let segment = u32::try_from(parts.saturating_sub(1) / HASHMAP_MAX_LEN)
+        .map_err(|_| RnsError::InvalidArgument)?;
+    let update = ResourceHashUpdate {
+        resource_hash: Hash::new([0; HASH_SIZE]),
+        segment,
+        hashmap: vec![0; HASHMAP_MAX_LEN * MAPHASH_LEN],
+    };
+    let plaintext_len = update.encode()?.len();
+    let padded_len = (plaintext_len / FERNET_MAX_PADDING_SIZE + 1) * FERNET_MAX_PADDING_SIZE;
+    Ok(HEADER_MINSIZE + FERNET_OVERHEAD_SIZE + padded_len)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -687,6 +687,41 @@ def request_interop_vector() -> dict:
             "float_packed": float_packed.hex(), "float_request_id": float_request_id.hex()}
 
 
+def resource_hashmap_vector() -> dict:
+    """Python's fixed hashmap stride (`RNS/Resource.py:1279-1280`), and the smallest link
+    MTU on which it can send an update of one full segment, which `RNS.Packet.pack`
+    refuses on any link it does not fit (`RNS/Packet.py:245`)."""
+    import RNS
+    from RNS.vendor import umsgpack
+
+    token = RNS.Cryptography.Token(bytes(range(64)))
+
+    class StubLink:
+        type = RNS.Destination.LINK
+        hash = bytes(RNS.Reticulum.TRUNCATED_HASHLENGTH // 8)
+
+        def __init__(self, mtu: int):
+            self.mtu = mtu
+
+        def encrypt(self, data: bytes) -> bytes:
+            return token.encrypt(data)
+
+    hashmap_max_len = RNS.ResourceAdvertisement.HASHMAP_MAX_LEN
+    update = bytes(RNS.Identity.HASHLENGTH // 8) + umsgpack.packb([0, bytes(hashmap_max_len * RNS.Resource.MAPHASH_LEN)])
+
+    def packed_len(mtu: int):
+        packet = RNS.Packet(StubLink(mtu), update, context=RNS.Packet.RESOURCE_HMU)
+        try:
+            packet.pack()
+        except IOError:
+            return None
+        return len(packet.raw)
+
+    min_mtu = next(mtu for mtu in range(RNS.Reticulum.MTU + 1) if packed_len(mtu) is not None)
+    return {"hashmap_max_len": hashmap_max_len, "full_update_plaintext_len": len(update),
+            "full_update_packet_len": packed_len(min_mtu), "full_update_min_mtu": min_mtu}
+
+
 def generate(reference: Path) -> dict:
     sources = load_reference(reference)
     prepare_transport()
@@ -702,6 +737,7 @@ def generate(reference: Path) -> dict:
         "announce": announce, "path_request": path_request, "link_request": link_request,
         "dstamp": dstamp_vector(destination, announce), "discovery": discovery_vectors(),
         "resource_request": resource_request_vector(), "request_interop": request_interop_vector(),
+        "resource_hashmap": resource_hashmap_vector(),
     }
 
 

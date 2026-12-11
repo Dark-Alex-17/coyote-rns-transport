@@ -1306,6 +1306,7 @@ mod tests {
     include!("tests_outcome.rs");
     include!("tests_confirm_advertised.rs");
     include!("tests_hmu_less.rs");
+    include!("tests_hashmap_stride.rs");
 
     fn resource_packet(context: PacketContext, payload: &[u8], destination: AddressHash) -> Packet {
         Packet {

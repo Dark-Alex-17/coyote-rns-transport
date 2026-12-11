@@ -9,18 +9,33 @@ enum HashUpdateOutcome {
 
 impl ResourceReceiver {
     fn apply_hashmap_segment(&mut self, segment: usize, bytes: &[u8]) {
+        let (hashes, _) = bytes.as_chunks::<MAPHASH_LEN>();
         let Some(base) = segment.checked_mul(self.hashmap_segment_len) else {
+            self.log_out_of_range_segment(segment, hashes.len(), hashes.len());
             return;
         };
-        let (hashes, _) = bytes.as_chunks::<MAPHASH_LEN>();
+        let mut dropped = 0;
         for (i, entry) in hashes.iter().enumerate() {
             let idx = base.saturating_add(i);
-            if idx < self.hashmap.len() && self.hashmap[idx].is_none() {
+            if idx >= self.hashmap.len() {
+                dropped += 1;
+            } else if self.hashmap[idx].is_none() {
                 self.hashmap[idx] = Some(*entry);
                 self.hashmap_height += 1;
                 self.request_queue.push_back(idx);
             }
         }
+        if dropped > 0 {
+            self.log_out_of_range_segment(segment, hashes.len(), dropped);
+        }
+    }
+
+    fn log_out_of_range_segment(&self, segment: usize, hashes: usize, dropped: usize) {
+        log::debug!(
+            "[resource-diag] hashmap_segment_out_of_range hash={} segment={segment} stride={} hashes={hashes} dropped={dropped}",
+            self.resource_hash,
+            self.hashmap_segment_len
+        );
     }
 
     /// Applies `update` as the reference's `hashmap_update` does
@@ -37,7 +52,9 @@ impl ResourceReceiver {
         }
         // After an advertisement without a hashmap, segment zero is the first
         // sight of the sender's stride. A full-length segment zero shorter
-        // than the resource is exactly one stride long.
+        // than the resource is exactly one stride long: 74 from Python, the
+        // MTU-derived stride from a Rust sender on a link too small for a
+        // 74-hash update.
         if update.segment == 0
             && self.hashmap_height == 0
             && (1..self.parts.len()).contains(&hashes)

@@ -63,8 +63,9 @@ class Peer:
         threading.Thread(target=self.send, args=(link,), daemon=True).start()
 
     def send(self, link) -> None:
-        emit(event="sending", size=len(self.payload), sha256=hashlib.sha256(self.payload).hexdigest())
-        RNS.Resource(self.payload, link, callback=self.on_sent)
+        resource = RNS.Resource(self.payload, link, callback=self.on_sent)
+        emit(event="sending", size=len(self.payload), sha256=hashlib.sha256(self.payload).hexdigest(),
+             parts=resource.total_parts)
 
     def on_sent(self, resource) -> None:
         emit(event="sent", status=resource.status, parts=resource.total_parts)

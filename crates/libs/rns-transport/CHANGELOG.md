@@ -44,15 +44,19 @@ Removed) bullet of its own, marked as such.
   parts as the most that keep the fixed stride on a 300-byte link and any
   part count keeping it at the default MTU, a 32-part resource crossing a
   300-byte link in one update, a full update filling a 403-byte link
-  exactly, no update reaching past the
-  resource at 403 and 420 bytes and the default MTU, Rust peers completing
-  over 300 and 220-byte links, a sender on the old stride completing at 420
-  bytes and the default MTU, the receiver's stride rule, and out-of-range
-  updates dropped) and `tests/resource_hashmap_stride_python.rs` (a
-  107-part resource each way with pinned Python 1.6.2 over a 420-byte link,
-  and a 32-part one each way over a 300-byte link, its Rust advertisement
-  without a hashmap; ignored by default, as they need the pinned Python
-  checkout).
+  exactly, no update reaching past the resource at 403 and 420 bytes and
+  the default MTU, Rust peers completing over 300 and 220-byte links, a
+  sender on the old stride completing at 420 bytes and the default MTU,
+  the receiver's stride rule, and out-of-range updates dropped),
+  `tests/resource_hashmap_stride_rust_probe.rs` (resources traded between
+  two Rust transports over loopback TCP at 300, 256 and 500 bytes) and
+  `tests/resource_hashmap_stride_python.rs` (resources traded each way
+  with pinned Python 1.6.2, the part count of both directions checked: 107
+  parts over a 420-byte link, 32 parts over a 300-byte link with the Rust
+  advertisement carrying no hashmap, 112 parts over a 403-byte link,
+  exactly 74 and 75 parts at 420 bytes, 46 parts at 300 bytes, and 89
+  parts at 500 bytes with a full first segment advertised; ignored by
+  default, as they need the pinned Python checkout).
 - `discovery::announce::{stamp_workblock, stamp_value, stamp_valid}` are
   removed with no shim; the stamp math now lives in the new `stamp` module
   (`src/stamp.rs`), where a cost is a fractional `f64` and a stamp has two

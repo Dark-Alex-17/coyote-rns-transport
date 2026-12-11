@@ -2329,7 +2329,8 @@ parity ledger; the `docs/status/*` matrices are not updated per fork task.
   Python cuts at 74 on every link (`RNS/Resource.py:1074-1081`, at RNS 1.6.2,
   commit `88bbf939`) and cannot send such an update (`RNS/Packet.py:245`), so
   the resource fails between Rust and Python there just as it does between
-  two Python peers.
+  two Python peers: a Python receiver given the MTU-derived stride indexes
+  past its hashmap at `RNS/Resource.py:506`.
 
 Not divergences:
 

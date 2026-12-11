@@ -8,6 +8,11 @@
 //! At 300 bytes neither the advertisement's hashmap nor a full update fits, but the one
 //! update a resource of up to 46 parts needs does, so a single-segment resource crosses
 //! with its whole hashmap in that update.
+//!
+//! The remaining cases walk the edges of that rule: the smallest link a full 74-hash
+//! update fits (403 bytes), a resource of exactly 74 and of 75 parts, the most parts a
+//! 300-byte link still carries in one update, and the 500-byte default link, where the
+//! advertisement holds a full first segment (`RNS/Resource.py:1373-1379`).
 
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
@@ -41,6 +46,7 @@ const PINNED_RETICULUM: &str = "88bbf939a8e2a3b61f2504d011cfd685c9de290c";
 const STEP: Duration = Duration::from_secs(30);
 const TRANSFER: Duration = Duration::from_secs(90);
 const STOP_WAIT: Duration = Duration::from_secs(10);
+const MAP_HASH_LEN: u64 = 4;
 
 fn pinned_python_repo() -> String {
     let python_repo = std::env::var("RETICULUM_PY_REPO")
@@ -163,9 +169,15 @@ async fn inbound_complete(
         .unwrap_or_else(|_| Err(format!("no inbound resource in {within:?}")))
 }
 
+/// Python's reports of the resource it received from Rust and of the one it sent.
+struct Trade {
+    received: Value,
+    sent: Value,
+}
+
 /// Trades a `resource_size` resource each way with the Python peer over a link held to
-/// `link_mtu`, checks both arrive intact and returns Python's report of the one it got.
-async fn trade_both_ways_with_pinned_python(link_mtu: usize, resource_size: usize) -> Value {
+/// `link_mtu` and checks both arrive intact.
+async fn trade_both_ways_with_pinned_python(link_mtu: usize, resource_size: usize) -> Trade {
     let python_repo = pinned_python_repo();
     let port = free_loopback_port().await;
     let mut peer = PythonPeer::spawn(&python_repo, port, resource_size);
@@ -221,23 +233,74 @@ async fn trade_both_ways_with_pinned_python(link_mtu: usize, resource_size: usiz
     };
 
     timeout(STOP_WAIT, transport.stop()).await.expect("transport stop completes");
-    assert_eq!(python_to_rust, Ok(()), "Python to Rust");
-    rust_to_python.unwrap_or_else(|error| panic!("Rust to Python: {error}"))
+    assert_eq!(python_to_rust, Ok(()), "Python to Rust at MTU {link_mtu}");
+    let received =
+        rust_to_python.unwrap_or_else(|error| panic!("Rust to Python at MTU {link_mtu}: {error}"));
+    Trade { received, sent: sending }
 }
 
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; TASK-086 runs it in the hil-pr step"] // TASK-086
 async fn a_multi_segment_resource_crosses_a_420_byte_link_both_ways_with_pinned_python() {
     // About 107 of the 384-byte parts a 420-byte link carries, so past the first segment.
-    let received = trade_both_ways_with_pinned_python(420, 40 * 1024).await;
-    assert!(received["parts"].as_u64() > Some(HASHMAP_MAX_LEN as u64), "{received}");
+    let trade = trade_both_ways_with_pinned_python(420, 40 * 1024).await;
+    assert!(trade.received["parts"].as_u64() > Some(HASHMAP_MAX_LEN as u64), "{}", trade.received);
+    assert!(trade.sent["parts"].as_u64() > Some(HASHMAP_MAX_LEN as u64), "{}", trade.sent);
 }
 
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; TASK-086 runs it in the hil-pr step"] // TASK-086
 async fn a_single_segment_resource_crosses_a_300_byte_link_both_ways_with_pinned_python() {
     // About 32 of the 264-byte parts a 300-byte link carries.
-    let received = trade_both_ways_with_pinned_python(300, 8 * 1024).await;
-    assert!(received["parts"].as_u64() <= Some(HASHMAP_MAX_LEN as u64), "{received}");
-    assert_eq!(received["advert_m_len"].as_u64(), Some(0), "{received}");
+    let trade = trade_both_ways_with_pinned_python(300, 8 * 1024).await;
+    assert!(trade.received["parts"].as_u64() <= Some(46), "{}", trade.received);
+    assert!(trade.sent["parts"].as_u64() <= Some(46), "{}", trade.sent);
+    assert_eq!(trade.received["advert_m_len"].as_u64(), Some(0), "{}", trade.received);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; TASK-086 runs it in the hil-pr step"] // TASK-086
+async fn a_multi_segment_resource_crosses_the_smallest_link_a_full_update_fits() {
+    // 367-byte parts on a 403-byte link: about 112 parts, two segments.
+    let trade = trade_both_ways_with_pinned_python(403, 40 * 1024).await;
+    assert!(trade.received["parts"].as_u64() > Some(HASHMAP_MAX_LEN as u64), "{}", trade.received);
+    assert!(trade.sent["parts"].as_u64() > Some(HASHMAP_MAX_LEN as u64), "{}", trade.sent);
+    assert_eq!(trade.received["advert_m_len"].as_u64(), Some(0), "{}", trade.received);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; TASK-086 runs it in the hil-pr step"] // TASK-086
+async fn exactly_one_and_one_past_a_full_segment_cross_a_420_byte_link() {
+    // 384-byte parts: 28_300 bytes encrypt to 74 parts, 28_400 to 75.
+    for (size, parts) in [(28_300usize, 74u64), (28_400, 75)] {
+        let trade = trade_both_ways_with_pinned_python(420, size).await;
+        assert_eq!(trade.received["parts"].as_u64(), Some(parts), "{}", trade.received);
+        assert_eq!(trade.sent["parts"].as_u64(), Some(parts), "{}", trade.sent);
+        assert_eq!(trade.received["advert_m_len"].as_u64(), Some(0), "{}", trade.received);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; TASK-086 runs it in the hil-pr step"] // TASK-086
+async fn the_largest_single_update_resource_crosses_a_300_byte_link() {
+    // 264-byte parts: 12_000 bytes encrypt to 46 parts, the most one update carries.
+    let trade = trade_both_ways_with_pinned_python(300, 12_000).await;
+    assert_eq!(trade.received["parts"].as_u64(), Some(46), "{}", trade.received);
+    assert_eq!(trade.sent["parts"].as_u64(), Some(46), "{}", trade.sent);
+    assert_eq!(trade.received["advert_m_len"].as_u64(), Some(0), "{}", trade.received);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; TASK-086 runs it in the hil-pr step"] // TASK-086
+async fn a_default_link_advertises_a_full_first_segment() {
+    // 464-byte parts on a 500-byte link: about 89 parts, and a 74-hash advert fits.
+    let trade = trade_both_ways_with_pinned_python(500, 40 * 1024).await;
+    assert!(trade.received["parts"].as_u64() > Some(HASHMAP_MAX_LEN as u64), "{}", trade.received);
+    assert!(trade.sent["parts"].as_u64() > Some(HASHMAP_MAX_LEN as u64), "{}", trade.sent);
+    assert_eq!(
+        trade.received["advert_m_len"].as_u64(),
+        Some(HASHMAP_MAX_LEN as u64 * MAP_HASH_LEN),
+        "{}",
+        trade.received
+    );
 }

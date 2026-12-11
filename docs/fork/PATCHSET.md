@@ -41,7 +41,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 `45951ffd`, `da14fdae`, `3b06bd0f`, `ca3fe65c`, `2c205cae`, `ec77a9ba`,
 `b50359f4`, `b57d7f55`, `138f4725`, `12bdefda`, `b250e36a` and `90654660`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`, `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`, `66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55`, `ef7f5607`, `9f8f007a`, `da148adb`, `7c276d41`, `f1fa97a0`, `12bdefda`, `f83466e4`, `f5e3647e`, `619f39f7`, `4f4680c7`, `ae9bf2c5` and `6ee9406d`. The `connect cancel test` patch is fork commits `ab4cdb12`, `bf10de3b`, `b50359f4`, `138f4725`, `9b2cc7f7` and `6e48b468`. The `stamp persistence` patch is fork commits `35e57326`, `69cd3e33`, `e3cdca48`, `4118adb6`, `7e2f0f40`, `5ef893e5` and `9719b46e`. The `stamped path requests` patch is fork commits `c54dcd81`, `23e555ff`, `cf953902`, `9715e398`, `00c62be7` and `4d765a34`. The `stamped link requests` patch is fork commits `7d2feb8c`, `b7df73fe`, `2b5fa26c` and `10479bc4`. The `resource 1.6 deltas` patch is fork commits `8f6a6e5d`, `5653cbf3` and `14dbb237`. The `rpc additive fields` patch is fork commits `f5ca2193`, `4c9fc454` and `f0df68a5`. The `request timestamp interop` patch is fork commits `210c92bf`, `73dca79a` and `6dbdebb4`. The `rpc rate table` patch is fork commits `91695d86`, `a4cc909e`, `983ac64d` and `015801b2`. The `python 1.6 reference pin` patch is fork commits `b0f995ec` and `8085ef8f`. The `discovery 1.6 format` patch is fork commits `f3aa9f4d` and `b7a5d47b`. The `discovery receive worker` patch is fork commits `76f26119`, `1dcace3d` and `95fdbe49`.
 The `discovery auto-connect` patch is fork commits `95398833` and `4d4545ac`.
-The `resource hashmap stride` patch is fork commits `cb13b50e` and `05978a66`.
+The `resource hashmap stride` patch is fork commits `cb13b50e`, `05978a66` and `bc351958`.
 
 | File | Patch |
 | --- | --- |
@@ -291,6 +291,7 @@ The `resource hashmap stride` patch is fork commits `cb13b50e` and `05978a66`.
 | `crates/libs/rns-transport/tests/request_receipt_readme.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/resolve_destination_deadline_api.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/resource_hashmap_stride_python.rs` | resource hashmap stride |
+| `crates/libs/rns-transport/tests/resource_hashmap_stride_rust_probe.rs` | resource hashmap stride |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps.rs` | stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, stamped path requests, stamped link requests, resource 1.6 deltas, discovery 1.6 format |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_python.rs` | announce emit |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_python_rebuild.rs` | announce emit |
@@ -1578,6 +1579,20 @@ MTU-derived stride, and the ignored
 with pinned Python 1.6.2 over a 300-byte link, with
 `tests/support/pinned_resource_peer.py` reporting the advertised hashmap
 length. The CHANGELOG and README state the corrected rule.
+
+Fork commit `bc351958`: R20, resource hashmap stride.
+`tests/support/pinned_resource_peer.py` reports the part count of the
+resource it sends, and the ignored `tests/resource_hashmap_stride_python.rs`
+checks it on the Python to Rust leg: over 74 at 420 bytes, at most 46 at
+300. Its shared trade helper now returns Python's received and sent reports,
+and further ignored cases trade with pinned Python 1.6.2 at the stride
+boundaries: 112 parts over 403 bytes, exactly 74 and 75 parts at 420, 46
+parts at 300, and 89 parts at 500 with a full first segment advertised. The
+new `tests/resource_hashmap_stride_rust_probe.rs` moves multi-segment
+resources between two Rust transports over 300, 256 and 500-byte loopback
+TCP links, the two small ones on the MTU-derived stride. The README's
+small-link sender divergence names the Python receiver's failure at
+`RNS/Resource.py:506`, and the CHANGELOG lists the new tests.
 
 ## 0.18.5 (upstream 0.14.0)
 

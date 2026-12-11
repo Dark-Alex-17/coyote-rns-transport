@@ -372,6 +372,13 @@ Removed) bullet of its own, marked as such.
   transport records up to the maximum, as Python does. Pinned by
   `discovery/lifecycle_tests.rs` and
   `transport/tests_parts/interface_discovery_autoconnect.rs`.
+- `destination::request::FrameDecodeError::RequestedAtNotF64` is removed.
+  `RequestFrame::decode` no longer returned it once it read `requested_at`
+  from any msgpack number (see Changed); a `requested_at` that is not a
+  number is refused with `RequestedAtNotNumeric`
+  (`destination/request/frame.rs`). Migration: match
+  `RequestedAtNotNumeric` where `RequestedAtNotF64` was matched. Pinned by
+  `tests/request_frame_wire.rs`.
 
 ### Added
 
@@ -1324,15 +1331,20 @@ Removed) bullet of its own, marked as such.
   magnitude above 2^53 is rounded to the nearest `f64`. A `requested_at`
   that is not a number is refused with the new
   `FrameDecodeError::RequestedAtNotNumeric`, an addition to the
-  `#[non_exhaustive]` enum; `RequestedAtNotF64` is kept, deprecated and no
-  longer returned. `RequestFrame::encode` still writes a `float64`. The
+  `#[non_exhaustive]` enum (`RequestedAtNotF64` is removed, see Breaking).
+  `RequestFrame::encode` still writes a `float64`. The `reticulumd`
+  daemon's propagation and control requests decode through
+  `RequestFrame::decode` too, so it now answers an int-stamped request and
+  refuses a non-numeric `requested_at` with its invalid data code `0xF4`. The
   crate applies no request-age window, as Python applies none, where
   Reticulum-Go drops a request more than 300 s old or more than 60 s in the
   future (`pkg/link/constants.go:63`, `:67`). Pinned by
   `tests/request_frame_wire.rs` (one vector per integer and float width,
   the non-numeric refusals, and an int-stamped request packed by RNS 1.6.2
   with the id Python gives it, read from the fixture's new
-  `request_interop` group), `destination/request/tests.rs` and
+  `request_interop` group), `destination/request/tests.rs`,
+  `crates/apps/reticulumd/src/bin/reticulumd/inbound_control_parts/test_validated_peer_links_sections/core_tests.rs`
+  (an int and a nil `requested_at` on a daemon `/get` request) and
   `transport/tests_parts/two_transport_loopback_requests_int_requested_at.rs`
   (the handler sees that request's id and `requested_at` in packet and
   Resource form).

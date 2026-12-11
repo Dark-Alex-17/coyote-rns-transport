@@ -1510,6 +1510,10 @@ Removed) bullet of its own, marked as such.
 - Internal, no library change: the crate-private
   `TransportHandler::network_identity` accessor moves from
   `transport/runtime_management.rs` to `transport/handler.rs`.
+- Test-only, no library change: the doc of the lib test binary's logger
+  lists, per target, the records it keeps, the discovery worker's and the
+  discovery announce decoder's among them
+  (`transport/tests_parts/test_logger.rs`).
 
 ## 0.18.5 - 2026-11-23
 

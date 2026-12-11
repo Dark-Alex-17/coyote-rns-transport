@@ -3,27 +3,34 @@
 
 use std::sync::Once;
 
-/// Keeps the link's drop records, from the links target every record at `Warn` or above
-/// plus the debug lines of the shared-instance client, and from the resource target the
-/// dropped-outcome-receiver lines, the rejected-advertisement warnings and the refused
-/// request-advertisement records, from the link target the closed-link packet warnings,
-/// from the request-dispatch target the responses dropped for a closed link, the response
-/// verdicts whose receiver was gone and the responses refused over the destination's
-/// response limit, from the jobs target the resource-retry diagnostics, and from the
-/// packet disk cache the warnings about hashlist orphans the sweep could not remove,
-/// from the stamp admission target the announces dropped for their stamp, and from the
-/// announce throttle target the deferred announces a stop dropped, and every stamp store
-/// record, and from the shared instance RPC path row target the unrecognized path state
-/// warnings, and every record of the interface discovery worker.
-/// Every record of the discovery announce decoder is kept too; it names no transport, so
-/// a test attributes one by the network id it decoded under.
-/// Tests share one process and
-/// `log::set_logger` installs once, so there must be exactly one logger in the binary and
-/// this is it; a record is attributed to a test by the link id, resource hash or
-/// `tp(<name>)` it names, and the quieter levels are kept only for the shared-instance,
-/// dropped-receiver, closed-link-response, resource-diag and stamp-drop lines so the
-/// stores stay small. Every stamp fixture announces the same destination, so a stamp drop
-/// is also attributed by the thread that logged it.
+/// Keeps, so the stores stay small, only these records:
+///
+/// - the link targets: the dispatched requests' drop records and the closed-link packet
+///   warnings;
+/// - the shared-instance client: every record at `Warn` or above and the debug lines
+///   naming the shared instance;
+/// - the resource target: the dropped-outcome-receiver lines, the rejected-advertisement
+///   warnings and the refused request-advertisement records;
+/// - the request-dispatch target: the responses dropped for a closed link, the response
+///   verdicts whose receiver was gone and the responses refused over the destination's
+///   response limit;
+/// - the jobs target: the resource-retry diagnostics;
+/// - the packet disk cache: the warnings about hashlist orphans the sweep could not remove;
+/// - the stamp targets: the announces dropped for their stamp, the stamp job warnings and
+///   every stamp store record;
+/// - the announce throttle target: the deferred announces a stop dropped and the announces
+///   not sent;
+/// - the shared instance RPC path row target: the unrecognized path state warnings;
+/// - `DISCOVERY_WORKER_LOG_TARGET` and the targets under it: every record of the
+///   interface discovery worker and its event pipeline;
+/// - `DISCOVERY_ANNOUNCE_WIRE_LOG_TARGET`: every record of the discovery announce field
+///   decoder, which names no transport, so a test attributes one by the network id it
+///   decoded under.
+///
+/// Tests share one process and `log::set_logger` installs once, so there must be exactly
+/// one logger in the binary and this is it. A record is attributed to a test by the link
+/// id, resource hash or `tp(<name>)` it names; every stamp fixture announces the same
+/// destination, so a stamp drop is also attributed by the thread that logged it.
 struct TestLogger {
     dropped_requests: StdMutex<Vec<String>>,
     shared_instance: StdMutex<Vec<(log::Level, String)>>,

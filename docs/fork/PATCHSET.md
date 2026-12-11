@@ -30,7 +30,7 @@ per fork task.
 
 Every file changed since the `0.18.5` release and the patch each change
 belongs to. Patch ids: R1 is ci macos runner, R2 is stamp math,
-R3 is stamp grinder, R4 is stamp policy, R5 is announce receive, R6 is announce emit, R7 is announce emit transport, R8 is connect cancel test, R9 is stamp persistence, R10 is stamped path requests, R11 is stamped link requests, R12 is resource 1.6 deltas, R13 is rpc additive fields, R14 is request timestamp interop, R15 is rpc rate table, R16 is python 1.6 reference pin, R17 is discovery 1.6 format, R18 is discovery receive worker, R19 is discovery auto-connect, R20 is resource hashmap stride, R21 is python 1.6 live interop, R22 is python 1.6 test hardening. The `ci macos runner` patch is fork commits
+R3 is stamp grinder, R4 is stamp policy, R5 is announce receive, R6 is announce emit, R7 is announce emit transport, R8 is connect cancel test, R9 is stamp persistence, R10 is stamped path requests, R11 is stamped link requests, R12 is resource 1.6 deltas, R13 is rpc additive fields, R14 is request timestamp interop, R15 is rpc rate table, R16 is python 1.6 reference pin, R17 is discovery 1.6 format, R18 is discovery receive worker, R19 is discovery auto-connect, R20 is resource hashmap stride, R21 is python 1.6 live interop, R22 is python 1.6 test hardening, R23 is release debt. The `ci macos runner` patch is fork commits
 `2e1cd507`, `2fd17928` and `6cc8c6e3`. The `stamp math` patch is fork
 commits `d4cfa857`, `f3e5e1e1`, `06da6014` and `9287dd1b`. The `stamp
 grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
@@ -44,6 +44,7 @@ The `discovery auto-connect` patch is fork commits `95398833` and `4d4545ac`.
 The `resource hashmap stride` patch is fork commits `cb13b50e`, `05978a66`, `bc351958`, `6e2e0f00` and `d6c11b14`.
 The `python 1.6 live interop` patch is fork commit `a5937dd1`.
 The `python 1.6 test hardening` patch is fork commit `03f487b2`.
+The `release debt` patch is fork commits `565bc03b`, `9ab23c0b`, `af87e586`, `f0604ab1`, `5722534e`, `e96d174e`, `3e73a394`, `ed1dbe9d`, `9be93b46` and `c8ea4c94`.
 
 | File | Patch |
 | --- | --- |
@@ -60,7 +61,8 @@ The `python 1.6 test hardening` patch is fork commit `03f487b2`.
 | `crates/apps/reticulumd/src/bin/reticulumd/bootstrap_transport.rs` | stamp policy, stamp persistence |
 | `crates/apps/reticulumd/src/bin/reticulumd/bridge_announce.rs` | announce emit transport |
 | `crates/apps/reticulumd/src/bin/reticulumd/bridge_service_identity.rs` | announce emit transport |
-| `crates/apps/reticulumd/src/bin/reticulumd/discovery_publish.rs` | discovery 1.6 format, discovery auto-connect |
+| `crates/apps/reticulumd/src/bin/reticulumd/discovery_publish.rs` | discovery 1.6 format, discovery auto-connect, release debt |
+| `crates/apps/reticulumd/src/bin/reticulumd/inbound_control_parts/test_validated_peer_links_sections/core_tests.rs` | release debt |
 | `crates/apps/reticulumd/src/bin/reticulumd/main.rs` | announce emit transport |
 | `crates/apps/reticulumd/src/bin/reticulumd/test_log.rs` | announce emit transport |
 | `crates/apps/reticulumd/tests/fork_publish_contract.rs` | python 1.6 reference pin, python 1.6 test hardening |
@@ -97,13 +99,14 @@ The `python 1.6 test hardening` patch is fork commit `03f487b2`.
 | `crates/libs/lxmf-runtime/examples/in_process_sdk_benchmark.rs` | stamp policy |
 | `crates/libs/lxmf-runtime/src/tests.rs` | stamp policy |
 | `crates/libs/lxmf-runtime/src/tests_link_delivery.rs` | stamp policy |
-| `crates/libs/rns-transport/CHANGELOG.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table, python 1.6 reference pin, discovery 1.6 format, discovery receive worker, discovery auto-connect, resource hashmap stride, python 1.6 live interop, python 1.6 test hardening |
+| `crates/libs/rns-transport/CHANGELOG.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table, python 1.6 reference pin, discovery 1.6 format, discovery receive worker, discovery auto-connect, resource hashmap stride, python 1.6 live interop, python 1.6 test hardening, release debt |
 | `crates/libs/rns-transport/Cargo.toml` | stamp policy |
-| `crates/libs/rns-transport/README.md` | stamp policy, announce receive, announce emit, announce emit transport, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table, discovery 1.6 format, discovery receive worker, discovery auto-connect, resource hashmap stride |
+| `crates/libs/rns-transport/README.md` | stamp policy, announce receive, announce emit, announce emit transport, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table, discovery 1.6 format, discovery receive worker, discovery auto-connect, resource hashmap stride, release debt |
 | `crates/libs/rns-transport/benches/link_hotpaths.rs` | resource 1.6 deltas |
-| `crates/libs/rns-transport/fuzz/Cargo.toml` | announce receive, stamped path requests, resource 1.6 deltas, discovery 1.6 format |
+| `crates/libs/rns-transport/fuzz/Cargo.lock` | release debt |
+| `crates/libs/rns-transport/fuzz/Cargo.toml` | announce receive, stamped path requests, resource 1.6 deltas, discovery 1.6 format, release debt |
 | `crates/libs/rns-transport/fuzz/fuzz_targets/announce_stamp_ext_decode.rs` | announce receive |
-| `crates/libs/rns-transport/fuzz/fuzz_targets/discovery_announce_decode.rs` | discovery 1.6 format, discovery receive worker |
+| `crates/libs/rns-transport/fuzz/fuzz_targets/discovery_announce_decode.rs` | discovery 1.6 format, discovery receive worker, release debt |
 | `crates/libs/rns-transport/fuzz/fuzz_targets/path_request_stamp_ext_decode.rs` | stamped path requests |
 | `crates/libs/rns-transport/fuzz/fuzz_targets/resource_request_decode.rs` | resource 1.6 deltas |
 | `crates/libs/rns-transport/src/destination.rs` | announce receive, announce emit |
@@ -113,7 +116,7 @@ The `python 1.6 test hardening` patch is fork commit `03f487b2`.
 | `crates/libs/rns-transport/src/destination/link_parts/link_sections/new_from_request.rs` | stamped link requests |
 | `crates/libs/rns-transport/src/destination/link_parts/link_sections/remove_channel_handler.rs` | stamped link requests |
 | `crates/libs/rns-transport/src/destination/link_parts/linkhandleresult.rs` | stamped link requests |
-| `crates/libs/rns-transport/src/destination/request/frame.rs` | request timestamp interop |
+| `crates/libs/rns-transport/src/destination/request/frame.rs` | request timestamp interop, release debt |
 | `crates/libs/rns-transport/src/destination/request/tests.rs` | announce receive, request timestamp interop |
 | `crates/libs/rns-transport/src/destination/tests.rs` | announce receive, announce emit |
 | `crates/libs/rns-transport/src/destination_parts/announce_emit.rs` | announce emit, announce emit transport |
@@ -132,8 +135,8 @@ The `python 1.6 test hardening` patch is fork commit `03f487b2`.
 | `crates/libs/rns-transport/src/discovery/autoconnect_parts/gate.rs` | discovery auto-connect |
 | `crates/libs/rns-transport/src/discovery/autoconnect_parts/spawn.rs` | discovery auto-connect |
 | `crates/libs/rns-transport/src/discovery/autoconnect_parts/tests.rs` | discovery auto-connect |
-| `crates/libs/rns-transport/src/discovery/lifecycle.rs` | discovery 1.6 format, discovery auto-connect |
-| `crates/libs/rns-transport/src/discovery/lifecycle_tests.rs` | discovery 1.6 format |
+| `crates/libs/rns-transport/src/discovery/lifecycle.rs` | discovery 1.6 format, discovery auto-connect, release debt |
+| `crates/libs/rns-transport/src/discovery/lifecycle_tests.rs` | discovery 1.6 format, release debt |
 | `crates/libs/rns-transport/src/discovery/worker.rs` | discovery receive worker, discovery auto-connect |
 | `crates/libs/rns-transport/src/discovery/worker_parts/process.rs` | discovery receive worker, discovery auto-connect |
 | `crates/libs/rns-transport/src/discovery/worker_parts/tests.rs` | discovery receive worker |
@@ -163,7 +166,7 @@ The `python 1.6 test hardening` patch is fork commit `03f487b2`.
 | `crates/libs/rns-transport/src/resource/tests_split_unconfirmed_served.rs` | resource 1.6 deltas |
 | `crates/libs/rns-transport/src/resource/tests_timeouts.rs` | resource 1.6 deltas |
 | `crates/libs/rns-transport/src/resource/tests_timeouts_lifecycle.rs` | resource 1.6 deltas |
-| `crates/libs/rns-transport/src/stamp.rs` | stamp math, stamp grinder, stamp policy, announce receive, announce emit, stamped path requests, discovery 1.6 format |
+| `crates/libs/rns-transport/src/stamp.rs` | stamp math, stamp grinder, stamp policy, announce receive, announce emit, stamped path requests, discovery 1.6 format, release debt |
 | `crates/libs/rns-transport/src/stamp_parts/announce_ext.rs` | announce receive, announce emit, discovery 1.6 format |
 | `crates/libs/rns-transport/src/stamp_parts/announce_ext_tests.rs` | announce receive, announce emit |
 | `crates/libs/rns-transport/src/stamp_parts/cost.rs` | stamp math, stamp grinder, announce receive |
@@ -172,8 +175,8 @@ The `python 1.6 test hardening` patch is fork commit `03f487b2`.
 | `crates/libs/rns-transport/src/stamp_parts/grind_tests.rs` | stamp grinder |
 | `crates/libs/rns-transport/src/stamp_parts/path_request_ext.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/stamp_parts/path_request_ext_tests.rs` | stamped path requests |
-| `crates/libs/rns-transport/src/stamp_parts/policy.rs` | stamp policy, announce receive, announce emit, discovery 1.6 format |
-| `crates/libs/rns-transport/src/stamp_parts/policy_tests.rs` | stamp policy |
+| `crates/libs/rns-transport/src/stamp_parts/policy.rs` | stamp policy, announce receive, announce emit, discovery 1.6 format, release debt |
+| `crates/libs/rns-transport/src/stamp_parts/policy_tests.rs` | stamp policy, release debt |
 | `crates/libs/rns-transport/src/stamp_parts/tab.rs` | stamp math |
 | `crates/libs/rns-transport/src/stamp_parts/target.rs` | stamp math |
 | `crates/libs/rns-transport/src/stamp_parts/tests.rs` | stamp math, stamp grinder, announce receive |
@@ -189,10 +192,10 @@ The `python 1.6 test hardening` patch is fork commit `03f487b2`.
 | `crates/libs/rns-transport/src/transport/announce_parts/retransmit.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/announce_parts/stamp_admission.rs` | announce receive |
 | `crates/libs/rns-transport/src/transport/config.rs` | stamp policy, announce receive, announce emit transport, stamp persistence, stamped path requests, stamped link requests |
-| `crates/libs/rns-transport/src/transport/core.rs` | announce receive, announce emit transport, stamp persistence, stamped path requests, stamped link requests, discovery receive worker |
+| `crates/libs/rns-transport/src/transport/core.rs` | announce receive, announce emit transport, stamp persistence, stamped path requests, stamped link requests, discovery receive worker, release debt |
 | `crates/libs/rns-transport/src/transport/core_parts/announce_send.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/core_parts/stop_interface.rs` | discovery auto-connect |
-| `crates/libs/rns-transport/src/transport/handler.rs` | stamped path requests |
+| `crates/libs/rns-transport/src/transport/handler.rs` | stamped path requests, release debt |
 | `crates/libs/rns-transport/src/transport/handler_parts/path_request.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/transport/inbound_processing.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/transport/inbound_processing_tests.rs` | stamped path requests |
@@ -227,7 +230,7 @@ The `python 1.6 test hardening` patch is fork commit `03f487b2`.
 | `crates/libs/rns-transport/src/transport/path_requests_parts/stamp_ingress_tests.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/transport/path_requests_parts/stamped_queue.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/transport/reticulum_announce_cache.rs` | announce receive |
-| `crates/libs/rns-transport/src/transport/runtime_management.rs` | discovery receive worker, discovery auto-connect |
+| `crates/libs/rns-transport/src/transport/runtime_management.rs` | discovery receive worker, discovery auto-connect, release debt |
 | `crates/libs/rns-transport/src/transport/shared_instance_rpc.rs` | rpc additive fields, rpc rate table, discovery auto-connect |
 | `crates/libs/rns-transport/src/transport/shared_instance_rpc/decode.rs` | rpc additive fields, rpc rate table |
 | `crates/libs/rns-transport/src/transport/shared_instance_rpc/discovery.rs` | discovery auto-connect |
@@ -241,14 +244,14 @@ The `python 1.6 test hardening` patch is fork commit `03f487b2`.
 | `crates/libs/rns-transport/src/transport/shared_instance_rpc/tests/mock_server.rs` | rpc rate table |
 | `crates/libs/rns-transport/src/transport/shared_instance_rpc/tests/mod.rs` | rpc additive fields, rpc rate table, discovery auto-connect |
 | `crates/libs/rns-transport/src/transport/shared_instance_rpc/tests/paths.rs` | rpc additive fields, rpc rate table |
-| `crates/libs/rns-transport/src/transport/shared_instance_rpc/tests/rate_table.rs` | rpc rate table |
+| `crates/libs/rns-transport/src/transport/shared_instance_rpc/tests/rate_table.rs` | rpc rate table, release debt |
 | `crates/libs/rns-transport/src/transport/tests.rs` | announce receive, announce emit, announce emit transport, stamp persistence, stamped path requests, stamped link requests, rpc additive fields, request timestamp interop, discovery receive worker, discovery auto-connect, python 1.6 test hardening |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_app_data_budget.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_adversary.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_seam.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_stamp_store.rs` | stamp persistence |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_stamp_store_discard.rs` | stamp persistence |
-| `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_stamp_store_more.rs` | stamp persistence |
+| `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_stamp_store_more.rs` | stamp persistence, release debt |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_stamp_store_python.rs` | stamp persistence, python 1.6 live interop |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_stop.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_throttle.rs` | announce emit transport, stamped path requests |
@@ -271,7 +274,7 @@ The `python 1.6 test hardening` patch is fork commit `03f487b2`.
 | `crates/libs/rns-transport/src/transport/tests_parts/roaming_path_response_suppression.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/transport/tests_parts/send_packet_outcome_and_resource_request_responses.rs` | resource 1.6 deltas |
 | `crates/libs/rns-transport/src/transport/tests_parts/tcp_connect_cancel.rs` | connect cancel test |
-| `crates/libs/rns-transport/src/transport/tests_parts/test_logger.rs` | rpc additive fields, discovery receive worker |
+| `crates/libs/rns-transport/src/transport/tests_parts/test_logger.rs` | rpc additive fields, discovery receive worker, release debt |
 | `crates/libs/rns-transport/src/transport/tests_parts/two_transport_loopback_lifecycle.rs` | announce emit |
 | `crates/libs/rns-transport/src/transport/tests_parts/two_transport_loopback_lifecycle_probe.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/tests_parts/two_transport_loopback_requests_int_requested_at.rs` | request timestamp interop |
@@ -316,7 +319,7 @@ The `python 1.6 test hardening` patch is fork commit `03f487b2`.
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/link_request_python_verify.rs` | stamped link requests, python 1.6 live interop |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/path_request_ingress.rs` | stamped path requests |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/path_request_usage_probe.rs` | stamped path requests |
-| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/policy_default.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/policy_default.rs` | stamp policy, release debt |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/python_rebuild_announce.py` | announce emit |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/python_verify.rs` | stamp math, stamp grinder, announce emit, stamped path requests, python 1.6 live interop |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/resource_request_empty.rs` | resource 1.6 deltas |
@@ -341,7 +344,7 @@ The `python 1.6 test hardening` patch is fork commit `03f487b2`.
 | `crates/libs/test-support/fixtures/rnsd_rpc_1_5_2.msgpack` | rpc additive fields, rpc rate table |
 | `crates/libs/test-support/fixtures/rnsd_rpc_1_6_2.json` | rpc additive fields, rpc rate table |
 | `crates/libs/test-support/fixtures/rnsd_rpc_1_6_2.msgpack` | rpc additive fields, rpc rate table |
-| `docs/fork/PATCHSET.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table, python 1.6 reference pin, discovery 1.6 format, discovery receive worker, discovery auto-connect, resource hashmap stride, python 1.6 live interop, python 1.6 test hardening |
+| `docs/fork/PATCHSET.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table, python 1.6 reference pin, discovery 1.6 format, discovery receive worker, discovery auto-connect, resource hashmap stride, python 1.6 live interop, python 1.6 test hardening, release debt |
 | `docs/runbooks/fuzzing-campaign.md` | announce receive, stamped path requests, resource 1.6 deltas |
 | `tools/interop/independent-implementations.toml` | python 1.6 reference pin |
 | `tools/scripts/capture_rnsd_rpc_replies.py` | rpc additive fields, rpc rate table |
@@ -349,7 +352,7 @@ The `python 1.6 test hardening` patch is fork commit `03f487b2`.
 | `tools/scripts/fuzz-campaign.sh` | announce receive, stamped path requests, resource 1.6 deltas |
 | `tools/scripts/generate_rns_1_6_2_stamp_vectors.py` | stamp math, announce receive, announce emit, stamp persistence, stamped path requests, stamped link requests, request timestamp interop, discovery 1.6 format, discovery receive worker, discovery auto-connect, resource hashmap stride |
 | `tools/scripts/python_reference_pins_rns16.py` | python 1.6 reference pin, python 1.6 test hardening |
-| `tools/scripts/test_capture_rnsd_rpc_replies.py` | rpc rate table |
+| `tools/scripts/test_capture_rnsd_rpc_replies.py` | rpc rate table, release debt |
 | `xtask/src/main_parts/run_key_management_check.rs` | stamped path requests, resource 1.6 deltas |
 
 Fork commits `2e1cd507`, `2fd17928` and `6cc8c6e3`: R1, ci macos runner. CI only, no
@@ -1326,7 +1329,8 @@ Upstream site: the fork-only request frame decoder in
 but a `float64`. `RequestFrame::decode` now reads any msgpack integer or
 float as `f64` seconds and refuses anything else with the new
 `FrameDecodeError::RequestedAtNotNumeric`; `RequestedAtNotF64` is kept,
-deprecated and never returned. No request-age window is added, as Python
+deprecated and never returned, until the release debt patch removes it. No
+request-age window is added, as Python
 has none. `tools/scripts/generate_rns_1_6_2_stamp_vectors.py` gains a
 `request_interop` group in
 `crates/libs/test-support/fixtures/rns_1_6_2_stamps.json`: an int-stamped
@@ -1650,6 +1654,12 @@ resource case over the TCP client in the live interop target, and, in the
 Python reference pin check, a rule that resolves a pin site equally near 1.5
 and 1.6 to 1.6 and a separate `git ls-files` error.
 
+Fork commits `565bc03b`, `9ab23c0b`, `af87e586`, `f0604ab1`, `5722534e`,
+`e96d174e`, `3e73a394`, `ed1dbe9d`, `9be93b46` and `c8ea4c94`: R23, release
+debt. Two dead public items removed, the stamp policy cost error naming its
+setting, one accessor moved, test and fuzz hygiene, and the stamp
+persistence docs brought in line with the code.
+
 R21, python 1.6 live interop. Test tooling and CI only, no library change.
 Upstream site: none; upstream has no test against a live Python 1.6.2 node.
 The new `reticulumd` test target `tests/python_rns_1_6_interop.rs`, with its
@@ -1691,8 +1701,8 @@ targets `tests/discovery_receive_usage_probe.rs` and
 worker with the Python 1.6.2 discovery announces of the stamp fixture over a
 TCP listener, and the per-resource hashmap stride between Rust peers either
 side of the 403-byte link a full stride-74 update needs.
-`tools/scripts/python_reference_pins_rns16.py` checks a pin site as far from
-a 1.6 version as from a 1.5 one as a 1.6 pin, and
+`tools/scripts/python_reference_pins_rns16.py` resolves a pin site equally
+near 1.5 and 1.6 to 1.6, and
 `tools/scripts/check_python_reference_pins.py` reports a failing
 `git ls-files` as a tracked-file listing error rather than an unreadable
 canonical pin; its self-test covers both and checks that the `PINNED`
@@ -1704,6 +1714,38 @@ it, or when a name the step passes to `--exact` matches no such test.
 300-byte single-segment resources both ways over the TCP client, and the
 `rate_table` case reads the violations, `last` and `blocked_until` from one
 row, so a concurrent violation cannot make it compare two reads.
+
+R23, release debt. Upstream site: none; every change is to fork-only code,
+tests or docs. `src/discovery/lifecycle.rs` loses
+`InterfaceDiscoveryLifecycle::initial_autoconnect` and
+`initial_autoconnect_ran`, which nothing called once the discovery worker
+ran Python's initial auto-connect pass (`RNS/Discovery.py:745-753`);
+`lifecycle_tests.rs` keeps the duplicate-endpoint rule on
+`plan_autoconnect`. `src/destination/request/frame.rs` loses the deprecated
+`FrameDecodeError::RequestedAtNotF64`, and the `reticulumd` control request
+tests in `test_validated_peer_links_sections/core_tests.rs` pin an int
+`requested_at` answered and a nil one refused with `0xF4`.
+`StampPolicyError::InvalidCost` becomes `{ setting, value }`, `setting` the
+new `#[non_exhaustive]` `StampCostSetting` that names the builder
+(`src/stamp_parts/policy.rs`, re-exported from `src/stamp.rs`).
+`TransportHandler::network_identity` moves from
+`transport/runtime_management.rs` to `transport/handler.rs`. The lib test
+logger's doc lists the records it keeps per target. The
+`discovery_announce_decode` fuzz target reads its seeds with `serde_json`,
+a new direct dependency of the fuzz crate at the version its lock already
+held. A zero-length `rate_table` reply frame is pinned as
+`RpcError::Decode`. `tools/scripts/test_capture_rnsd_rpc_replies.py` covers
+`merge_base` and the fixture map split and splice, with a stand-in
+`umsgpack` that packs and reads the msgpack kinds those cases use.
+`reticulumd`'s `discovery_stamp_value` tests keep a value of exactly
+`STAMP_COST_CAP` and read the fallback warning from the daemon's log
+capture. The `Transport::try_send_announce` rustdoc, the README and the
+CHANGELOG describe stamp persistence under
+`TransportConfig::set_storage_path`, and
+`announce_emit_stamp_store_more.rs` pins that a directory at the stamp
+path is not replaced by a ground stamp. The CHANGELOG gains Breaking
+entries for the two removals and for the stamp-stripped
+`AnnounceEvent::app_data`.
 
 ## 0.18.5 (upstream 0.14.0)
 

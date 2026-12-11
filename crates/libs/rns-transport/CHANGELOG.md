@@ -1249,7 +1249,15 @@ Removed) bullet of its own, marked as such.
   publish contract's hand pins, which `release_0_19_0_probe.rs` owns; and
   the label pins in `fork_publish_contract_parts/ledger_contract.rs` read
   `0.19.0` first, with no `Unreleased` label, since a release tree carries
-  no stub.
+  no stub. The ledger rows pin
+  `patch_set_ledger_rows_name_a_patch_from_the_legend` in
+  `fork_publish_contract.rs` takes the release's Python-in-the-loop row
+  from `python_rns_1_6_interop_parts/` as well as
+  `python_channel_interop_parts/`, through `is_python_interop_fixture` in
+  `ledger_contract.rs`, which
+  `python_interop_fixture_admits_both_interop_part_directories_only` in
+  `fork_publish_contract_parts/ledger_contract_fixtures.rs` holds to those
+  two directories.
 - Under an emitting stamp policy `Transport::request_path` returns before
   the request is sent: its `TxDispatchTrace` has `sent_ifaces == 0` and
   `queued_ifaces == 0`, and only `matched_ifaces` is set; with 0 matched

@@ -6,7 +6,7 @@
 
 use rns_transport::identity::PrivateIdentity;
 use rns_transport::rand_core::OsRng;
-use rns_transport::stamp::StampPolicy;
+use rns_transport::stamp::{StampCostSetting, StampPolicy, StampPolicyError};
 use rns_transport::transport::TransportConfig;
 
 #[test]
@@ -20,4 +20,14 @@ fn policy_default_follows_the_legacy_feature() {
     assert_eq!(TransportConfig::default().stamp_policy(), &expected);
     let identity = PrivateIdentity::new_from_rand(OsRng);
     assert_eq!(TransportConfig::new("default", &identity, false).stamp_policy(), &expected);
+}
+
+#[test]
+fn a_rejected_cost_names_its_setting_outside_the_crate() {
+    let error = StampPolicy::python_1_6_2().with_pr_value(-1.0).expect_err("-1 is below 0");
+    let StampPolicyError::InvalidCost { setting, value, .. } = error else {
+        panic!("expected InvalidCost, got {error:?}");
+    };
+    assert_eq!(setting, StampCostSetting::PathRequestValue);
+    assert_eq!(value, -1.0);
 }

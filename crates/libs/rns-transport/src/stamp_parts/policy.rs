@@ -1,3 +1,4 @@
+use std::fmt;
 use std::num::NonZeroUsize;
 use std::time::Duration;
 
@@ -14,13 +15,35 @@ pub const MIN_STAMP_TIMEOUT: Duration = Duration::from_millis(20);
 /// Python `Transport.LINK_STAMP_TIMEOUT` and `PR_STAMP_TIMEOUT` (`RNS/Transport.py:205-206`).
 const STAMP_TIMEOUT: Duration = Duration::from_secs(15);
 
+/// The [`StampPolicy`] setting a rejected cost was given to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum StampCostSetting {
+    DestinationCost,
+    PathRequestCost,
+    DestinationValue,
+    PathRequestValue,
+}
+
+impl fmt::Display for StampCostSetting {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::DestinationCost => "destination cost",
+            Self::PathRequestCost => "path request cost",
+            Self::DestinationValue => "destination value",
+            Self::PathRequestValue => "path request value",
+        })
+    }
+}
+
 /// A cost rejected by a [`StampPolicy`] builder.
 #[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
 #[non_exhaustive]
 pub enum StampPolicyError {
     /// An announce or path request cost or value is NaN or outside `0..=STAMP_COST_CAP`.
-    #[error("stamp cost {0} is outside 0..={STAMP_COST_CAP}")]
-    InvalidCost(f64),
+    /// The derived `PartialEq` never matches a NaN `value`; test with `matches!`.
+    #[error("{setting} {value} is NaN or outside 0..={STAMP_COST_CAP}")]
+    InvalidCost { setting: StampCostSetting, value: f64 },
     /// The default link request cost is NaN or infinite.
     #[error("link stamp cost {0} is not finite")]
     InvalidLinkCost(f64),
@@ -125,11 +148,11 @@ impl StampPolicy {
     /// # Errors
     ///
     /// Rejects NaN and costs outside `0..=STAMP_COST_CAP` with
-    /// [`StampPolicyError::InvalidCost`]. Python's `[stamps]` config clamps instead
-    /// (`RNS/Reticulum.py:555`); rejecting keeps a mistyped cost from being advertised as
-    /// the cap.
+    /// [`StampPolicyError::InvalidCost`], naming the [`StampCostSetting`]. Python's
+    /// `[stamps]` config clamps instead (`RNS/Reticulum.py:555`); rejecting keeps a
+    /// mistyped cost from being advertised as the cap.
     pub fn with_destination_cost(mut self, cost: f64) -> Result<Self, StampPolicyError> {
-        self.destination_cost = checked_cost(cost)?;
+        self.destination_cost = checked_cost(StampCostSetting::DestinationCost, cost)?;
         Ok(self)
     }
 
@@ -140,7 +163,7 @@ impl StampPolicy {
     ///
     /// Rejects like [`with_destination_cost`](Self::with_destination_cost).
     pub fn with_pr_cost(mut self, cost: f64) -> Result<Self, StampPolicyError> {
-        self.pr_cost = checked_cost(cost)?;
+        self.pr_cost = checked_cost(StampCostSetting::PathRequestCost, cost)?;
         Ok(self)
     }
 
@@ -151,7 +174,7 @@ impl StampPolicy {
     ///
     /// Rejects like [`with_destination_cost`](Self::with_destination_cost).
     pub fn with_destination_value(mut self, value: f64) -> Result<Self, StampPolicyError> {
-        self.destination_value = checked_cost(value)?;
+        self.destination_value = checked_cost(StampCostSetting::DestinationValue, value)?;
         Ok(self)
     }
 
@@ -162,7 +185,7 @@ impl StampPolicy {
     ///
     /// Rejects like [`with_destination_cost`](Self::with_destination_cost).
     pub fn with_pr_value(mut self, value: f64) -> Result<Self, StampPolicyError> {
-        self.pr_value = checked_cost(value)?;
+        self.pr_value = checked_cost(StampCostSetting::PathRequestValue, value)?;
         Ok(self)
     }
 
@@ -278,10 +301,10 @@ impl StampPolicy {
     }
 }
 
-fn checked_cost(cost: f64) -> Result<f64, StampPolicyError> {
-    if cost_in_range(cost) {
-        Ok(cost)
+fn checked_cost(setting: StampCostSetting, value: f64) -> Result<f64, StampPolicyError> {
+    if cost_in_range(value) {
+        Ok(value)
     } else {
-        Err(StampPolicyError::InvalidCost(cost))
+        Err(StampPolicyError::InvalidCost { setting, value })
     }
 }

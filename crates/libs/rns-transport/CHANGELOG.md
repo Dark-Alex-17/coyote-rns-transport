@@ -527,8 +527,10 @@ Removed) bullet of its own, marked as such.
   costs; `enforce(bool)` sets both enforcement flags and leaves emission
   alone, and `with_enforce_link_requests` and `with_emit` set one flag
   each. The cost and value builders return the new `#[non_exhaustive]`
-  `StampPolicyError::InvalidCost` for NaN, infinite, negative and
-  above-`STAMP_COST_CAP` values instead of clamping them;
+  `StampPolicyError::InvalidCost { setting, value }` for NaN, infinite,
+  negative and above-`STAMP_COST_CAP` values instead of clamping them,
+  `setting` being the new `#[non_exhaustive]` `StampCostSetting` that names
+  the builder, shown in the message as, for example, `path request value`;
   `with_default_link_cost` clamps finite costs to the new `LINK_COST_CAP`
   of 40 like `Destination.set_link_cost` (`RNS/Destination.py:423`) and
   returns `StampPolicyError::InvalidLinkCost` for NaN and infinities;
@@ -538,10 +540,12 @@ Removed) bullet of its own, marked as such.
   Pinned by `stamp_parts/policy_tests.rs` (the 1.6.2 defaults, the
   `disabled` flags, `enforce(false)` keeping emission, every rejected and
   clamped value, and `StampPolicy::default()` equal to `disabled()` in the
-  crate's unit tests) and `rns_1_6_2_stamps_parts/policy_default.rs`
+  crate's unit tests, and the setting each rejection names) and
+  `rns_1_6_2_stamps_parts/policy_default.rs`
   (`StampPolicy::default()`, `TransportConfig::default()` and
   `TransportConfig::new` yield `python_1_6_2()` without the
-  `test-harness-legacy-stamps` feature).
+  `test-harness-legacy-stamps` feature, and a rejection destructured
+  outside the crate).
 - `TransportConfig::set_stamp_policy`, `stamp_policy`, `set_storage_path`
   and `storage_path` (`transport/config.rs`): the config stores a
   `StampPolicy`, `StampPolicy::default()` unless set, and an optional

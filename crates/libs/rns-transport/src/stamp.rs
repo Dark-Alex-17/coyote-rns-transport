@@ -57,7 +57,7 @@ pub use path_request_ext::{
     PathRequestStampExt, PATH_REQUEST_EXT_LENGTH, PATH_REQUEST_EXT_MARKER,
     PATH_REQUEST_LEGACY_LENGTH, PATH_REQUEST_LENGTH, PATH_REQUEST_STAMPED_LENGTH,
 };
-pub use policy::{StampPolicy, StampPolicyError, MIN_STAMP_TIMEOUT};
+pub use policy::{StampCostSetting, StampPolicy, StampPolicyError, MIN_STAMP_TIMEOUT};
 pub(crate) use tab::TAB;
 pub use target::{target_from_cost, target_from_fp, Target};
 pub use value::{stamp_valid, stamp_value, stamp_value_legacy, stamp_workblock};

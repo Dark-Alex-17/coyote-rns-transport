@@ -62,25 +62,44 @@ fn single_flag_builders_leave_the_other_flags_alone() {
 
 type CostSetter = fn(StampPolicy, f64) -> Result<StampPolicy, StampPolicyError>;
 
-const COST_SETTERS: [(&str, CostSetter); 4] = [
-    ("destination_cost", StampPolicy::with_destination_cost),
-    ("pr_cost", StampPolicy::with_pr_cost),
-    ("destination_value", StampPolicy::with_destination_value),
-    ("pr_value", StampPolicy::with_pr_value),
+const COST_SETTERS: [(&str, CostSetter, StampCostSetting); 4] = [
+    ("destination_cost", StampPolicy::with_destination_cost, StampCostSetting::DestinationCost),
+    ("pr_cost", StampPolicy::with_pr_cost, StampCostSetting::PathRequestCost),
+    ("destination_value", StampPolicy::with_destination_value, StampCostSetting::DestinationValue),
+    ("pr_value", StampPolicy::with_pr_value, StampCostSetting::PathRequestValue),
 ];
 
 #[test]
 fn cost_setters_reject_values_outside_the_stamp_cost_range() {
     let cap = f64::from(STAMP_COST_CAP);
-    for (name, setter) in COST_SETTERS {
+    for (name, setter, expected) in COST_SETTERS {
         for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, -0.5, cap + 0.1, 150.0] {
             let result = setter(StampPolicy::python_1_6_2(), bad);
             assert!(
-                matches!(result, Err(StampPolicyError::InvalidCost(_))),
-                "{name} accepted {bad}"
+                matches!(
+                    result,
+                    Err(StampPolicyError::InvalidCost { setting, .. }) if setting == expected
+                ),
+                "{name} gave {result:?} for {bad}"
             );
         }
     }
+}
+
+#[test]
+fn an_invalid_cost_error_names_the_setting_and_the_value() {
+    let messages = COST_SETTERS.map(|(_, setter, _)| {
+        setter(StampPolicy::python_1_6_2(), 150.0).expect_err("150 is above the cap").to_string()
+    });
+    assert_eq!(
+        messages,
+        [
+            "destination cost 150 is NaN or outside 0..=100",
+            "path request cost 150 is NaN or outside 0..=100",
+            "destination value 150 is NaN or outside 0..=100",
+            "path request value 150 is NaN or outside 0..=100",
+        ]
+    );
 }
 
 #[test]

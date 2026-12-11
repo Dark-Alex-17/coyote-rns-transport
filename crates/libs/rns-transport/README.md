@@ -1616,7 +1616,8 @@ requests.
 
 The cost setters validate when the policy is built. `with_destination_cost`,
 `with_destination_value`, `with_pr_cost` and `with_pr_value` return
-`Err(StampPolicyError::InvalidCost)` for NaN, infinite, negative and
+`Err(StampPolicyError::InvalidCost { setting, value })`, where `setting` is
+the `StampCostSetting` the value was given to, for NaN, infinite, negative and
 above-100 values (`STAMP_COST_CAP`, `RNS/Transport.py:198`) rather than
 clamping them the way Python's `[stamps]` config does
 (`RNS/Reticulum.py:555`), so a mistyped cost is never advertised as the cap.

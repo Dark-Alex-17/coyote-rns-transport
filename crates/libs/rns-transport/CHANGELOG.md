@@ -545,7 +545,9 @@ Removed) bullet of its own, marked as such.
   alone, and `with_enforce_link_requests` and `with_emit` set one flag
   each. The cost and value builders return the new `#[non_exhaustive]`
   `StampPolicyError::InvalidCost { setting, value }` for NaN, infinite,
-  negative and above-`STAMP_COST_CAP` values instead of clamping them,
+  negative and above-`STAMP_COST_CAP` values instead of clamping them, the
+  variant itself `#[non_exhaustive]` so a destructure outside the crate
+  ends in `..` and a later field is an additive change,
   `setting` being the new `#[non_exhaustive]` `StampCostSetting` that names
   the builder, shown in the message as, for example, `path request value`;
   `with_default_link_cost` clamps finite costs to the new `LINK_COST_CAP`

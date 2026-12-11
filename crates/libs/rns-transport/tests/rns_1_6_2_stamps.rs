@@ -35,6 +35,8 @@ mod path_request_ingress;
 mod path_request_usage_probe;
 #[path = "rns_1_6_2_stamps_parts/policy_default.rs"]
 mod policy_default;
+#[path = "rns_1_6_2_stamps_parts/policy_invalid_cost.rs"]
+mod policy_invalid_cost;
 #[path = "rns_1_6_2_stamps_parts/python_verify.rs"]
 mod python_verify;
 #[path = "support/read_for.rs"]

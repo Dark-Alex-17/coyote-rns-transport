@@ -19,9 +19,13 @@ const STAMP_TIMEOUT: Duration = Duration::from_secs(15);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum StampCostSetting {
+    /// Set by [`StampPolicy::with_destination_cost`].
     DestinationCost,
+    /// Set by [`StampPolicy::with_pr_cost`].
     PathRequestCost,
+    /// Set by [`StampPolicy::with_destination_value`].
     DestinationValue,
+    /// Set by [`StampPolicy::with_pr_value`].
     PathRequestValue,
 }
 
@@ -43,6 +47,7 @@ pub enum StampPolicyError {
     /// An announce or path request cost or value is NaN or outside `0..=STAMP_COST_CAP`.
     /// The derived `PartialEq` never matches a NaN `value`; test with `matches!`.
     #[error("{setting} {value} is NaN or outside 0..={STAMP_COST_CAP}")]
+    #[non_exhaustive]
     InvalidCost { setting: StampCostSetting, value: f64 },
     /// The default link request cost is NaN or infinite.
     #[error("link stamp cost {0} is not finite")]

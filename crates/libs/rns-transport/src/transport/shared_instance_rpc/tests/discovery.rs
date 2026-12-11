@@ -168,7 +168,7 @@ impl Drop for PythonSharedInstance {
 }
 
 #[tokio::test]
-#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; TASK-086 runs it in the hil-pr step"] // TASK-086
+#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; CI runs it in the verify.yml hil-pr step"] // TASK-086
 async fn a_pinned_python_shared_instance_registers_the_requester_and_refuses_a_blocked_type() {
     const PINNED_RETICULUM: &str = "88bbf939a8e2a3b61f2504d011cfd685c9de290c";
     let python_repo = std::env::var("RETICULUM_PY_REPO")

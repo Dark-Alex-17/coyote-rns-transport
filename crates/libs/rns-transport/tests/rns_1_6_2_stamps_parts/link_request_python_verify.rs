@@ -97,7 +97,7 @@ async fn emitted_link_request(destination: &SingleInputDestination) -> Packet {
 }
 
 #[tokio::test]
-#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; TASK-086 runs it in the hil-pr step"] // TASK-086
+#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; CI runs it in the verify.yml hil-pr step"] // TASK-086
 async fn rust_link_requests_validate_in_pinned_python() {
     let python_repo = pinned_python_repo();
     let destination = fixture_destination();

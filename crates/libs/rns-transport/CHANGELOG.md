@@ -226,8 +226,8 @@ Removed) bullet of its own, marked as such.
   stamp wait)
   and `rns_1_6_2_stamps_parts/announce_emit_transport.rs` (the one real
   grind, between two transports on the Python 1.6.2 policy over TCP
-  loopback, ignored by default; it runs only with `--ignored`, and no CI
-  tier runs it today);
+  loopback, ignored by default; it runs only with `--ignored`, which the
+  `verify.yml` `hil-pr` job does);
   `transport/tests_parts/announce_stamp_enforcement.rs` turns
   emission off for the test that announces a hand-built block, and the
   inbound flood of `transport/tests_parts/two_transport_loopback_lifecycle_probe.rs`
@@ -1447,6 +1447,20 @@ Removed) bullet of its own, marked as such.
   bytes, and more than two segments at 1200 bytes with a full first
   segment advertised; ignored by default, as they need the pinned Python
   checkout).
+- CI only, no library change: the `hil-pr` job of `verify.yml` runs every
+  ignored test that needs the pinned Python Reticulum 1.6.2 checkout, by
+  exact name, against the `Reticulum-1.6` checkout after checking its
+  revision: the two library tests
+  `transport/tests_parts/announce_emit_stamp_store_python.rs` and
+  `transport/shared_instance_rpc/tests/discovery.rs`, and the ignored
+  tests of `tests/announce_stamp_receive_usage_probe.rs`,
+  `tests/rns_1_6_2_stamps_probe.rs`, `tests/rns_1_6_2_stamps_sweep.rs`,
+  `tests/rns_1_6_2_stamps.rs` and `tests/resource_hashmap_stride_python.rs`.
+  The same step runs the `reticulumd` live interop target
+  `tests/python_rns_1_6_interop.rs`, where a transport on the Python 1.6.2
+  stamp policy trades announces, path requests, links both ways and
+  resources with a pinned Python 1.6.2 `rnsd` and a second Python client of
+  it, as a shared-instance local client and as a TCP client.
 
 ## 0.18.5 - 2026-11-23
 

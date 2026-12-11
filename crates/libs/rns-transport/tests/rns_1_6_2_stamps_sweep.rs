@@ -102,7 +102,7 @@ fn run_oracle(python_repo: &str, request: &Value) -> Value {
 }
 
 #[test]
-#[ignore = "requires RETICULUM_PY_REPO at the pinned Python Reticulum 1.6.2 checkout and LXMF_PYTHON_BIN; TASK-086 runs it in the hil-pr step"]
+#[ignore = "requires RETICULUM_PY_REPO at the pinned Python Reticulum 1.6.2 checkout and LXMF_PYTHON_BIN; CI runs it in the verify.yml hil-pr step"] // TASK-086
 fn whole_domains_match_pinned_python() {
     let python_repo = std::env::var("RETICULUM_PY_REPO").expect("set RETICULUM_PY_REPO");
     let revision = Command::new("git")

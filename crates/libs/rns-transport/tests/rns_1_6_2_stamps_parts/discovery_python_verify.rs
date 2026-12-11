@@ -96,7 +96,7 @@ fn legacy_stamped(payload: &[u8]) -> Vec<u8> {
 }
 
 #[test]
-#[ignore = "requires RETICULUM_PY_REPO at the pinned Python Reticulum 1.6.2 checkout and LXMF_PYTHON_BIN; TASK-086 runs it in the hil-pr step"] // TASK-086
+#[ignore = "requires RETICULUM_PY_REPO at the pinned Python Reticulum 1.6.2 checkout and LXMF_PYTHON_BIN; CI runs it in the verify.yml hil-pr step"] // TASK-086
 fn rust_discovery_announces_validate_in_pinned_python() {
     let python_repo = pinned_python_repo();
     let interfaces =

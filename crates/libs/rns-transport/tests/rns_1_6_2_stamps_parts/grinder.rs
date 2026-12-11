@@ -144,7 +144,7 @@ fn nan_required_cost_fails_closed_for_verification() {
 }
 
 #[test]
-#[ignore = "requires RETICULUM_PY_REPO at the pinned Python Reticulum 1.6.2 checkout and LXMF_PYTHON_BIN; TASK-086 runs it in the hil-pr step"] // TASK-086
+#[ignore = "requires RETICULUM_PY_REPO at the pinned Python Reticulum 1.6.2 checkout and LXMF_PYTHON_BIN; CI runs it in the verify.yml hil-pr step"] // TASK-086
 fn grinder_output_validates_in_pinned_python() {
     let python_repo = std::env::var("RETICULUM_PY_REPO")
         .expect("set RETICULUM_PY_REPO to the pinned Python Reticulum checkout");

@@ -44,7 +44,7 @@ async fn wait_until(what: &str, mut condition: impl FnMut() -> bool) {
 }
 
 #[test]
-#[ignore = "runs a real 25-bit announce stamp grind of random duration, up to minutes; TASK-086 adds it to the hil-pr step"] // TASK-086
+#[ignore = "runs a real 25-bit announce stamp grind of random duration, up to minutes; CI runs it in the verify.yml hil-pr step"] // TASK-086
 fn python_1_6_2_transports_hear_each_other_after_a_real_grind() {
     let _timing = timing();
     let runtime = tokio::runtime::Builder::new_current_thread()

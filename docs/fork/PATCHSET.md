@@ -45,8 +45,8 @@ The `resource hashmap stride` patch is fork commits `cb13b50e`, `05978a66`, `bc3
 The `python 1.6 live interop` patch is fork commit `a5937dd1`.
 The `python 1.6 test hardening` patch is fork commit `03f487b2`.
 The `release debt` patch is fork commits `565bc03b`, `9ab23c0b`, `af87e586`, `f0604ab1`, `5722534e`, `e96d174e`, `3e73a394`, `ed1dbe9d`, `9be93b46`, `c8ea4c94`, `c6e3dc0f` and `33941742`.
-The `release 0.19.0` patch carries no other id and is the fork commit that
-cuts the release.
+The `release 0.19.0` patch carries no other id and is fork commit
+`f0f2df5b`.
 
 | File | Patch |
 | --- | --- |
@@ -1771,6 +1771,40 @@ scope):` group lists tunnel synthesis extensions and reverse synthesis, the
 deduplication, path pool culling, the known destinations store, identity
 value grinding, the `[stamps]` config section, and the rnpath and rnstatus
 stamp columns. Docs only, no library change.
+
+Fork commit `f0f2df5b`: release 0.19.0.
+It bumps the crate version to 0.19.0 at every manifest and consumer-snippet
+site (`Cargo.toml`, `crates/libs/rns-transport/Cargo.toml`,
+`crates/apps/reticulumd/Cargo.toml`, `crates/apps/rns-tools/Cargo.toml`, the
+snippet in `crates/libs/rns-transport/README.md` and
+`docs/getting-started.md`) and in `Cargo.lock` and
+`crates/libs/rns-transport/fuzz/Cargo.lock`, where the fuzz lock changes
+only its version line, and retargets the two hand pins in
+`crates/apps/reticulumd/tests/fork_publish_contract.rs` to `0.19.0`; the
+root `VERSION` file stays. In the same commit, so no tree between the bump
+and the notes fails the minor-bump release-notes rule, it promotes
+`## Unreleased` to `## 0.19.0 - 2026-12-11` in the crate `CHANGELOG.md`
+with `### Breaking` first, gives the hashmap stride bullet its
+`Migration:` clause, has the `DiscoveryAnnounceError` bullet name the lost
+`Clone`, `PartialEq` and unwind-safety the semver run reports, puts the
+macOS-runner ledger-pin wording in the past tense, and opens `### Changed`
+on the version bullet (10 major semver findings against `v0.18.5`, the ten
+lints by name) and the restated include-set bullet naming fifteen parts. It
+renames this section from `## Unreleased` to `## 0.19.0`, adds the
+`release 0.19.0` legend and rows, and adds the 0.19.0 block to the
+`## Patch list` of the crate README, folded into the intro sentence with
+the 0.18.5 block left as a standalone paragraph; its bullets are the
+stamps, the resource 1.6.2 changes, the rnsd RPC additions, interface
+discovery, the Python-in-the-loop proofs, and the consumer note (pin
+0.19.0, read `### Breaking`, stamps enforced by default with
+`enforce(false)` and `disabled()` as the escape hatches, resource receivers
+upgraded first). The label pins in `ledger_contract.rs` read `0.19.0`
+first with no `Unreleased` label; `readme_patch_list.rs` keeps the 0.18.5
+block as a relative-order twin with its needles in a const; the
+`release_0_18_5_probe.rs` date pin keeps only its `contains` check, its
+ledger pin slices the 0.18.5 section by heading, its consumer-note pin
+drops the dependency snippet, and its hand-pins test moves to the new
+`release_0_19_0_probe.rs`, included from `fork_release_docs_contract.rs`.
 
 ## 0.18.5 (upstream 0.14.0)
 

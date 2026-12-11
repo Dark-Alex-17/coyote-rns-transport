@@ -2389,19 +2389,30 @@ Not implemented (transport-node features outside the client scope):
   dropped on ingress (`RNS/Transport.py:2123-2130`), at RNS 1.6.2, commit
   `88bbf939`.
 - The hop limit is fixed: a received packet whose header already carries
-  128 hops, `PATHFINDER_M`, fails to decode and is dropped, and no setting
-  lowers that, transport-wide or per interface; a count the local hops delta
-  raises past 128 is dropped as a protocol violation
-  (`transport/inbound_processing.rs`). Python drops a packet whose received
-  hop count is not below `Transport.HOP_LIMITER`, or below the receiving
-  interface's `hop_limiter` when one is set, before it adds its own hop, and
-  counts it in the interface's `hop_limiter_hits` (`RNS/Transport.py:2108-2109`,
+  128 hops, `PATHFINDER_M`, fails to decode on every carrier and is dropped
+  (`packet.rs:201`), and no setting lowers that, transport-wide or per
+  interface. Python drops a packet whose received hop count is not below
+  `Transport.HOP_LIMITER`, or below the receiving interface's `hop_limiter`
+  when one is set, before it adds its own hop, and counts it in the
+  interface's `hop_limiter_hits` (`RNS/Transport.py:2108-2109`, `:2114`,
   `RNS/Interfaces/Interface.py:392-393`). `[filter] hop_limiter` and an
   interface's `hop_limiter` set the two, clamped to 0 through `PATHFINDER_M`
-  (`RNS/Reticulum.py:529-531`, `:1074-1077`); at the default of 128 both
-  sides drop the same packets. Python also removes a path longer than
-  `HOP_LIMITER` from its table (`RNS/Transport.py:1216`), at RNS 1.6.2,
-  commit `88bbf939`.
+  (`RNS/Reticulum.py:529-531`, `:1074-1077`). After decoding, the crate adds
+  the receive hop, takes it back off for a packet from a local client or
+  from the shared instance, and drops a count above 128 as a protocol
+  violation (`transport/inbound_processing.rs:184-186`, `:197`). The hop
+  taken back off lets a received count of 127 through, as Python does, and
+  cannot let 128 through because decoding has already refused it. The one
+  difference at the default of 128 is the local hops delta: when this
+  process is not attached to a shared instance, a packet that arrives with
+  0 hops on an interface other than the shared instance, addressed to a
+  destination that is not plain or group, has the delta from
+  `set_local_hops_delta` added before that check
+  (`transport/inbound_processing.rs:156-159`, `transport/handler.rs:433-446`),
+  so a delta of 128 or more drops it, 129 or more for a packet from a local
+  client, where Python adds no delta before its check. Python also removes
+  a path longer than `HOP_LIMITER` from its table
+  (`RNS/Transport.py:1216`), at RNS 1.6.2, commit `88bbf939`.
 - A pending announce rebroadcast goes out on every interface but the one
   the announce arrived on, and only hearing it passed on by another node
   ends it early (`transport/announce_table.rs`). Python 1.6.2 also leaves

@@ -1503,8 +1503,8 @@ Removed) bullet of its own, marked as such.
   stamp fixture over a TCP listener, and the hashmap stride between Rust
   peers either side of the 403-byte link a full stride-74 update needs. The
   pinned Python verifier is fed `.dstamp` records it must load and refuse
-  (`RNS/Stamps.py:999-1022`). The Python reference pin check reads a pin
-  site as near a 1.6 version as a 1.5 one as a 1.6 pin and reports a failing
+  (`RNS/Stamps.py:999-1022`). The Python reference pin check resolves a pin
+  site equally near 1.5 and 1.6 to 1.6 and reports a failing
   `git ls-files` as its own error. The `reticulumd` live interop target
   adds the 300-byte resource case over the TCP client and reads the
   `rate_table` case from one row. Pinned by

@@ -1646,9 +1646,9 @@ refuse cases for the pinned Python verifier, a stamped link between two Rust
 transports over loopback TCP, the discovery receive and hashmap stride usage
 targets, a contract holding the `hil-pr` step's `--exact` lists to the tests
 whose ignore reasons name it, a one-row `rate_table` read and the 300-byte
-resource case over the TCP client in the live interop target, and a
-deterministic 1.6 tie-break and a separate `git ls-files` error in the Python
-reference pin check.
+resource case over the TCP client in the live interop target, and, in the
+Python reference pin check, a rule that resolves a pin site equally near 1.5
+and 1.6 to 1.6 and a separate `git ls-files` error.
 
 R21, python 1.6 live interop. Test tooling and CI only, no library change.
 Upstream site: none; upstream has no test against a live Python 1.6.2 node.

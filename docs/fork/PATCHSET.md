@@ -44,7 +44,7 @@ The `discovery auto-connect` patch is fork commits `95398833` and `4d4545ac`.
 The `resource hashmap stride` patch is fork commits `cb13b50e`, `05978a66`, `bc351958`, `6e2e0f00` and `d6c11b14`.
 The `python 1.6 live interop` patch is fork commit `a5937dd1`.
 The `python 1.6 test hardening` patch is fork commit `03f487b2`.
-The `release debt` patch is fork commits `565bc03b`, `9ab23c0b`, `af87e586`, `f0604ab1`, `5722534e`, `e96d174e`, `3e73a394`, `ed1dbe9d`, `9be93b46`, `c8ea4c94` and `c6e3dc0f`.
+The `release debt` patch is fork commits `565bc03b`, `9ab23c0b`, `af87e586`, `f0604ab1`, `5722534e`, `e96d174e`, `3e73a394`, `ed1dbe9d`, `9be93b46`, `c8ea4c94`, `c6e3dc0f` and `33941742`.
 
 | File | Patch |
 | --- | --- |
@@ -1657,10 +1657,11 @@ Python reference pin check, a rule that resolves a pin site equally near 1.5
 and 1.6 to 1.6 and a separate `git ls-files` error.
 
 Fork commits `565bc03b`, `9ab23c0b`, `af87e586`, `f0604ab1`, `5722534e`,
-`e96d174e`, `3e73a394`, `ed1dbe9d`, `9be93b46`, `c8ea4c94` and `c6e3dc0f`:
-R23, release debt. Two dead public items removed, the stamp policy cost
-error naming its setting, one accessor moved, test and fuzz hygiene, and the
-stamp persistence docs brought in line with the code.
+`e96d174e`, `3e73a394`, `ed1dbe9d`, `9be93b46`, `c8ea4c94`, `c6e3dc0f` and
+`33941742`: R23, release debt. Two dead public items removed, the stamp
+policy cost error naming its setting, one accessor moved, test and fuzz
+hygiene, the stamp persistence docs brought in line with the code, and the
+README divergence register completed.
 
 R21, python 1.6 live interop. Test tooling and CI only, no library change.
 Upstream site: none; upstream has no test against a live Python 1.6.2 node.
@@ -1750,6 +1751,18 @@ CHANGELOG describe stamp persistence under
 path is not replaced by a ground stamp. The CHANGELOG gains Breaking
 entries for the two removals and for the stamp-stripped
 `AnnounceEvent::app_data`.
+The crate README's Known divergences register names its second cite tier,
+RNS 1.6.2 at commit `88bbf939`, beside the 1.5.2 one, and gains entries for
+a link request key grind that fails (`Transport::link` returns
+`RnsError::StampUnavailable` where Python closes the `Link` with
+`STAMP_FAILURE`), for the stamp cost clamps of `stamp::cost_to_fp` and
+`stamp::target_from_fp`, and for stamps kept in memory without a storage
+root. A `Not implemented (transport-node features outside the client
+scope):` group lists tunnel synthesis extensions and reverse synthesis, the
+`[filter]` type lists, the configurable hop limiter, rebroadcast
+deduplication, path pool culling, the known destinations store, identity
+value grinding, the `[stamps]` config section, and the rnpath and rnstatus
+stamp columns. Docs only, no library change.
 
 ## 0.18.5 (upstream 0.14.0)
 

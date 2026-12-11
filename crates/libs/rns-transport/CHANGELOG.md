@@ -1448,8 +1448,12 @@ Removed) bullet of its own, marked as such.
   Unset and 0 still mean the default. Pinned by the daemon's
   `discovery_publish` unit tests
   (`a_negative_discovery_stamp_value_falls_back_to_the_default`,
-  `a_discovery_stamp_value_above_the_stamp_cost_cap_falls_back_to_the_default`
-  and `discovery_stamp_values_from_zero_to_the_cap_are_kept_and_zero_means_the_default`).
+  `a_discovery_stamp_value_above_the_stamp_cost_cap_falls_back_to_the_default`,
+  `discovery_stamp_values_from_zero_to_the_cap_are_kept_and_zero_means_the_default`,
+  which keeps a value of exactly `STAMP_COST_CAP`, and
+  `only_an_out_of_range_discovery_stamp_value_is_warned_about`, which reads
+  the warning naming the value and the interface, and nothing at the cap or
+  at 0, from the daemon's log capture).
 - Test-only, no library change: the hashmap stride change under Breaking
   is pinned by `src/resource/tests_hashmap_stride.rs` (the stride and the
   403-byte threshold against the pinned Python figures, 46 parts as the

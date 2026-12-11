@@ -153,6 +153,7 @@ fn configured_announcement(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_log;
     use rns_transport::discovery::announce::{decode_plain_announce, encode_plain_announce};
     use rns_transport::stamp::{GrindOptions, GrindOutcome};
     use serde_json::json;
@@ -265,12 +266,16 @@ mod tests {
     }
 
     fn stamp_value_of(setting: JsonValue) -> f64 {
+        stamp_value_named("backbone", setting)
+    }
+
+    fn stamp_value_named(name: &str, setting: JsonValue) -> f64 {
         let record = InterfaceRecord {
             kind: "backbone".to_string(),
             enabled: true,
             host: Some("relay.example".to_string()),
             port: Some(4242),
-            name: Some("backbone".to_string()),
+            name: Some(name.to_string()),
             settings: Some(json!({ "discoverable": true, "discovery_stamp_value": setting })),
         };
         let configured = configured_discovery_announcements(
@@ -300,8 +305,33 @@ mod tests {
     fn discovery_stamp_values_from_zero_to_the_cap_are_kept_and_zero_means_the_default() {
         assert_eq!(stamp_value_of(json!(0)), DEFAULT_STAMP_VALUE);
         assert_eq!(stamp_value_of(json!(null)), DEFAULT_STAMP_VALUE);
-        for value in [1.0, 14.5, 100.0] {
+        for value in [1.0, 14.5, f64::from(STAMP_COST_CAP)] {
             assert_eq!(stamp_value_of(json!(value)), value);
         }
+    }
+
+    #[test]
+    fn only_an_out_of_range_discovery_stamp_value_is_warned_about() {
+        test_log::install();
+        for (name, value, expected) in [
+            ("stamp-warn-negative", json!(-1), Some("-1")),
+            ("stamp-warn-above-cap", json!(100.5), Some("100.5")),
+            ("stamp-warn-at-cap", json!(f64::from(STAMP_COST_CAP)), None),
+            ("stamp-warn-zero", json!(0), None),
+        ] {
+            stamp_value_named(name, value);
+            let lines = test_log::records_containing(&format!(" for {name} "));
+            let expected = expected.map(|shown| {
+                (
+                    log::Level::Warn,
+                    format!(
+                        "discovery_stamp_value {shown} for {name} is outside 0 to 100; using 16"
+                    ),
+                )
+            });
+            assert_eq!(lines, Vec::from_iter(expected), "{name}");
+        }
+        let transport_id = hex::encode([0x33; 16]);
+        assert!(test_log::records_containing(&transport_id).is_empty());
     }
 }

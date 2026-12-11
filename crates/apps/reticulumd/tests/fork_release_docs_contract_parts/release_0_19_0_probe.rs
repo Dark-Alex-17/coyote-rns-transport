@@ -11,16 +11,22 @@
 // block's consumer note with the stamp policy escape hatch and the
 // receiver-first upgrade order, the patch-set ledger opening on this release
 // with the id-less release patch in its legend and this file rowed under it,
+// the cut commit cited in that legend and in the release paragraph header,
 // the publish contract's two hand pins reading the release version, the
 // release artefacts ASCII with no plan or task id, and the divergence
-// register naming the RNS 1.6.2 reference commit. The pins over the current
-// tree, which the next release cut demotes, are the first-release-heading
-// test, the ledger-opening assertion of the patch-set test, the README
-// opening and `[dependencies]` snippet pins of the patch-list test, and the
-// crate-manifest version and publish-contract literal count of the
-// hand-pins test; the rest hold facts about the 0.19.0 section itself.
-// `first_release_heading` and `patchset_opening_section` are shared with the
-// 0.18.3 probe.
+// register naming the RNS 1.6.2 reference commit. One more reads the ledger
+// against the history it ships with: the 0.19.0 section cites exactly the
+// commits of the release's own range, with the id-less release patch citing
+// no ledger-only commit. The pins over the current tree, which the next
+// release cut demotes, are the first-release-heading test, the
+// ledger-opening assertion of the patch-set test, the README opening and
+// `[dependencies]` snippet pins of the patch-list test, the crate-manifest
+// version and publish-contract literal count of the hand-pins test, and the
+// range test, whose range runs from the previous tag to the release tag once
+// that is reachable and to HEAD before; the rest hold facts about the 0.19.0
+// section itself. `first_release_heading` and `patchset_opening_section` are
+// shared with the 0.18.3 probe, and the git and hash helpers with the 0.18.5
+// probe.
 
 /// The 0.19.0 heading carries the day the release was cut and is the first
 /// release heading of the CHANGELOG.
@@ -253,8 +259,11 @@ fn patchset_0_19_0_section(ledger: &str) -> &str {
 
 /// The first release section of the patch-set ledger is
 /// `## 0.19.0 (upstream 0.14.0)`; it opens on the files changed since
-/// `0.18.5`, its legend names the id-less `release 0.19.0` patch, and the
-/// table rows this file under `release 0.19.0`.
+/// `0.18.5`, its legend names the id-less `release 0.19.0` patch and cites
+/// the cut commit `f0f2df5b` both there and in the release paragraph header,
+/// and the table rows this file under `release 0.19.0`. The citations are
+/// `contains` checks so the ledger may cite later commits too; the only
+/// commits this pin cannot name are the ones that touch this file.
 #[test]
 fn release_0_19_0_patchset_opens_on_the_release_patch() {
     let ledger = read_repo_file("docs/fork/PATCHSET.md");
@@ -269,9 +278,25 @@ fn release_0_19_0_patchset_opens_on_the_release_patch() {
         prose.contains("Every file changed since the `0.18.5` release"),
         "the 0.19.0 section opens on the files changed since 0.18.5"
     );
+    let release_marker = "The `release 0.19.0` patch carries no other id and is fork";
+    let release_legend_start =
+        prose.find(release_marker).expect("the 0.19.0 legend names the id-less release patch");
+    let release_legend = &prose[release_legend_start + release_marker.len()..];
+    let release_legend = &release_legend[..release_legend.find('.').expect("sentence end")];
     assert!(
-        prose.contains("The `release 0.19.0` patch carries no other id and is"),
-        "the 0.19.0 legend names the id-less release patch"
+        release_legend.contains("`f0f2df5b`"),
+        "the `release 0.19.0` legend should cite the cut commit: {release_legend}"
+    );
+    let release_label = ": release 0.19.0.";
+    let release_header_end =
+        prose.find(release_label).expect("the release paragraph header carries its label");
+    let release_header_start = prose[..release_header_end]
+        .rfind("Fork commit")
+        .expect("the release paragraph header opens on `Fork commit`");
+    let release_header = &prose[release_header_start..release_header_end];
+    assert!(
+        release_header.contains("`f0f2df5b`"),
+        "the release paragraph header should cite the cut commit: {release_header}"
     );
     assert!(
         section.lines().any(|line| {
@@ -343,5 +368,83 @@ fn release_0_19_0_divergence_register_names_the_1_6_2_reference_commit() {
     let preamble = joined_prose(&register[..register.find("\n- ").expect("register entries")]);
     for needle in ["`ea98db4f`, RNS 1.5.2", "\"at RNS 1.6.2, commit `88bbf939`\""] {
         assert!(preamble.contains(needle), "the register preamble should say {needle:?}");
+    }
+}
+
+/// The 0.19.0 patch-set section cites exactly the commits of its range:
+/// every short hash in its legend, patch headers and narratives is a commit
+/// reachable from the `coyote-rns-transport-v0.19.0` tag when that is
+/// reachable from HEAD, else from HEAD, and not from the
+/// `coyote-rns-transport-v0.18.5` tag; every commit in that range that
+/// touched a file other than the two ledgers (`CHANGELOG.md`,
+/// `PATCHSET.md`) is cited at least once, and the id-less `release 0.19.0`
+/// patch cites no ledger-only commit, as the 0.18.5 cut did not. Skips, in
+/// so many words, on a checkout without the previous tag.
+#[test]
+fn release_0_19_0_ledger_cites_exactly_the_commits_of_its_range() {
+    let previous = "coyote-rns-transport-v0.18.5";
+    let release = "coyote-rns-transport-v0.19.0";
+    if is_ancestor_of(previous, "HEAD") != Some(true) {
+        eprintln!("skipping: tag {previous} is not reachable from HEAD in this checkout");
+        return;
+    }
+    // Once the release tag is reachable the range closes on it: later
+    // commits belong to the next section. Before the tag exists the tree is
+    // the release in progress and HEAD closes the range.
+    let head = if is_ancestor_of(release, "HEAD") == Some(true) { release } else { "HEAD" };
+    let ledger = read_repo_file("docs/fork/PATCHSET.md");
+    let section = patchset_0_19_0_section(&ledger);
+    let hashes = cited_short_hashes(section);
+    assert!(
+        hashes.len() >= 100,
+        "the 0.19.0 section cites the stamp, resource, rpc, discovery, interop and release \
+         commits, found {hashes:?}"
+    );
+    let mut wrong: Vec<String> = Vec::new();
+    for hash in &hashes {
+        match (is_ancestor_of(hash, head), is_ancestor_of(hash, previous)) {
+            (Some(true), Some(false)) => {}
+            (None, _) | (_, None) => wrong.push(format!("`{hash}` does not resolve to a commit")),
+            (Some(false), _) => wrong.push(format!("`{hash}` is not reachable from {head}")),
+            (_, Some(true)) => wrong.push(format!("`{hash}` was already released in {previous}")),
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "the 0.19.0 ledger should cite only {previous}..{head} commits:\n{}",
+        wrong.join("\n")
+    );
+
+    let ledgers = ["crates/libs/rns-transport/CHANGELOG.md", "docs/fork/PATCHSET.md"];
+    let ledger_only = |hash: &str| {
+        git_lines(&["show", "--name-only", "--format=", hash])
+            .iter()
+            .all(|file| ledgers.contains(&file.as_str()))
+    };
+    let range = format!("{previous}..{head}");
+    let uncited: Vec<String> = git_lines(&["rev-list", "--abbrev-commit", "--abbrev=8", &range])
+        .into_iter()
+        .filter(|hash| !ledger_only(hash) && !hashes.contains(&hash.as_str()))
+        .collect();
+    assert!(
+        uncited.is_empty(),
+        "every {range} commit that touched more than the ledgers should be cited by the 0.19.0 \
+         section:\n{}",
+        uncited.join("\n")
+    );
+
+    let release_marker = "The `release 0.19.0` patch carries no other id and is fork";
+    let prose = joined_prose(section);
+    let legend =
+        &prose[prose.find(release_marker).expect("the release legend") + release_marker.len()..];
+    let legend = &legend[..legend.find('.').expect("the legend sentence ends")];
+    let release_hashes = cited_short_hashes(legend);
+    assert!(!release_hashes.is_empty(), "the release legend cites its commits: {legend}");
+    for hash in release_hashes {
+        assert!(
+            !ledger_only(hash),
+            "the `release 0.19.0` patch cites `{hash}`, a ledger-only commit the 0.18.5 \
+             precedent leaves out of the patch headers"
+        );
     }
 }

@@ -1552,6 +1552,20 @@ Removed) bullet of its own, marked as such.
   where a close before any reply byte is `RpcError::NotServed`
   (`transport/shared_instance_rpc.rs`). Pinned by
   `transport/shared_instance_rpc/tests/rate_table.rs`.
+- Docs only, no library behaviour change: the crate README's Known
+  divergences register says which of its cites resolve at RNS 1.6.2, commit
+  `88bbf939`, and gains entries for a link request key grind that fails,
+  which returns `RnsError::StampUnavailable` where Python closes a `Link`
+  with `STAMP_FAILURE`, for the stamp cost clamps of `stamp::cost_to_fp` and
+  `stamp::target_from_fp`, and for announce stamps kept in memory without a
+  storage root. A `Not implemented` group lists the transport-node features
+  this crate leaves out: tunnel synthesis extensions and reverse synthesis,
+  the `[filter]` type lists, the configurable hop limiter, rebroadcast
+  deduplication, path pool culling, the known destinations store, identity
+  value grinding, the `[stamps]` config section, and the stamp columns of
+  rnpath and rnstatus. Pinned by
+  `fork_release_docs_contract_parts/crate_readme_sections.rs`, which
+  requires every register entry to cite a Python line.
 
 ## 0.18.5 - 2026-11-23
 

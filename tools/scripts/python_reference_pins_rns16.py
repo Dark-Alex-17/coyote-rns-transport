@@ -160,13 +160,16 @@ def scan_file(relative: str, content: str, version: str, revision: str) -> tuple
 
 
 def nearest_version(versions: list[VersionToken], line: int, start: int, end: int) -> str | None:
-    """The version token closest to the span, looking at most a few lines away."""
+    """The version token closest to the span, looking at most a few lines away.
+
+    A 1.6 token wins a tie, so a site midway between a 1.5 and a 1.6 cite is checked as a 1.6 pin.
+    """
     nearby = [
-        (version_start - end if version_start >= end else start - version_end, token)
+        (version_start - end if version_start >= end else start - version_end, not token.startswith("1.6."), token)
         for version_line, version_start, version_end, token in versions
         if abs(version_line - line) <= PROXIMITY_LINES
     ]
-    return min(nearby)[1] if nearby else None
+    return min(nearby)[2] if nearby else None
 
 
 def commits_beside_versions(
@@ -298,6 +301,14 @@ def self_test(root: Path, version: str, revision: str, verify_fixture: Callable[
         False,
         "a pin with no nearby 1.6 version in a file that also names 1.5 must not be claimed",
     )
+    assert_added_file(
+        "crates/libs/rns-transport/src/tied_pins.rs",
+        f'1.5.4 PINNED: &str = "unpinned" {version}\n'.encode(),
+        True,
+        "a wrong pin as near a 1.6 version as a 1.5 one must be claimed as a 1.6 site",
+    )
+    assert nearest_version([(1, 0, 5, "1.5.9"), (1, 20, 25, version)], 1, 10, 15) == version
+    assert nearest_version([(1, 20, 25, version), (1, 0, 5, "1.5.9")], 1, 10, 15) == version
     assert_added_file(
         "docs/notes/pin.md",
         f"Pinned to `{revision}`.\n".encode(),

@@ -294,6 +294,30 @@ impl Drop for ProbeDir {
 fn verify_dispatcher_refuses_unknown_kinds_and_understamped_records() {
     let python_repo = std::env::var("RETICULUM_PY_REPO").expect("set RETICULUM_PY_REPO");
     let dir = ProbeDir::new("verify");
+    let fixture: Value =
+        serde_json::from_str(include_str!("../../test-support/fixtures/rns_1_6_2_stamps.json"))
+            .expect("stamp fixture json");
+    let file = fixture["dstamp"]["file"].as_str().expect("dstamp file hex");
+    let material = fixture["announce"]["stamp_material"].as_str().expect("stamp material hex");
+    let required = fixture["announce"]["required_cost"].as_f64().expect("required announce cost");
+    let dstamp = |hex: &str, material: &str, required: f64| {
+        json!([{"kind": "dstamp", "hex": hex, "params": {
+            "destination_hash": fixture["dstamp"]["destination_hash"],
+            "material": material,
+            "required": required,
+            "stamp": fixture["dstamp"]["stamp"],
+        }}])
+    };
+    // The file is msgpack `{"v": 1, "stamp": bin8(14), "value": .., "generated": ..}`
+    // (`RNS/Stamps.py:999-1018`); these edits hit one load check each.
+    let wrong_version = file.replacen("a17601", "a17602", 1);
+    let short_stamp =
+        file.replacen("c40ef178ad42d80e00000000008c7e90", "c40df178ad42d80e00000000008c7e", 1);
+    let mut other_material = material.to_string();
+    other_material.replace_range(..2, if material.starts_with("00") { "01" } else { "00" });
+    for edited in [&wrong_version, &short_stamp] {
+        assert_ne!(edited, file, "the dstamp fixture has the bytes the edit replaces");
+    }
     let cases = [
         ("unknown-kind", json!([{"kind": "bogus", "hex": "00", "params": {}}]), false),
         ("missing-kind", json!([{"hex": "00"}]), false),
@@ -313,6 +337,12 @@ fn verify_dispatcher_refuses_unknown_kinds_and_understamped_records() {
             json!([{"kind": "stamp", "hex": "00", "params": {"material": "", "cost": 0}}]),
             true,
         ),
+        ("dstamp-at-required-cost", dstamp(file, material, required), true),
+        ("dstamp-understamped", dstamp(file, material, 100.0), false),
+        ("dstamp-other-material", dstamp(file, &other_material, required), false),
+        ("dstamp-wrong-version", dstamp(&wrong_version, material, required), false),
+        ("dstamp-short-stamp", dstamp(&short_stamp, material, 0.0), false),
+        ("dstamp-not-msgpack", dstamp("00", material, 0.0), false),
     ];
     for (name, records, accepted) in cases {
         let path = dir.0.join(format!("{name}.json"));

@@ -1461,6 +1461,26 @@ Removed) bullet of its own, marked as such.
   stamp policy trades announces, path requests, links both ways and
   resources with a pinned Python 1.6.2 `rnsd` and a second Python client of
   it, as a shared-instance local client and as a TCP client.
+- Test-only, no library change: two Rust transports link over loopback TCP
+  with the initiator grinding its link request key at cost 8; a responder
+  enforcing link request stamps at that cost activates the link and one at
+  the 40-bit cap never proves it. The discovery receive worker is exercised
+  from outside the crate with the Python 1.6.2 discovery announces of the
+  stamp fixture over a TCP listener, and the hashmap stride between Rust
+  peers either side of the 403-byte link a full stride-74 update needs. The
+  pinned Python verifier is fed `.dstamp` records it must load and refuse
+  (`RNS/Stamps.py:999-1022`). The Python reference pin check reads a pin
+  site as near a 1.6 version as a 1.5 one as a 1.6 pin and reports a failing
+  `git ls-files` as its own error. The `reticulumd` live interop target
+  adds the 300-byte resource case over the TCP client and reads the
+  `rate_table` case from one row. Pinned by
+  `transport/tests_parts/two_transport_loopback_stamped_link.rs`,
+  `tests/discovery_receive_usage_probe.rs`,
+  `tests/resource_hashmap_stride_usage_probe.rs`,
+  `tests/rns_1_6_2_stamps_probe.rs`, `tests/python_rns_1_6_interop.rs` and
+  `fork_publish_contract_parts/hil_exact_lists_probe.rs`, which fails when
+  the `verify.yml` `hil-pr` step does not run a test whose ignore reason
+  names it, or passes `--exact` a name that matches no such test.
 
 ## 0.18.5 - 2026-11-23
 

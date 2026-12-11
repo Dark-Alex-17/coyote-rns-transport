@@ -107,6 +107,12 @@ fn empty_advert_hashmap_small_mtu_local() {
 }
 
 #[test]
+#[ignore = "requires RETICULUM_PY_REPO at the pinned Python Reticulum 1.6.2 checkout and LXMF_PYTHON_BIN; CI runs it in the verify.yml hil-pr step"] // TASK-091
+fn empty_advert_hashmap_small_mtu_tcp() {
+    run_live(run_resources_both_ways(Topology::TcpClient, Some(300)));
+}
+
+#[test]
 #[ignore = "requires RETICULUM_PY_REPO at the pinned Python Reticulum 1.6.2 checkout and LXMF_PYTHON_BIN; CI runs it in the verify.yml hil-pr step"] // TASK-086
 fn rate_table_reports_blocked_until() {
     run_live(run_rate_table_reports_blocked_until());

@@ -180,10 +180,13 @@ def verify(root: Path = ROOT, manifest_path: Path = MANIFEST, files: list[str] |
         target_version, target_revision = parity_target_pin(manifest_path)
         feature_version, feature_revision = feature_update_pin(manifest_path)
         rns16_version, rns16_revision = rns16_pin(manifest_path)
-        if files is None:
-            files = rns16.tracked_files(root)
-    except (KeyError, OSError, ValueError, subprocess.CalledProcessError, tomllib.TOMLDecodeError) as error:
+    except (KeyError, OSError, ValueError, tomllib.TOMLDecodeError) as error:
         return [f"cannot read canonical pin: {error}"]
+    if files is None:
+        try:
+            files = rns16.tracked_files(root)
+        except (OSError, subprocess.CalledProcessError) as error:
+            return [f"cannot list tracked files: {error}"]
 
     errors: list[str] = []
     if not re.fullmatch(r"[0-9a-f]{40}", revision):
@@ -246,6 +249,11 @@ def self_test() -> None:
     active = active_mirrors()
     target = parity_target_mirrors()
     feature = feature_update_mirrors()
+    interop = "crates/apps/reticulumd/tests/python_rns_1_6_interop.rs"
+    kinds, problems = rns16.scan_file(
+        interop, (ROOT / interop).read_text(encoding="utf-8"), rns16_version, rns16_revision
+    )
+    assert "PINNED" in kinds and not problems, f"{interop} PINNED must be a current 1.6 pin site: {kinds} {problems}"
     with tempfile.TemporaryDirectory(prefix="python-reference-pin-self-test-") as temp_dir:
         fixture_root = Path(temp_dir)
         fixture_manifest = fixture_root / "tools/interop/independent-implementations.toml"
@@ -275,6 +283,11 @@ def self_test() -> None:
 
         assert not verify_fixture(), "valid pin fixture must pass"
         rns16.self_test(fixture_root, rns16_version, rns16_revision, verify_fixture)
+
+        unlisted = verify(fixture_root / "not-a-checkout", fixture_manifest)
+        assert len(unlisted) == 1 and unlisted[0].startswith("cannot list tracked files: "), (
+            f"a failing git ls-files must be reported as its own error: {unlisted}"
+        )
 
         target_mirror = fixture_root / ".github/workflows/verify.yml"
         target_content = target_mirror.read_text(encoding="utf-8")

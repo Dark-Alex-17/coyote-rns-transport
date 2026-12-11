@@ -24,10 +24,41 @@ def unpackb(data: bytes):
         raise UnpackException(err) from err
 
 
+def packb(value: str) -> bytes:
+    """A msgpack fixstr or str8: the call names `splice_map` packs."""
+    encoded = value.encode()
+    if len(encoded) < 32:
+        return bytes([0xA0 | len(encoded)]) + encoded
+    return bytes([0xD9, len(encoded)]) + encoded
+
+
+def read_exactly(stream, count: int) -> bytes:
+    data = stream.read(count)
+    if len(data) != count:
+        raise UnpackException("truncated msgpack value")
+    return data
+
+
+def unpack(stream):
+    """Reads one msgpack nil, fixstr, str8 or bin8 from `stream`, the kinds the fixture map tests use."""
+    marker = read_exactly(stream, 1)[0]
+    if marker == 0xC0:
+        return None
+    if marker & 0xE0 == 0xA0:
+        return read_exactly(stream, marker & 0x1F).decode()
+    if marker == 0xD9:
+        return read_exactly(stream, read_exactly(stream, 1)[0]).decode()
+    if marker == 0xC4:
+        return read_exactly(stream, read_exactly(stream, 1)[0])
+    raise UnpackException(f"unsupported msgpack marker {marker:#04x}")
+
+
 def fake_umsgpack() -> dict:
-    """Stands in for `RNS.vendor.umsgpack` with JSON, so replies here are JSON bytes and no RNS checkout is needed."""
+    """Stands in for `RNS.vendor.umsgpack` with no RNS checkout: `unpackb` reads JSON replies, `packb` and `unpack` msgpack."""
     umsgpack = types.ModuleType("RNS.vendor.umsgpack")
     umsgpack.unpackb = unpackb
+    umsgpack.packb = packb
+    umsgpack.unpack = unpack
     umsgpack.UnpackException = UnpackException
     vendor = types.ModuleType("RNS.vendor")
     vendor.umsgpack = umsgpack
@@ -189,14 +220,73 @@ class WriteTogetherTests(unittest.TestCase):
         self.assertEqual(self.entries(), ["fixture.json", "fixture.msgpack"])
 
 
+SPLICED_RAW = {"rate_table": b"\xc4\x02ab", "path_table": b"\xc0"}
+SPLICED = b"\x82\xaarate_table\xc4\x02ab\xaapath_table\xc0"
+
+
+class FixtureMapTests(unittest.TestCase):
+    def setUp(self) -> None:
+        patcher = mock.patch.dict(sys.modules, fake_umsgpack())
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_splice_and_split_round_trip_the_reply_bytes(self) -> None:
+        self.assertEqual(capture.splice_map(SPLICED_RAW), SPLICED)
+        self.assertEqual(capture.split_map(SPLICED), SPLICED_RAW)
+
+    def test_split_refuses_a_fixture_that_is_not_a_fixmap(self) -> None:
+        for data in (b"", b"\x90", b"\xde\x00\x01"):
+            with self.subTest(data=data), self.assertRaises(ValueError) as raised:
+                capture.split_map(data)
+            self.assertEqual(str(raised.exception), "the fixture is not a msgpack fixmap")
+
+    def test_split_refuses_bytes_after_the_map(self) -> None:
+        with self.assertRaises(ValueError) as raised:
+            capture.split_map(SPLICED + b"\xc0")
+        self.assertEqual(str(raised.exception), "bytes after the fixture map")
+
+
 class MergeBaseTests(unittest.TestCase):
+    def setUp(self) -> None:
+        patcher = mock.patch.dict(sys.modules, fake_umsgpack())
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.output = Path(temporary.name) / "fixture.msgpack"
+        self.sidecar = Path(temporary.name) / "fixture.json"
+        self.output.write_bytes(SPLICED)
+
+    def write_sidecar(self, reference: str, names) -> None:
+        part = {"captured_at": "2025-01-01T00:00:00+00:00", "command": "c", "topology": "t"}
+        parts = {name: part for name in names}
+        self.sidecar.write_text(json.dumps({"reference": reference, "python": "3.12.0", "parts": parts}))
+
+    def test_returns_the_replies_and_parts_with_the_sidecar_python_filled_in(self) -> None:
+        self.write_sidecar("head", ["rate_table", "path_table"])
+        raw, parts = capture.merge_base(self.output, self.sidecar, "head")
+        self.assertEqual(raw, SPLICED_RAW)
+        part = {"captured_at": "2025-01-01T00:00:00+00:00", "command": "c", "python": "3.12.0", "topology": "t"}
+        self.assertEqual(parts, {"rate_table": part, "path_table": part})
+
+    def test_a_sidecar_from_another_reference_is_rejected(self) -> None:
+        self.write_sidecar("other", ["rate_table", "path_table"])
+        with self.assertRaises(ValueError) as raised:
+            capture.merge_base(self.output, self.sidecar, "head")
+        self.assertEqual(str(raised.exception), f"{self.sidecar} was captured from other, not head")
+
+    def test_a_sidecar_describing_other_calls_is_rejected(self) -> None:
+        self.write_sidecar("head", ["rate_table"])
+        with self.assertRaises(ValueError) as raised:
+            capture.merge_base(self.output, self.sidecar, "head")
+        message = f"{self.output} holds ['path_table', 'rate_table'] but {self.sidecar} describes ['rate_table']"
+        self.assertEqual(str(raised.exception), message)
+
     def test_a_part_without_its_capture_metadata_is_rejected(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            sidecar = Path(temporary) / "fixture.json"
-            part = {"request": {"get": "path_table"}, "captured_at": "2025-01-01T00:00:00+00:00", "command": "c"}
-            sidecar.write_text(json.dumps({"reference": "head", "python": "3.12.0", "parts": {"path_table": part}}))
-            with self.assertRaises(ValueError) as raised:
-                capture.merge_base(Path(temporary) / "fixture.msgpack", sidecar, "head")
+        part = {"request": {"get": "path_table"}, "captured_at": "2025-01-01T00:00:00+00:00", "command": "c"}
+        self.sidecar.write_text(json.dumps({"reference": "head", "python": "3.12.0", "parts": {"path_table": part}}))
+        with self.assertRaises(ValueError) as raised:
+            capture.merge_base(self.output, self.sidecar, "head")
         self.assertIn("records no topology for path_table", str(raised.exception))
 
 

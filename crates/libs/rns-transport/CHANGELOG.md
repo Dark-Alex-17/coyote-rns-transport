@@ -1524,6 +1524,13 @@ Removed) bullet of its own, marked as such.
   where a close before any reply byte is `RpcError::NotServed`
   (`transport/shared_instance_rpc.rs`). Pinned by
   `transport/shared_instance_rpc/tests/rate_table.rs`.
+- Test-only, no library change: the rnsd RPC capture script's unittest
+  covers a merge into a matching fixture and sidecar, a sidecar from
+  another reference or describing other calls, the byte round trip of the
+  fixture map, and a fixture that is not a fixmap or has bytes after the
+  map; its stand-in for RNS's `umsgpack` packs and reads the msgpack
+  strings, bins and nil those cases use, so it still runs without an RNS
+  checkout (`tools/scripts/test_capture_rnsd_rpc_replies.py`).
 
 ## 0.18.5 - 2026-11-23
 

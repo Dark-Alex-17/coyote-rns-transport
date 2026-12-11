@@ -45,8 +45,8 @@ The `resource hashmap stride` patch is fork commits `cb13b50e`, `05978a66`, `bc3
 The `python 1.6 live interop` patch is fork commit `a5937dd1`.
 The `python 1.6 test hardening` patch is fork commit `03f487b2`.
 The `release debt` patch is fork commits `565bc03b`, `9ab23c0b`, `af87e586`, `f0604ab1`, `5722534e`, `e96d174e`, `3e73a394`, `ed1dbe9d`, `9be93b46`, `c8ea4c94`, `c6e3dc0f` and `33941742`.
-The `release 0.19.0` patch carries no other id and is fork commit
-`f0f2df5b`.
+The `release 0.19.0` patch carries no other id and is fork commits
+`f0f2df5b` and `2b564170`.
 
 | File | Patch |
 | --- | --- |
@@ -1760,7 +1760,8 @@ path is not replaced by a ground stamp. The CHANGELOG gains Breaking
 entries for the two removals and for the stamp-stripped
 `AnnounceEvent::app_data`.
 The crate README's Known divergences register names its second cite tier,
-RNS 1.6.2 at commit `88bbf939`, beside the 1.5.2 one, and gains entries for
+RNS 1.6.2 at commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`, beside the
+1.5.2 one, and gains entries for
 a link request key grind that fails (`Transport::link` returns
 `RnsError::StampUnavailable` where Python closes the `Link` with
 `STAMP_FAILURE`), for the stamp cost clamps of `stamp::cost_to_fp` and
@@ -1772,9 +1773,9 @@ deduplication, path pool culling, the known destinations store, identity
 value grinding, the `[stamps]` config section, and the rnpath and rnstatus
 stamp columns. Docs only, no library change.
 
-Fork commit `f0f2df5b`: release 0.19.0.
-It bumps the crate version to 0.19.0 at every manifest and consumer-snippet
-site (`Cargo.toml`, `crates/libs/rns-transport/Cargo.toml`,
+Fork commits `f0f2df5b` and `2b564170`: release 0.19.0.
+The first bumps the crate version to 0.19.0 at every manifest and
+consumer-snippet site (`Cargo.toml`, `crates/libs/rns-transport/Cargo.toml`,
 `crates/apps/reticulumd/Cargo.toml`, `crates/apps/rns-tools/Cargo.toml`, the
 snippet in `crates/libs/rns-transport/README.md` and
 `docs/getting-started.md`) and in `Cargo.lock` and
@@ -1805,6 +1806,15 @@ block as a relative-order twin with its needles in a const; the
 ledger pin slices the 0.18.5 section by heading, its consumer-note pin
 drops the dependency snippet, and its hand-pins test moves to the new
 `release_0_19_0_probe.rs`, included from `fork_release_docs_contract.rs`.
+The second has `release_0_19_0_probe.rs` read `f0f2df5b` in the release
+legend and its paragraph header, and adds the range pin copied from the
+0.18.5 probe: every short hash this section cites lies in
+`coyote-rns-transport-v0.18.5` up to the `coyote-rns-transport-v0.19.0`
+tag once that is reachable and `HEAD` before, every commit of that range
+that touches more than the two ledgers is cited, and the release patch
+cites no ledger-only commit. The ledger commits that cite the two commits
+above are omitted from the patch headers like every commit whose changes
+touch only this file.
 
 ## 0.18.5 (upstream 0.14.0)
 

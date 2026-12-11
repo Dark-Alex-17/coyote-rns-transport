@@ -1226,11 +1226,13 @@ Removed) bullet of its own, marked as such.
   consumer most likely meets by name, the minor digit and the semver
   sentence above, the README patch-list order with the 0.19.0 block on top,
   the fifteen parts the include-set bullet names, and the usage pins a
-  consumer reads cold: the ledger's release patch, the README consumer note
-  with the stamp policy escape hatch and the receiver-first upgrade order,
-  the publish contract's two hand pins reading `0.19.0`, the release
-  artefacts ASCII with no plan ids, and the divergence register naming the
-  RNS 1.6.2 reference commit.
+  consumer reads cold: the ledger's release patch with its commits, the
+  README consumer note with the stamp policy escape hatch and the
+  receiver-first upgrade order, the publish contract's two hand pins
+  reading `0.19.0`, the release artefacts ASCII with no plan ids, and the
+  divergence register naming the RNS 1.6.2 reference commit; one more pin
+  holds the ledger's 0.19.0 section to exactly the commits of its range,
+  with the release patch citing no ledger-only commit.
 - Release docs contract, test-only: `fork_release_docs_contract.rs` includes
   its tests from `fork_release_docs_contract_parts/`
   (`crate_readme_sections.rs`, `readme_patch_list.rs`,

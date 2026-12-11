@@ -124,3 +124,11 @@ async fn rust_peers_move_a_multi_segment_resource_over_a_default_link() {
     // About 89 parts of 464 bytes on a 500-byte link, two stride-74 segments.
     rust_to_rust(500, 40 * 1024).await;
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn rust_peers_move_resources_either_side_of_the_300_byte_fixed_stride_boundary() {
+    // 264-byte parts at 300: about 46 parts (the most whose single stride-74 update fits,
+    // so the fixed stride holds) and about 47 parts (the MTU-derived stride takes over).
+    rust_to_rust(300, 12_000).await;
+    rust_to_rust(300, 12_300).await;
+}

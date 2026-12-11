@@ -49,7 +49,8 @@ Removed) bullet of its own, marked as such.
   sender on the old stride completing at 420 bytes and the default MTU,
   the receiver's stride rule, and out-of-range updates dropped),
   `tests/resource_hashmap_stride_rust_probe.rs` (resources traded between
-  two Rust transports over loopback TCP at 300, 256 and 500 bytes) and
+  two Rust transports over loopback TCP at 300, 256 and 500 bytes, and
+  about 46 and 47 parts either side of the 300-byte fixed-stride boundary) and
   `tests/resource_hashmap_stride_python.rs` (resources traded each way
   with pinned Python 1.6.2, the part count of both directions checked: 107
   parts over a 420-byte link, 32 parts over a 300-byte link with the Rust

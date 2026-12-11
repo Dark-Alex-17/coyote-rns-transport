@@ -18,9 +18,10 @@ Removed) bullet of its own, marked as such.
   one, carrying `min(parts, 74)` hashes (403 bytes on the wire for a full
   74), where they used a stride derived from the link MDU, 54 at a 420-byte
   MTU and 22 at 300 (`src/resource.rs`, `src/resource/sender.rs`). This is
-  visible on the wire: on a link with a link MDU below 431, an
-  advertisement whose first segment does not fit now goes without its
-  hashmap, and the receiver asks for it with `0xFE`. Python 1.6.2 receivers
+  visible on the wire: on a link with a link MDU below 431 (an interface
+  MTU below 500), an advertisement whose first segment does not fit now
+  goes without its hashmap, and the receiver asks for it with `0xFE`.
+  Python 1.6.2 receivers
   no longer fail with an `IndexError` at `RNS/Resource.py:506` on the second
   hashmap segment, including on a 300-byte link, where a resource of up to
   46 parts now takes its whole hashmap in one update. Where the largest
@@ -28,10 +29,16 @@ Removed) bullet of its own, marked as such.
   still complete such resources, which Python cannot, as it refuses to send
   an update larger than the link MTU (`RNS/Packet.py:245`).
   Receivers at 0.18.5 or earlier cannot ask for a hashmap left out of the
-  advertisement: they send an exhausted request naming an all-zero map
-  hash, which the sender cannot place, and the transfer fails, as it
-  already does against Python senders on such links. Upgrade receivers
-  first. A 0.18.x sender still completes into this receiver, which takes
+  advertisement: holding no map hash, they send an exhausted request with
+  no last map hash, its four bytes left zero. The sender finds no part
+  under it, resolves the part index to the end of its search window,
+  which is not a segment boundary, and fails the transfer with
+  `resource sequencing error` (for exactly 74 or 148 parts the index is a
+  boundary past the hashmap and it fails with `resource HMU error`
+  instead). It sends no cancel, so the old receiver waits out its own
+  timeout, as it already does against Python senders on such links.
+  Upgrade receivers first. A 0.18.x sender still completes into this
+  receiver, which takes
   the stride from an advertisement holding fewer hashes than the resource
   has parts, else from a short first segment zero update, else from the
   link as a sender would (`src/resource/receiver.rs`). A hashmap update
@@ -39,25 +46,8 @@ Removed) bullet of its own, marked as such.
   now with a debug log naming the resource, segment, stride and the number
   of hashes dropped (`src/resource/receiver_parts/hashmap.rs`). The pinned
   Python fixture gains the fixed stride and the smallest link MTU that
-  carries a full update. Pinned by `resource/tests_hashmap_stride.rs` (the
-  stride and the 403-byte threshold against the pinned Python figures, 46
-  parts as the most that keep the fixed stride on a 300-byte link and any
-  part count keeping it at the default MTU, a 32-part resource crossing a
-  300-byte link in one update, a full update filling a 403-byte link
-  exactly, no update reaching past the resource at 403 and 420 bytes and
-  the default MTU, Rust peers completing over 300 and 220-byte links, a
-  sender on the old stride completing at 420 bytes and the default MTU,
-  the receiver's stride rule, and out-of-range updates dropped),
-  `tests/resource_hashmap_stride_rust_probe.rs` (resources traded between
-  two Rust transports over loopback TCP at 300, 256 and 500 bytes, and
-  about 46 and 47 parts either side of the 300-byte fixed-stride boundary) and
-  `tests/resource_hashmap_stride_python.rs` (resources traded each way
-  with pinned Python 1.6.2, the part count of both directions checked: 107
-  parts over a 420-byte link, 32 parts over a 300-byte link with the Rust
-  advertisement carrying no hashmap, 112 parts over a 403-byte link,
-  exactly 74 and 75 parts at 420 bytes, 46 parts at 300 bytes, and 89
-  parts at 500 bytes with a full first segment advertised; ignored by
-  default, as they need the pinned Python checkout).
+  carries a full update. Pinned by the three test files named in the
+  test-only Changed bullet on the hashmap stride.
 - `discovery::announce::{stamp_workblock, stamp_value, stamp_valid}` are
   removed with no shim; the stamp math now lives in the new `stamp` module
   (`src/stamp.rs`), where a cost is a fractional `f64` and a stamp has two
@@ -1434,6 +1424,29 @@ Removed) bullet of its own, marked as such.
   (`a_negative_discovery_stamp_value_falls_back_to_the_default`,
   `a_discovery_stamp_value_above_the_stamp_cost_cap_falls_back_to_the_default`
   and `discovery_stamp_values_from_zero_to_the_cap_are_kept_and_zero_means_the_default`).
+- Test-only, no library change: the hashmap stride change under Breaking
+  is pinned by `src/resource/tests_hashmap_stride.rs` (the stride and the
+  403-byte threshold against the pinned Python figures, 46 parts as the
+  most that keep the fixed stride on a 300-byte link and any part count
+  keeping it at the default MTU, a 32-part resource crossing a 300-byte
+  link in one update, a full update filling a 403-byte link exactly, no
+  update reaching past the resource at 403 and 420 bytes and the default
+  MTU, Rust peers completing over 300 and 220-byte links, a sender on the
+  old stride completing at 420 and 300 bytes, the receiver's stride rule,
+  and out-of-range updates dropped),
+  `tests/resource_hashmap_stride_rust_probe.rs` (resources traded between
+  two Rust transports over loopback TCP at 300, 256, 500 and 1200 bytes,
+  each with its exact part count, and exactly 46 and 47 parts either side
+  of the 300-byte fixed-stride boundary) and
+  `tests/resource_hashmap_stride_python.rs` (resources traded each way
+  with pinned Python 1.6.2, the part count of both directions checked: 107
+  parts over a 420-byte link, 32 parts over a 300-byte link with the Rust
+  advertisement carrying no hashmap, 112 parts over a 403-byte link,
+  exactly 74 and 75 parts at 420 bytes, 46 parts at 300 bytes, 89 parts at
+  500 bytes with a full first segment advertised, four segments at 420
+  bytes, and more than two segments at 1200 bytes with a full first
+  segment advertised; ignored by default, as they need the pinned Python
+  checkout).
 
 ## 0.18.5 - 2026-11-23
 

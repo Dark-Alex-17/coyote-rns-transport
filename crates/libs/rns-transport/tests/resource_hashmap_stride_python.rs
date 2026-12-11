@@ -304,3 +304,36 @@ async fn a_default_link_advertises_a_full_first_segment() {
         trade.received
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; TASK-086 runs it in the hil-pr step"] // TASK-086
+async fn a_resource_of_four_segments_crosses_a_420_byte_link_both_ways() {
+    // 384-byte parts: 100 KiB is about 267 parts, so updates land at segments 1, 2 and 3.
+    let trade = trade_both_ways_with_pinned_python(420, 100 * 1024).await;
+    assert!(
+        trade.received["parts"].as_u64() > Some(3 * HASHMAP_MAX_LEN as u64),
+        "{}",
+        trade.received
+    );
+    assert!(trade.sent["parts"].as_u64() > Some(3 * HASHMAP_MAX_LEN as u64), "{}", trade.sent);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; TASK-086 runs it in the hil-pr step"] // TASK-086
+async fn a_multi_segment_resource_crosses_a_link_larger_than_the_default_both_ways() {
+    // On a 1200-byte link the MDU-derived stride would exceed 74; the fixed stride must hold
+    // and the advertisement carries exactly one full 74-hash segment.
+    let trade = trade_both_ways_with_pinned_python(1200, 200 * 1024).await;
+    assert!(
+        trade.received["parts"].as_u64() > Some(2 * HASHMAP_MAX_LEN as u64),
+        "{}",
+        trade.received
+    );
+    assert!(trade.sent["parts"].as_u64() > Some(2 * HASHMAP_MAX_LEN as u64), "{}", trade.sent);
+    assert_eq!(
+        trade.received["advert_m_len"].as_u64(),
+        Some(HASHMAP_MAX_LEN as u64 * MAP_HASH_LEN),
+        "{}",
+        trade.received
+    );
+}

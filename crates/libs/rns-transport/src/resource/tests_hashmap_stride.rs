@@ -212,10 +212,11 @@ fn rust_peers_still_move_multi_segment_resources_below_the_fixed_stride_link() {
 
 #[test]
 fn a_receiver_completes_from_a_sender_on_the_old_mtu_derived_stride() {
-    for mtu in [MID_MTU, DEFAULT_RESOURCE_INTERFACE_MTU] {
+    for (mtu, len) in [(MID_MTU, 40_000), (300, 16_000)] {
         let old_stride = resource_hashmap_segment_len_for_mtu(mtu).expect("stride");
+        assert_ne!(old_stride, HASHMAP_MAX_LEN, "mtu {mtu}");
         let mut links = resource_link_pair();
-        let (prepared, payload) = prepare_random(&links.0, 40_000, mtu);
+        let (prepared, payload) = prepare_random(&links.0, len, mtu);
         let prepared = with_mtu_derived_stride(prepared, &links.0, mtu);
         assert!(prepared.first.parts.len() > old_stride, "mtu {mtu}");
 

@@ -33,16 +33,19 @@ const STEP: Duration = Duration::from_secs(20);
 const TRANSFER: Duration = Duration::from_secs(90);
 const STOP_WAIT: Duration = Duration::from_secs(10);
 
+/// The completed data and the part count the receiver's progress reported.
 #[deny(clippy::await_holding_invalid_type)]
 async fn first_complete(
     events: &mut broadcast::Receiver<ResourceEvent>,
     within: Duration,
-) -> Result<Vec<u8>, String> {
+) -> Result<(Vec<u8>, Option<usize>), String> {
     let wait = async {
+        let mut parts = None;
         loop {
             match events.recv().await {
                 Ok(event) => match event.kind {
-                    ResourceEventKind::Complete(complete) => return Ok(complete.data),
+                    ResourceEventKind::Progress(progress) => parts = Some(progress.total_parts),
+                    ResourceEventKind::Complete(complete) => return Ok((complete.data, parts)),
                     ResourceEventKind::InboundFailed(failure) => {
                         return Err(format!("inbound failed: {}", failure.reason))
                     }
@@ -57,7 +60,7 @@ async fn first_complete(
 }
 
 #[deny(clippy::await_holding_invalid_type)]
-async fn rust_to_rust(link_mtu: usize, size: usize) {
+async fn rust_to_rust(link_mtu: usize, size: usize, parts: usize) {
     let port = free_loopback_port().await;
     let (server, _listener) = tcp_server_on("stride-server", port, false).await;
     let mut inbound = server.resource_events();
@@ -103,32 +106,39 @@ async fn rust_to_rust(link_mtu: usize, size: usize) {
 
     timeout(STOP_WAIT, client.stop()).await.expect("client stop completes");
     timeout(STOP_WAIT, server.stop()).await.expect("server stop completes");
-    let data = received.unwrap_or_else(|error| panic!("mtu {link_mtu}: {error}"));
+    let (data, received_parts) = received.unwrap_or_else(|error| panic!("mtu {link_mtu}: {error}"));
     assert!(data == payload, "mtu {link_mtu}: {} bytes that differ", data.len());
+    assert_eq!(received_parts, Some(parts), "mtu {link_mtu}, {size} bytes");
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn rust_peers_move_a_multi_segment_resource_over_a_300_byte_link() {
-    // About 93 parts of 264 bytes: past the 46 a stride-74 update carries at 300.
-    rust_to_rust(300, 24 * 1024).await;
+    // Parts of 264 bytes: past the 46 a stride-74 update carries at 300.
+    rust_to_rust(300, 24 * 1024, 94).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn rust_peers_move_a_multi_segment_resource_over_the_smallest_tcp_link() {
-    // About 55 parts of 220 bytes on a 256-byte link.
-    rust_to_rust(256, 12_000).await;
+    // Parts of 220 bytes on a 256-byte link.
+    rust_to_rust(256, 12_000, 55).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn rust_peers_move_a_multi_segment_resource_over_a_default_link() {
-    // About 89 parts of 464 bytes on a 500-byte link, two stride-74 segments.
-    rust_to_rust(500, 40 * 1024).await;
+    // Parts of 464 bytes on a 500-byte link, two stride-74 segments.
+    rust_to_rust(500, 40 * 1024, 89).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn rust_peers_move_resources_either_side_of_the_300_byte_fixed_stride_boundary() {
-    // 264-byte parts at 300: about 46 parts (the most whose single stride-74 update fits,
-    // so the fixed stride holds) and about 47 parts (the MTU-derived stride takes over).
-    rust_to_rust(300, 12_000).await;
-    rust_to_rust(300, 12_300).await;
+    // 264-byte parts at 300: 46 parts (the most whose single stride-74 update fits, so the
+    // fixed stride holds) and 47 parts (the MTU-derived stride takes over).
+    rust_to_rust(300, 12_000, 46).await;
+    rust_to_rust(300, 12_300, 47).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn rust_peers_move_a_multi_segment_resource_over_a_link_larger_than_the_default() {
+    // Parts of 1164 bytes on a 1200-byte link: three stride-74 segments.
+    rust_to_rust(1200, 200 * 1024, 176).await;
 }

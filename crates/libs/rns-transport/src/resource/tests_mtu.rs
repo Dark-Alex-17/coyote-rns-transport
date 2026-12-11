@@ -65,7 +65,7 @@ fn resource_sender_constrains_parts_and_hash_updates_to_interface_mtu() {
     // Random, not a repeated byte — see the sibling test's identical
     // comment above for why (auto-compression would otherwise defeat the
     // length-based chunk-count assertions below).
-    let mut payload = vec![0u8; PACKET_MDU * 8];
+    let mut payload = vec![0u8; PACKET_MDU * 16];
     OsRng.fill_bytes(&mut payload);
     let mut sender = ResourceSender::new_with_options_mtu(
         &outbound,

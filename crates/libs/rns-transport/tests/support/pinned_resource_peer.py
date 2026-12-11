@@ -70,7 +70,7 @@ class Peer:
         emit(event="sent", status=resource.status, parts=resource.total_parts)
 
     def on_received(self, resource) -> None:
-        report = {"status": resource.status, "parts": resource.total_parts}
+        report = {"status": resource.status, "parts": resource.total_parts, "advert_m_len": len(resource.hashmap_raw)}
         if resource.status == RNS.Resource.COMPLETE:
             data = resource.data.read()
             report.update(size=len(data), sha256=hashlib.sha256(data).hexdigest())

@@ -614,15 +614,17 @@ replaces it; without one every plain advertisement is accepted, which is
 not Python's default (see Known divergences).
 
 A resource's hashmap travels in segments of 74 map hashes, Python's fixed
-`HASHMAP_MAX_LEN` (RNS 1.6.2 `RNS/Resource.py:1279-1280`), on any link whose
-MTU carries a full 74-hash hashmap update, 403 bytes on the wire. On such a
-link a sender whose 74-hash advertisement exceeds the link MDU advertises an
-empty hashmap and serves it on the receiver's `0xFE` request
-(`RNS/Resource.py:1373-1379`). On a smaller link, such as a LoRa interface,
-Python cannot send that update (`RNS/Packet.py:245`), so a multi-segment
-resource cannot cross it to or from Python; Rust peers there cut the hashmap
-at the stride the link MDU leaves room for and still complete (see Known
-divergences).
+`HASHMAP_MAX_LEN` (RNS 1.6.2 `RNS/Resource.py:1279-1280`), whenever every
+stride-74 hashmap update for the resource fits the link MTU: the largest
+carries `min(parts, 74)` hashes, 403 bytes on the wire for a full 74, and on
+a 300-byte link a resource of up to 46 parts qualifies. A sender whose first
+segment exceeds the link MDU in an advertisement advertises an empty hashmap
+and serves it on the receiver's `0xFE` request (`RNS/Resource.py:1373-1379`).
+Where the largest stride-74 update does not fit, such as a larger resource on
+a LoRa interface, Python cannot send that update (`RNS/Packet.py:245`), so
+the resource cannot cross the link to or from Python; Rust peers there cut
+the hashmap at the stride the link MDU leaves room for and still complete
+(see Known divergences).
 
 ## Attaching to a shared instance
 
@@ -2320,14 +2322,14 @@ parity ledger; the `docs/status/*` matrices are not updated per fork task.
   senders always advertise or first update `min(74, n)` hashes, so nothing
   changes against Python; this keeps 0.18.x Rust senders, which used a stride
   derived from the link MDU, working.
-- Resource hashmap stride on small links (sender): on a link whose MTU cannot
-  carry a 403-byte, 74-hash hashmap update, a Rust sender cuts the hashmap at
-  the stride the link MDU leaves room for in an advertisement, so Rust peers
-  still move multi-segment resources there. Python cuts at 74 on every link
-  (`RNS/Resource.py:1074-1081`, at RNS 1.6.2, commit `88bbf939`) and cannot
-  send such an update on these links (`RNS/Packet.py:245`), so a
-  multi-segment resource fails between Rust and Python there just as it does
-  between two Python peers.
+- Resource hashmap stride on small links (sender): when the largest stride-74
+  hashmap update for a resource, `min(parts, 74)` hashes, does not fit the
+  link MTU, a Rust sender cuts the hashmap at the stride the link MDU leaves
+  room for in an advertisement, so Rust peers still move such resources.
+  Python cuts at 74 on every link (`RNS/Resource.py:1074-1081`, at RNS 1.6.2,
+  commit `88bbf939`) and cannot send such an update (`RNS/Packet.py:245`), so
+  the resource fails between Rust and Python there just as it does between
+  two Python peers.
 
 Not divergences:
 

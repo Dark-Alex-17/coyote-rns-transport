@@ -13,17 +13,20 @@ Removed) bullet of its own, marked as such.
 ### Breaking
 
 - Resource senders cut the hashmap into Python's fixed 74-hash segments
-  (`RNS/Resource.py:1074-1081`, `:1356-1379`) on every link whose MTU
-  carries a full 74-hash hashmap update, 403 bytes on the wire, where they
-  used a stride derived from the link MDU, 54 at a 420-byte MTU
-  (`src/resource.rs`, `src/resource/sender.rs`). This is visible on the
-  wire: on such a link with a link MDU below 431, an advertisement whose
-  first 74 hashes do not fit now goes without its hashmap, and the receiver
-  asks for it with `0xFE`. Python 1.6.2 receivers no longer fail with an
-  `IndexError` at `RNS/Resource.py:506` on the second hashmap segment.
-  Below 403 bytes the MDU-derived stride stays, so Rust peers still
-  complete multi-segment resources there, which Python cannot, as it
-  refuses to send a 74-hash update on such a link (`RNS/Packet.py:245`).
+  (`RNS/Resource.py:1074-1081`, `:1356-1379`) whenever every stride-74
+  hashmap update for the resource fits the link MTU, that is the largest
+  one, carrying `min(parts, 74)` hashes (403 bytes on the wire for a full
+  74), where they used a stride derived from the link MDU, 54 at a 420-byte
+  MTU and 22 at 300 (`src/resource.rs`, `src/resource/sender.rs`). This is
+  visible on the wire: on a link with a link MDU below 431, an
+  advertisement whose first segment does not fit now goes without its
+  hashmap, and the receiver asks for it with `0xFE`. Python 1.6.2 receivers
+  no longer fail with an `IndexError` at `RNS/Resource.py:506` on the second
+  hashmap segment, including on a 300-byte link, where a resource of up to
+  46 parts now takes its whole hashmap in one update. Where the largest
+  stride-74 update does not fit, the MDU-derived stride stays, so Rust peers
+  still complete such resources, which Python cannot, as it refuses to send
+  an update larger than the link MTU (`RNS/Packet.py:245`).
   Receivers at 0.18.5 or earlier cannot ask for a hashmap left out of the
   advertisement: they send an exhausted request naming an all-zero map
   hash, which the sender cannot place, and the transfer fails, as it
@@ -37,14 +40,19 @@ Removed) bullet of its own, marked as such.
   of hashes dropped (`src/resource/receiver_parts/hashmap.rs`). The pinned
   Python fixture gains the fixed stride and the smallest link MTU that
   carries a full update. Pinned by `resource/tests_hashmap_stride.rs` (the
-  stride and the 403-byte threshold against the pinned Python figures, a
-  full update filling a 403-byte link exactly, no update reaching past the
+  stride and the 403-byte threshold against the pinned Python figures, 46
+  parts as the most that keep the fixed stride on a 300-byte link and any
+  part count keeping it at the default MTU, a 32-part resource crossing a
+  300-byte link in one update, a full update filling a 403-byte link
+  exactly, no update reaching past the
   resource at 403 and 420 bytes and the default MTU, Rust peers completing
   over 300 and 220-byte links, a sender on the old stride completing at 420
   bytes and the default MTU, the receiver's stride rule, and out-of-range
   updates dropped) and `tests/resource_hashmap_stride_python.rs` (a
-  107-part resource each way with pinned Python 1.6.2 over a 420-byte link;
-  ignored by default, as it needs the pinned Python checkout).
+  107-part resource each way with pinned Python 1.6.2 over a 420-byte link,
+  and a 32-part one each way over a 300-byte link, its Rust advertisement
+  without a hashmap; ignored by default, as they need the pinned Python
+  checkout).
 - `discovery::announce::{stamp_workblock, stamp_value, stamp_valid}` are
   removed with no shim; the stamp math now lives in the new `stamp` module
   (`src/stamp.rs`), where a cost is a fractional `f64` and a stamp has two

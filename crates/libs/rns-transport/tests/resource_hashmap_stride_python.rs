@@ -1,10 +1,13 @@
-//! A resource of more than one hashmap segment, traded both ways with a pinned Python
-//! RNS 1.6.2 peer over a link held to a 420-byte MTU. Python places every hashmap update
-//! at `segment * HASHMAP_MAX_LEN` with the fixed 74 (`RNS/Resource.py:500-507`), so a
-//! sender that cuts its hashmap at any other stride makes a Python receiver index past
-//! its hashmap. 420 bytes is small enough that a stride derived from the link MDU comes
-//! out at 54, and large enough for the 403-byte packet a full 74-hash update needs; below
-//! that Python cannot send such an update at all (`RNS/Packet.py:245`).
+//! Resources traded both ways with a pinned Python RNS 1.6.2 peer over links held to a
+//! small MTU. Python places every hashmap update at `segment * HASHMAP_MAX_LEN` with the
+//! fixed 74 (`RNS/Resource.py:500-507`), so a sender that cuts its hashmap at any other
+//! stride makes a Python receiver index past its hashmap.
+//!
+//! At 420 bytes a stride derived from the link MDU comes out at 54, and the 403-byte
+//! packet a full 74-hash update needs still fits, so a multi-segment resource can cross.
+//! At 300 bytes neither the advertisement's hashmap nor a full update fits, but the one
+//! update a resource of up to 46 parts needs does, so a single-segment resource crosses
+//! with its whole hashmap in that update.
 
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
@@ -35,9 +38,6 @@ mod learn_announce;
 use learn_announce::learn_announce;
 
 const PINNED_RETICULUM: &str = "88bbf939a8e2a3b61f2504d011cfd685c9de290c";
-const LINK_MTU: usize = 420;
-/// About 107 of the 384-byte parts a 420-byte link carries, so past the first segment.
-const RESOURCE_SIZE: usize = 40 * 1024;
 const STEP: Duration = Duration::from_secs(30);
 const TRANSFER: Duration = Duration::from_secs(90);
 const STOP_WAIT: Duration = Duration::from_secs(10);
@@ -68,7 +68,7 @@ struct PythonPeer {
 }
 
 impl PythonPeer {
-    fn spawn(python_repo: &str, port: u16) -> Self {
+    fn spawn(python_repo: &str, port: u16, resource_size: usize) -> Self {
         let config = tempfile::tempdir().expect("a config directory");
         let script =
             Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/support/pinned_resource_peer.py");
@@ -81,7 +81,7 @@ impl PythonPeer {
             .arg("--port")
             .arg(port.to_string())
             .arg("--resource-size")
-            .arg(RESOURCE_SIZE.to_string())
+            .arg(resource_size.to_string())
             .env("PYTHONPATH", python_repo)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -163,12 +163,12 @@ async fn inbound_complete(
         .unwrap_or_else(|_| Err(format!("no inbound resource in {within:?}")))
 }
 
-#[tokio::test(flavor = "multi_thread")]
-#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; TASK-086 runs it in the hil-pr step"] // TASK-086
-async fn a_multi_segment_resource_crosses_a_420_byte_link_both_ways_with_pinned_python() {
+/// Trades a `resource_size` resource each way with the Python peer over a link held to
+/// `link_mtu`, checks both arrive intact and returns Python's report of the one it got.
+async fn trade_both_ways_with_pinned_python(link_mtu: usize, resource_size: usize) -> Value {
     let python_repo = pinned_python_repo();
     let port = free_loopback_port().await;
-    let mut peer = PythonPeer::spawn(&python_repo, port);
+    let mut peer = PythonPeer::spawn(&python_repo, port, resource_size);
     let ready = peer.wait_for("ready", STEP).await.expect("the Python peer starts");
     assert_eq!(ready["version"], "1.6.2");
     assert_eq!(ready["hashmap_max_len"].as_u64(), Some(HASHMAP_MAX_LEN as u64));
@@ -186,7 +186,7 @@ async fn a_multi_segment_resource_crosses_a_420_byte_link_both_ways_with_pinned_
     let mut announces = transport.recv_announces().await;
     let mut resources = transport.resource_events();
     let mut link_events = transport.out_link_events();
-    let client = TcpClient::new(format!("127.0.0.1:{port}")).with_mtu(LINK_MTU);
+    let client = TcpClient::new(format!("127.0.0.1:{port}")).with_mtu(link_mtu);
     transport.iface_manager().lock().await.spawn(client, TcpClient::spawn);
 
     let announce = learn_announce("the Python peer", &mut announces, &destination, STEP).await;
@@ -194,9 +194,9 @@ async fn a_multi_segment_resource_crosses_a_420_byte_link_both_ways_with_pinned_
     let link = transport.link(desc).await.expect("a link request is sent");
     let link_id = *link.lock().await.id();
     await_activated(&mut link_events, link_id, "the link to the Python peer", STEP).await;
-    assert_eq!(link.lock().await.link_mtu(), LINK_MTU);
+    assert_eq!(link.lock().await.link_mtu(), link_mtu);
     let python_link = peer.wait_for("link", STEP).await.expect("Python reports the link");
-    assert_eq!(python_link["mtu"].as_u64(), Some(LINK_MTU as u64));
+    assert_eq!(python_link["mtu"].as_u64(), Some(link_mtu as u64));
 
     let sending = peer.wait_for("sending", STEP).await.expect("Python sends its resource");
     let python_to_rust =
@@ -208,22 +208,36 @@ async fn a_multi_segment_resource_crosses_a_420_byte_link_both_ways_with_pinned_
             }
         });
 
-    let mut payload = vec![0u8; RESOURCE_SIZE];
+    let mut payload = vec![0u8; resource_size];
     OsRng.fill_bytes(&mut payload);
     transport
         .send_resource(&link_id, payload.clone(), None)
         .await
         .expect("the resource is advertised");
     let rust_to_python = match peer.wait_for("received", TRANSFER).await {
-        Some(received) if received["sha256"] == sha256_hex(&payload) => {
-            assert!(received["parts"].as_u64() > Some(HASHMAP_MAX_LEN as u64), "{received}");
-            Ok(())
-        }
+        Some(received) if received["sha256"] == sha256_hex(&payload) => Ok(received),
         Some(received) => Err(format!("Python concluded {received}")),
         None => Err(format!("Python concluded nothing in {TRANSFER:?}")),
     };
 
     timeout(STOP_WAIT, transport.stop()).await.expect("transport stop completes");
     assert_eq!(python_to_rust, Ok(()), "Python to Rust");
-    assert_eq!(rust_to_python, Ok(()), "Rust to Python");
+    rust_to_python.unwrap_or_else(|error| panic!("Rust to Python: {error}"))
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; TASK-086 runs it in the hil-pr step"] // TASK-086
+async fn a_multi_segment_resource_crosses_a_420_byte_link_both_ways_with_pinned_python() {
+    // About 107 of the 384-byte parts a 420-byte link carries, so past the first segment.
+    let received = trade_both_ways_with_pinned_python(420, 40 * 1024).await;
+    assert!(received["parts"].as_u64() > Some(HASHMAP_MAX_LEN as u64), "{received}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; TASK-086 runs it in the hil-pr step"] // TASK-086
+async fn a_single_segment_resource_crosses_a_300_byte_link_both_ways_with_pinned_python() {
+    // About 32 of the 264-byte parts a 300-byte link carries.
+    let received = trade_both_ways_with_pinned_python(300, 8 * 1024).await;
+    assert!(received["parts"].as_u64() <= Some(HASHMAP_MAX_LEN as u64), "{received}");
+    assert_eq!(received["advert_m_len"].as_u64(), Some(0), "{received}");
 }

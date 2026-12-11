@@ -135,26 +135,27 @@ fn resource_hashmap_segment_len_for_mtu(interface_mtu: usize) -> Result<usize, R
 /// Map hashes per hashmap segment for a resource of `parts` parts on a link of
 /// `link_mtu`. Python cuts every hashmap at the fixed [`HASHMAP_MAX_LEN`]
 /// (`RNS/Resource.py:1074-1081`) and places every update by it
-/// (`RNS/Resource.py:500-507`), so that stride is used wherever a full update
-/// fits one link packet. Where it does not, Python cannot send the update at
-/// all (`RNS/Packet.py:245`), and the MTU-derived stride keeps multi-segment
-/// transfers working between Rust peers.
+/// (`RNS/Resource.py:500-507`), so that stride is used wherever every update
+/// this resource can need at it fits one link packet. Where one does not,
+/// Python cannot send that update at all (`RNS/Packet.py:245`), and the
+/// MTU-derived stride keeps multi-segment transfers working between Rust peers.
 fn resource_hashmap_segment_len(link_mtu: usize, parts: usize) -> Result<usize, RnsError> {
-    if full_hashmap_update_packet_len(parts)? <= link_mtu {
+    if largest_fixed_stride_update_packet_len(parts)? <= link_mtu {
         return Ok(HASHMAP_MAX_LEN);
     }
     resource_hashmap_segment_len_for_mtu(link_mtu)
 }
 
-/// Wire length of a link packet carrying [`HASHMAP_MAX_LEN`] hashes for the last
-/// segment of a resource of `parts` parts, the largest update it can need.
-fn full_hashmap_update_packet_len(parts: usize) -> Result<usize, RnsError> {
+/// Wire length of the largest hashmap update a resource of `parts` parts can
+/// need at the [`HASHMAP_MAX_LEN`] stride: `min(parts, HASHMAP_MAX_LEN)` hashes
+/// under its last segment index.
+fn largest_fixed_stride_update_packet_len(parts: usize) -> Result<usize, RnsError> {
     let segment = u32::try_from(parts.saturating_sub(1) / HASHMAP_MAX_LEN)
         .map_err(|_| RnsError::InvalidArgument)?;
     let update = ResourceHashUpdate {
         resource_hash: Hash::new([0; HASH_SIZE]),
         segment,
-        hashmap: vec![0; HASHMAP_MAX_LEN * MAPHASH_LEN],
+        hashmap: vec![0; parts.min(HASHMAP_MAX_LEN) * MAPHASH_LEN],
     };
     let plaintext_len = update.encode()?.len();
     let padded_len = (plaintext_len / FERNET_MAX_PADDING_SIZE + 1) * FERNET_MAX_PADDING_SIZE;

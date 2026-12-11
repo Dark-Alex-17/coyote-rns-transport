@@ -161,7 +161,7 @@ fn a_deferred_hashmap_spanning_two_segments_completes() {
 fn a_receiver_learns_a_smaller_sender_stride_from_the_first_hashmap_update() {
     const SENDER_MTU: usize = 300;
     let (mut sender_link, mut receiver_link) = resource_link_pair();
-    let payload = random_payload(12_000);
+    let payload = random_payload(16_000);
     let prepared = prepare_with_request_id(&sender_link, payload.clone(), 100, SENDER_MTU);
     let advertised = decrypt_advertisement(&sender_link, &prepared.first.advertisement_packet());
     let sender_stride = resource_hashmap_segment_len_for_mtu(SENDER_MTU).expect("stride");

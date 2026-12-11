@@ -76,12 +76,12 @@ fn the_fixed_stride_and_its_smallest_link_match_pinned_python() {
         python_figure("full_update_plaintext_len")
     );
     assert_eq!(
-        full_hashmap_update_packet_len(HASHMAP_MAX_LEN + 1).expect("length"),
+        largest_fixed_stride_update_packet_len(HASHMAP_MAX_LEN + 1).expect("length"),
         python_figure("full_update_packet_len")
     );
 
     let min_mtu = python_figure("full_update_min_mtu");
-    for parts in [HASHMAP_MAX_LEN + 1, 4 * HASHMAP_MAX_LEN] {
+    for parts in [HASHMAP_MAX_LEN, HASHMAP_MAX_LEN + 1, 4 * HASHMAP_MAX_LEN] {
         assert_eq!(resource_hashmap_segment_len(min_mtu, parts).expect("stride"), HASHMAP_MAX_LEN);
         let below = resource_hashmap_segment_len(min_mtu - 1, parts).expect("stride");
         assert_eq!(below, resource_hashmap_segment_len_for_mtu(min_mtu - 1).expect("stride"));
@@ -91,6 +91,44 @@ fn the_fixed_stride_and_its_smallest_link_match_pinned_python() {
         resource_hashmap_segment_len(DEFAULT_RESOURCE_INTERFACE_MTU, 1).expect("stride"),
         HASHMAP_MAX_LEN
     );
+}
+
+#[test]
+fn the_fixed_stride_holds_while_the_largest_update_the_resource_needs_fits_the_link() {
+    let fixed_stride_on_300 =
+        |parts| resource_hashmap_segment_len(300, parts).expect("stride") == HASHMAP_MAX_LEN;
+    let largest_on_300 = (1..=HASHMAP_MAX_LEN).take_while(|parts| fixed_stride_on_300(*parts)).last();
+    assert_eq!(largest_on_300, Some(46));
+    assert!(largest_fixed_stride_update_packet_len(46).expect("length") <= 300);
+    assert!(largest_fixed_stride_update_packet_len(47).expect("length") > 300);
+    let mtu_300_stride = resource_hashmap_segment_len_for_mtu(300).expect("stride");
+    for parts in [47, HASHMAP_MAX_LEN, HASHMAP_MAX_LEN + 1, 200] {
+        assert_eq!(resource_hashmap_segment_len(300, parts).expect("stride"), mtu_300_stride);
+    }
+
+    for parts in [1, 46, 47, HASHMAP_MAX_LEN, HASHMAP_MAX_LEN + 1, 8_192] {
+        assert_eq!(
+            resource_hashmap_segment_len(DEFAULT_RESOURCE_INTERFACE_MTU, parts).expect("stride"),
+            HASHMAP_MAX_LEN,
+            "{parts} parts"
+        );
+    }
+}
+
+#[test]
+fn a_single_segment_resource_on_a_300_byte_link_takes_its_hashmap_in_one_update() {
+    let mut links = resource_link_pair();
+    let prepared = prepare_random(&links.0, 8 * 1024, 300);
+    let parts = prepared.0.first.parts.len();
+    assert!((resource_hashmap_segment_len_for_mtu(300).expect("stride") + 1..=46).contains(&parts));
+    assert_eq!(prepared.0.first.hashmap_segment_len, HASHMAP_MAX_LEN);
+
+    let (advertised, updates) = transfer(prepared, &mut links, 300);
+
+    assert!(advertised.hashmap.is_empty());
+    assert_eq!(updates.len(), 1);
+    assert_eq!(updates[0].segment, 0);
+    assert_eq!(hashes_in(&updates[0].hashmap), parts);
 }
 
 #[test]

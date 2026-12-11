@@ -783,8 +783,10 @@ Removed) bullet of its own, marked as such.
   whose stamp the destination accepts it writes the file in Python 1.6.2's
   layout (`RNS/Stamps.py:961-1023`). A file that is unreadable, has another
   version, a stamp of the wrong length or one below the target is named in
-  a warning and overwritten by the next ground stamp; a failed write warns
-  and keeps the stamp in memory. Without a root no file is read or written.
+  a warning and overwritten by the next ground stamp; a directory at the
+  stamp path is not replaced. A failed write, onto such a directory
+  included, warns and keeps the stamp in memory. Without a root no file is
+  read or written.
   `reticulumd` passes its Reticulum storage root, which stays unused while
   its stamp policy emits nothing. The stamp fixture generator's `--verify`
   gains a `dstamp` kind that loads the file bytes with
@@ -800,8 +802,10 @@ Removed) bullet of its own, marked as such.
   reground once and overwritten), `announce_emit_stamp_store_more.rs` (a
   float `v` of 1.0 adopted without a grind, a directory and on Unix a FIFO
   at the stamp path refused as not a regular file without opening it, the
-  file written 0600 in a 0700 stamps directory on Unix, a ground stamp the
-  destination refuses not written) and `announce_emit_stamp_store_python.rs`
+  directory left in place with a warning that the ground stamp was not
+  stored, the file written 0600 in a 0700 stamps directory on Unix, a
+  ground stamp the destination refuses not written) and
+  `announce_emit_stamp_store_python.rs`
   (a Rust-written file loaded by the pinned Python 1.6.2
   `load_destination_stamp`; ignored by default, as it needs the pinned
   Python checkout).

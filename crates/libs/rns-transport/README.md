@@ -1703,8 +1703,10 @@ root set stamps stay in memory, and an application that wants them kept
 persists them itself through `SingleInputDestination::stamp()` and
 `set_stamp()`. A file whose `v` is not 1 (integer 1 and float 1.0 are both
 version 1), that holds a stamp that is not 14 bytes or one below the
-destination's target value, or that is unreadable is logged and replaced by
-the next ground stamp. Unreadable covers a path that is not a regular file,
+destination's target value, or that is unreadable is logged and a new stamp
+is ground. The new stamp is written over such a file; a directory at the
+stamp path is not replaced, the write fails with a warning and the stamp is
+kept in memory only. Unreadable covers a path that is not a regular file,
 a file over the 1024-byte size cap, bytes that are not exactly one msgpack
 map, a missing stamp or one that is not msgpack bin, and an I/O error. The root
 argument of

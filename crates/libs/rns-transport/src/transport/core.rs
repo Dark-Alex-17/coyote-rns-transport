@@ -387,8 +387,10 @@ impl Transport {
     /// for the transport to grind one, off the async workers and one grind at a time.
     /// One grind runs at a time across all destinations, in no guaranteed order, so a
     /// first announce can wait behind the grinds of other destinations, each about 2^25
-    /// hashes at the default value on the policy's worker threads. Stamps are not
-    /// persisted, so this repeats on every start.
+    /// hashes at the default value on the policy's worker threads. With a
+    /// [`TransportConfig::set_storage_path`] root, a ground stamp is written to
+    /// `<root>/stamps/<hex>.dstamp` and loaded from there before the next grind; without
+    /// one, stamps stay in memory and every start grinds again.
     /// A grind waits at most 300 s for its turn; when the grinds ahead of it take longer,
     /// it is not started and the waiting announce fails.
     /// Dropping the future does not cancel the announce, which is still sent, nor a

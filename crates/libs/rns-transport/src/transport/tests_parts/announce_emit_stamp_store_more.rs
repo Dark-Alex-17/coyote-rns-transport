@@ -56,6 +56,35 @@ async fn a_directory_at_the_stamp_path_is_discarded() {
     .await;
 }
 
+#[tokio::test]
+#[deny(clippy::await_holding_invalid_type)]
+async fn a_directory_at_the_stamp_path_is_not_replaced_by_the_ground_stamp() {
+    install_test_logger();
+    let name = "stamp-store-directory-kept";
+    let root = tempfile::tempdir().expect("storage root");
+    let path = stamp_file_path(root.path());
+    std::fs::create_dir_all(&path).expect("directory at the stamp path");
+    let gate = GatedGrind::default();
+    gate.release();
+    let transport = stamp_storing_transport(name, root.path(), gate.grind());
+    let mut channel = capture_iface(&transport).await;
+
+    let destination = transport.register_destination(emit_fixture_destination()).await;
+    transport.send_announce(&destination, None).await;
+    next_announce(&mut channel, EMIT_WAIT).await.expect("the announce is sent");
+    assert_eq!(destination.lock().await.stamp(), Some(&emit_fixture_stamp()));
+    assert!(path.is_dir(), "the directory at the stamp path is left in place");
+
+    let records = stamp_store_records_for(name);
+    assert!(
+        records.iter().any(|(level, record)| *level == log::Level::Warn
+            && record.contains("not stored")
+            && record.contains(&dstamp_short())),
+        "{records:?}"
+    );
+    transport.stop().await;
+}
+
 #[cfg(unix)]
 #[tokio::test]
 #[deny(clippy::await_holding_invalid_type)]

@@ -43,6 +43,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 The `discovery auto-connect` patch is fork commits `95398833` and `4d4545ac`.
 The `resource hashmap stride` patch is fork commits `cb13b50e`, `05978a66`, `bc351958`, `6e2e0f00` and `d6c11b14`.
 The `python 1.6 live interop` patch is fork commit `a5937dd1`.
+The `python 1.6 test hardening` patch is fork commit `03f487b2`.
 
 | File | Patch |
 | --- | --- |
@@ -1639,6 +1640,15 @@ the future after repeated announces over a rate-limited TCP server
 interface. The `hil-pr` job of `verify.yml` runs that target and every
 ignored pinned Python 1.6.2 test by exact name against the `Reticulum-1.6`
 checkout; the ignore reasons of those tests now say so.
+
+Fork commit `03f487b2`: R22, python 1.6 test hardening. `.dstamp` load and
+refuse cases for the pinned Python verifier, a stamped link between two Rust
+transports over loopback TCP, the discovery receive and hashmap stride usage
+targets, a contract holding the `hil-pr` step's `--exact` lists to the tests
+whose ignore reasons name it, a one-row `rate_table` read and the 300-byte
+resource case over the TCP client in the live interop target, and a
+deterministic 1.6 tie-break and a separate `git ls-files` error in the Python
+reference pin check.
 
 R21, python 1.6 live interop. Test tooling and CI only, no library change.
 Upstream site: none; upstream has no test against a live Python 1.6.2 node.

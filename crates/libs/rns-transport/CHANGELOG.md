@@ -379,6 +379,19 @@ Removed) bullet of its own, marked as such.
   (`destination/request/frame.rs`). Migration: match
   `RequestedAtNotNumeric` where `RequestedAtNotF64` was matched. Pinned by
   `tests/request_frame_wire.rs`.
+- `transport::AnnounceEvent::app_data` carries the app data with the
+  stamp stripped: for a received RNS 1.6 announce whose stamp is valid at
+  the policy's `destination_cost()`, the 18-byte stamp block is no longer
+  at its end, so a subscriber such as an LXMF client sees the app data the
+  sender signed before stamping, as Python's announce handlers do
+  (`RNS/Identity.py:875-877`, `RNS/Transport.py:2908-2915`,
+  `transport/announce.rs`). The event carries neither the stamp value nor
+  the announced link cost. Migration: read the link cost with
+  `Transport::remote_link_cost`, or validate the announce packet with
+  `DestinationAnnounce::validate_with_cost` and read
+  `AnnounceInfo::stamp_value` and `link_cost`; stop cutting a stamp off
+  `app_data`. Pinned by
+  `transport/tests_parts/announce_stamp_enforcement.rs`.
 
 ### Added
 

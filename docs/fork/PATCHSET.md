@@ -44,7 +44,7 @@ The `discovery auto-connect` patch is fork commits `95398833` and `4d4545ac`.
 The `resource hashmap stride` patch is fork commits `cb13b50e`, `05978a66`, `bc351958`, `6e2e0f00` and `d6c11b14`.
 The `python 1.6 live interop` patch is fork commit `a5937dd1`.
 The `python 1.6 test hardening` patch is fork commit `03f487b2`.
-The `release debt` patch is fork commits `565bc03b`, `9ab23c0b`, `af87e586`, `f0604ab1`, `5722534e`, `e96d174e`, `3e73a394`, `ed1dbe9d`, `9be93b46` and `c8ea4c94`.
+The `release debt` patch is fork commits `565bc03b`, `9ab23c0b`, `af87e586`, `f0604ab1`, `5722534e`, `e96d174e`, `3e73a394`, `ed1dbe9d`, `9be93b46`, `c8ea4c94` and `c6e3dc0f`.
 
 | File | Patch |
 | --- | --- |
@@ -62,6 +62,8 @@ The `release debt` patch is fork commits `565bc03b`, `9ab23c0b`, `af87e586`, `f0
 | `crates/apps/reticulumd/src/bin/reticulumd/bridge_announce.rs` | announce emit transport |
 | `crates/apps/reticulumd/src/bin/reticulumd/bridge_service_identity.rs` | announce emit transport |
 | `crates/apps/reticulumd/src/bin/reticulumd/discovery_publish.rs` | discovery 1.6 format, discovery auto-connect, release debt |
+| `crates/apps/reticulumd/src/bin/reticulumd/inbound_control_parts/test_validated_peer_links.rs` | release debt |
+| `crates/apps/reticulumd/src/bin/reticulumd/inbound_control_parts/test_validated_peer_links_sections/control_request_requested_at.rs` | release debt |
 | `crates/apps/reticulumd/src/bin/reticulumd/inbound_control_parts/test_validated_peer_links_sections/core_tests.rs` | release debt |
 | `crates/apps/reticulumd/src/bin/reticulumd/main.rs` | announce emit transport |
 | `crates/apps/reticulumd/src/bin/reticulumd/test_log.rs` | announce emit transport |
@@ -1723,8 +1725,10 @@ ran Python's initial auto-connect pass (`RNS/Discovery.py:745-753`);
 `lifecycle_tests.rs` keeps the duplicate-endpoint rule on
 `plan_autoconnect`. `src/destination/request/frame.rs` loses the deprecated
 `FrameDecodeError::RequestedAtNotF64`, and the `reticulumd` control request
-tests in `test_validated_peer_links_sections/core_tests.rs` pin an int
-`requested_at` answered and a nil one refused with `0xF4`.
+tests in `test_validated_peer_links_sections/control_request_requested_at.rs`
+pin an int `requested_at` answered and a nil one refused with `0xF4`,
+through a `control_request_at` helper beside `control_request` in
+`core_tests.rs`.
 `StampPolicyError::InvalidCost` becomes `{ setting, value }`, `setting` the
 new `#[non_exhaustive]` `StampCostSetting` that names the builder
 (`src/stamp_parts/policy.rs`, re-exported from `src/stamp.rs`).

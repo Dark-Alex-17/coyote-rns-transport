@@ -44,7 +44,7 @@ The `discovery auto-connect` patch is fork commits `95398833` and `4d4545ac`.
 The `resource hashmap stride` patch is fork commits `cb13b50e`, `05978a66`, `bc351958`, `6e2e0f00` and `d6c11b14`.
 The `Python-in-the-loop python 1.6 live interop` patch is fork commit `a5937dd1`.
 The `python 1.6 test hardening` patch is fork commit `03f487b2`.
-The `release debt` patch is fork commits `565bc03b`, `9ab23c0b`, `af87e586`, `f0604ab1`, `5722534e`, `e96d174e`, `3e73a394`, `ed1dbe9d`, `9be93b46`, `c8ea4c94`, `c6e3dc0f`, `33941742` and `5ae3b092`.
+The `release debt` patch is fork commits `565bc03b`, `9ab23c0b`, `af87e586`, `f0604ab1`, `5722534e`, `e96d174e`, `3e73a394`, `ed1dbe9d`, `9be93b46`, `c8ea4c94`, `c6e3dc0f`, `33941742`, `5ae3b092` and `83e54d99`.
 The `release 0.19.0` patch carries no other id and is fork commits
 `f0f2df5b`, `2b564170`, `3401e7f3` and `da83424c`.
 
@@ -62,7 +62,7 @@ The `release 0.19.0` patch carries no other id and is fork commits
 | `crates/apps/reticulumd/src/bin/reticulumd/bootstrap_interface_startup_parts/shared_instance_attach_probe_tests.rs` | announce emit transport |
 | `crates/apps/reticulumd/src/bin/reticulumd/bootstrap_parts/configure_startup_rpc_token_auth.rs` | announce emit transport |
 | `crates/apps/reticulumd/src/bin/reticulumd/bootstrap_parts/module_core.rs` | announce emit transport, discovery 1.6 format |
-| `crates/apps/reticulumd/src/bin/reticulumd/bootstrap_transport.rs` | stamp policy, stamp persistence |
+| `crates/apps/reticulumd/src/bin/reticulumd/bootstrap_transport.rs` | stamp policy, stamp persistence, release debt |
 | `crates/apps/reticulumd/src/bin/reticulumd/bridge_announce.rs` | announce emit transport |
 | `crates/apps/reticulumd/src/bin/reticulumd/bridge_service_identity.rs` | announce emit transport |
 | `crates/apps/reticulumd/src/bin/reticulumd/discovery_publish.rs` | discovery 1.6 format, discovery auto-connect, release debt |
@@ -82,7 +82,7 @@ The `release 0.19.0` patch carries no other id and is fork commits
 | `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/release_0_19_0_probe.rs` | release 0.19.0 |
 | `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/request_layer_api_docs.rs` | announce receive |
 | `crates/apps/reticulumd/tests/fuzz_campaign_contract.rs` | announce receive, stamped path requests, resource 1.6 deltas |
-| `crates/apps/reticulumd/tests/python_rns_1_6_interop.rs` | Python-in-the-loop python 1.6 live interop, python 1.6 test hardening |
+| `crates/apps/reticulumd/tests/python_rns_1_6_interop.rs` | Python-in-the-loop python 1.6 live interop, python 1.6 test hardening, release debt |
 | `crates/apps/reticulumd/tests/python_rns_1_6_interop_parts/env.rs` | Python-in-the-loop python 1.6 live interop |
 | `crates/apps/reticulumd/tests/python_rns_1_6_interop_parts/harness.rs` | Python-in-the-loop python 1.6 live interop |
 | `crates/apps/reticulumd/tests/python_rns_1_6_interop_parts/rate_table.rs` | Python-in-the-loop python 1.6 live interop, python 1.6 test hardening |
@@ -190,7 +190,7 @@ The `release 0.19.0` patch carries no other id and is fork commits
 | `crates/libs/rns-transport/src/stamp_parts/tab.rs` | stamp math |
 | `crates/libs/rns-transport/src/stamp_parts/target.rs` | stamp math |
 | `crates/libs/rns-transport/src/stamp_parts/tests.rs` | stamp math, stamp grinder, announce receive |
-| `crates/libs/rns-transport/src/stamp_parts/value.rs` | stamp math, stamp grinder |
+| `crates/libs/rns-transport/src/stamp_parts/value.rs` | stamp math, stamp grinder, release debt |
 | `crates/libs/rns-transport/src/transport/announce.rs` | announce receive, announce emit transport |
 | `crates/libs/rns-transport/src/transport/announce_emit.rs` | announce emit transport, stamp persistence, stamped path requests |
 | `crates/libs/rns-transport/src/transport/announce_emit_parts/stamp_job.rs` | announce emit transport, stamp persistence, stamped path requests |
@@ -224,7 +224,7 @@ The `release 0.19.0` patch carries no other id and is fork commits
 | `crates/libs/rns-transport/src/transport/links_parts/transport_sections/link_open.rs` | stamped link requests |
 | `crates/libs/rns-transport/src/transport/links_parts/transport_sections/link_stamped.rs` | stamped link requests |
 | `crates/libs/rns-transport/src/transport/links_parts/transport_sections/register_destination.rs` | announce emit transport, stamp persistence |
-| `crates/libs/rns-transport/src/transport/links_parts/transport_sections/shared_instance_announce.rs` | announce emit transport |
+| `crates/libs/rns-transport/src/transport/links_parts/transport_sections/shared_instance_announce.rs` | announce emit transport, release debt |
 | `crates/libs/rns-transport/src/transport/links_parts/transport_sections/shared_instance_reconnect.rs` | announce receive, announce emit transport |
 | `crates/libs/rns-transport/src/transport/mod.rs` | stamp policy, announce receive, announce emit transport, stamped path requests, stamped link requests, discovery receive worker, discovery auto-connect |
 | `crates/libs/rns-transport/src/transport/mod_parts/transport.rs` | announce emit transport, stamped link requests, discovery receive worker |
@@ -250,7 +250,7 @@ The `release 0.19.0` patch carries no other id and is fork commits
 | `crates/libs/rns-transport/src/transport/shared_instance_rpc/rate_row.rs` | rpc rate table |
 | `crates/libs/rns-transport/src/transport/shared_instance_rpc/tests/asserts.rs` | rpc additive fields |
 | `crates/libs/rns-transport/src/transport/shared_instance_rpc/tests/captured.rs` | rpc additive fields, rpc rate table |
-| `crates/libs/rns-transport/src/transport/shared_instance_rpc/tests/discovery.rs` | discovery auto-connect, Python-in-the-loop python 1.6 live interop |
+| `crates/libs/rns-transport/src/transport/shared_instance_rpc/tests/discovery.rs` | discovery auto-connect, Python-in-the-loop python 1.6 live interop, release debt |
 | `crates/libs/rns-transport/src/transport/shared_instance_rpc/tests/mock_server.rs` | rpc rate table |
 | `crates/libs/rns-transport/src/transport/shared_instance_rpc/tests/mod.rs` | rpc additive fields, rpc rate table, discovery auto-connect |
 | `crates/libs/rns-transport/src/transport/shared_instance_rpc/tests/paths.rs` | rpc additive fields, rpc rate table |
@@ -262,7 +262,7 @@ The `release 0.19.0` patch carries no other id and is fork commits
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_stamp_store.rs` | stamp persistence |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_stamp_store_discard.rs` | stamp persistence |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_stamp_store_more.rs` | stamp persistence, release debt |
-| `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_stamp_store_python.rs` | stamp persistence, Python-in-the-loop python 1.6 live interop |
+| `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_stamp_store_python.rs` | stamp persistence, Python-in-the-loop python 1.6 live interop, release debt |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_stop.rs` | announce emit transport |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_throttle.rs` | announce emit transport, stamped path requests |
 | `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_transport.rs` | announce emit transport |
@@ -301,7 +301,7 @@ The `release 0.19.0` patch carries no other id and is fork commits
 | `crates/libs/rns-transport/tests/announce_emitted_api.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/announce_emitted_probe.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/announce_stamp_receive_robustness_probe.rs` | announce receive |
-| `crates/libs/rns-transport/tests/announce_stamp_receive_usage_probe.rs` | announce receive, Python-in-the-loop python 1.6 live interop |
+| `crates/libs/rns-transport/tests/announce_stamp_receive_usage_probe.rs` | announce receive, Python-in-the-loop python 1.6 live interop, release debt |
 | `crates/libs/rns-transport/tests/destination_desc_api.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/dial_failure_reason_contract_probe.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/discovery_receive_usage_probe.rs` | python 1.6 test hardening |
@@ -315,29 +315,29 @@ The `release 0.19.0` patch carries no other id and is fork commits
 | `crates/libs/rns-transport/tests/request_receipt_api.rs` | request timestamp interop |
 | `crates/libs/rns-transport/tests/request_receipt_readme.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/resolve_destination_deadline_api.rs` | stamp policy |
-| `crates/libs/rns-transport/tests/resource_hashmap_stride_python.rs` | resource hashmap stride, Python-in-the-loop python 1.6 live interop |
+| `crates/libs/rns-transport/tests/resource_hashmap_stride_python.rs` | resource hashmap stride, Python-in-the-loop python 1.6 live interop, release debt |
 | `crates/libs/rns-transport/tests/resource_hashmap_stride_rust_probe.rs` | resource hashmap stride |
 | `crates/libs/rns-transport/tests/resource_hashmap_stride_usage_probe.rs` | python 1.6 test hardening |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps.rs` | stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, stamped path requests, stamped link requests, resource 1.6 deltas, discovery 1.6 format, release debt |
-| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_python.rs` | announce emit, Python-in-the-loop python 1.6 live interop |
-| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_python_rebuild.rs` | announce emit, Python-in-the-loop python 1.6 live interop |
-| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_transport.rs` | announce emit transport, Python-in-the-loop python 1.6 live interop |
-| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_usage_probe.rs` | announce emit, Python-in-the-loop python 1.6 live interop |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_python.rs` | announce emit, Python-in-the-loop python 1.6 live interop, release debt |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_python_rebuild.rs` | announce emit, Python-in-the-loop python 1.6 live interop, release debt |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_transport.rs` | announce emit transport, Python-in-the-loop python 1.6 live interop, release debt |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_usage_probe.rs` | announce emit, Python-in-the-loop python 1.6 live interop, release debt |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_receive.rs` | announce receive, announce emit |
-| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/discovery_python_verify.rs` | discovery 1.6 format, discovery receive worker, Python-in-the-loop python 1.6 live interop |
-| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/grinder.rs` | stamp grinder, Python-in-the-loop python 1.6 live interop |
-| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/link_request_python_verify.rs` | stamped link requests, Python-in-the-loop python 1.6 live interop |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/discovery_python_verify.rs` | discovery 1.6 format, discovery receive worker, Python-in-the-loop python 1.6 live interop, release debt |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/grinder.rs` | stamp grinder, Python-in-the-loop python 1.6 live interop, release debt |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/link_request_python_verify.rs` | stamped link requests, Python-in-the-loop python 1.6 live interop, release debt |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/path_request_ingress.rs` | stamped path requests |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/path_request_usage_probe.rs` | stamped path requests |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/policy_default.rs` | stamp policy, release debt |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/policy_invalid_cost.rs` | release debt |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/python_rebuild_announce.py` | announce emit |
-| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/python_verify.rs` | stamp math, stamp grinder, announce emit, stamped path requests, Python-in-the-loop python 1.6 live interop |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/python_verify.rs` | stamp math, stamp grinder, announce emit, stamped path requests, Python-in-the-loop python 1.6 live interop, release debt |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/resource_request_empty.rs` | resource 1.6 deltas |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/usage_probe.rs` | stamp grinder |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/usage_probe_isolation.rs` | stamp grinder |
-| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_probe.rs` | stamp math, stamp grinder, Python-in-the-loop python 1.6 live interop, python 1.6 test hardening |
-| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_sweep.rs` | stamp math, Python-in-the-loop python 1.6 live interop |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_probe.rs` | stamp math, stamp grinder, Python-in-the-loop python 1.6 live interop, python 1.6 test hardening, release debt |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_sweep.rs` | stamp math, Python-in-the-loop python 1.6 live interop, release debt |
 | `crates/libs/rns-transport/tests/shared_instance_api.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/shared_instance_first_connect_api.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/shared_instance_one_identity_two_clients_probe.rs` | stamp policy |
@@ -1668,10 +1668,14 @@ and 1.6 to 1.6 and a separate `git ls-files` error.
 
 Fork commits `565bc03b`, `9ab23c0b`, `af87e586`, `f0604ab1`, `5722534e`,
 `e96d174e`, `3e73a394`, `ed1dbe9d`, `9be93b46`, `c8ea4c94`, `c6e3dc0f`,
-`33941742` and `5ae3b092`: R23, release debt. Two dead public items removed, the stamp
+`33941742`, `5ae3b092` and `83e54d99`: R23, release debt. Two dead public items removed, the stamp
 policy cost error naming its setting, one accessor moved, test and fuzz
 hygiene, the stamp persistence docs brought in line with the code, and the
-README divergence register completed.
+README divergence register completed. `83e54d99` is comment and test-pin
+hygiene only: the hil-pr `#[ignore]` reasons lose their trailing owner
+comments, the 0.19.0 probe matches the publish contract's two hand pins by
+their exact lines and holds its range test to a non-empty cite list, and
+four comments state the present behaviour.
 
 R21, Python-in-the-loop python 1.6 live interop. Test tooling and CI only,
 no library change.

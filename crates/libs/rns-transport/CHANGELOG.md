@@ -1364,7 +1364,7 @@ Removed) bullet of its own, marked as such.
   the non-numeric refusals, and an int-stamped request packed by RNS 1.6.2
   with the id Python gives it, read from the fixture's new
   `request_interop` group), `destination/request/tests.rs`,
-  `crates/apps/reticulumd/src/bin/reticulumd/inbound_control_parts/test_validated_peer_links_sections/core_tests.rs`
+  `crates/apps/reticulumd/src/bin/reticulumd/inbound_control_parts/test_validated_peer_links_sections/control_request_requested_at.rs`
   (an int and a nil `requested_at` on a daemon `/get` request) and
   `transport/tests_parts/two_transport_loopback_requests_int_requested_at.rs`
   (the handler sees that request's id and `requested_at` in packet and

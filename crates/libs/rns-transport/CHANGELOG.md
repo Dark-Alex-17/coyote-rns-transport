@@ -1507,6 +1507,9 @@ Removed) bullet of its own, marked as such.
   `fork_publish_contract_parts/hil_exact_lists_probe.rs`, which fails when
   the `verify.yml` `hil-pr` step does not run a test whose ignore reason
   names it, or passes `--exact` a name that matches no such test.
+- Internal, no library change: the crate-private
+  `TransportHandler::network_identity` accessor moves from
+  `transport/runtime_management.rs` to `transport/handler.rs`.
 
 ## 0.18.5 - 2026-11-23
 

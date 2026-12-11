@@ -8,10 +8,6 @@ use std::path::Path;
 use std::sync::PoisonError;
 
 impl TransportHandler {
-    pub(crate) fn network_identity(&self) -> Option<&PrivateIdentity> {
-        self.network_identity.as_ref()
-    }
-
     pub(crate) fn stamp_policy(&self) -> &crate::stamp::StampPolicy {
         self.config.stamp_policy()
     }

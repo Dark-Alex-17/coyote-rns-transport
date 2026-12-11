@@ -445,6 +445,10 @@ impl TransportHandler {
             Some(local_hops_delta)
         }
     }
+
+    pub(crate) fn network_identity(&self) -> Option<&PrivateIdentity> {
+        self.network_identity.as_ref()
+    }
 }
 
 include!("handler_parts/path_request.rs");

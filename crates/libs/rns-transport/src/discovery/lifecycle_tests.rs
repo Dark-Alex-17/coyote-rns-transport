@@ -36,16 +36,12 @@ fn discovered(name: &str, host: &str, port: u16) -> DiscoveredInterface {
 }
 
 #[test]
-fn initial_autoconnect_obeys_maximum_and_duplicate_endpoint_rules() {
-    let rows = [discovered("one", "one.example", 1), discovered("two", "two.example", 2)];
-    let mut lifecycle = InterfaceDiscoveryLifecycle::default();
-    let plans = lifecycle.initial_autoconnect(&rows, &[], 1);
-    assert_eq!(plans.len(), 1);
-    assert_eq!(plans[0].target_host, "one.example");
-    assert!(lifecycle.initial_autoconnect_ran());
+fn an_endpoint_already_connected_is_not_planned_again() {
+    let info = discovered("one", "one.example", 1);
+    assert!(plan_autoconnect(&info, &[]).is_some());
     let existing = [RuntimeInterfaceState {
         id: "existing".to_string(),
-        autoconnect_hash: Some(endpoint_hash(&rows[0])),
+        autoconnect_hash: Some(endpoint_hash(&info)),
         autoconnect_source: None,
         target_host: None,
         target_port: None,
@@ -54,7 +50,7 @@ fn initial_autoconnect_obeys_maximum_and_duplicate_endpoint_rules() {
         online: true,
         down_since: None,
     }];
-    assert!(plan_autoconnect(&rows[0], &existing).is_none());
+    assert!(plan_autoconnect(&info, &existing).is_none());
 }
 
 #[test]

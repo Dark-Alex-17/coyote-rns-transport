@@ -362,6 +362,16 @@ Removed) bullet of its own, marked as such.
   Python's behaviour; a consumer that wants such a record keeps the
   `DiscoveredInterface` that `decode_announce` returns rather than reading
   it back from the store. Pinned by `src/discovery.rs`.
+- `discovery::lifecycle::InterfaceDiscoveryLifecycle` loses
+  `initial_autoconnect` and `initial_autoconnect_ran`. Nothing in the crate
+  called them since the discovery worker runs Python's initial auto-connect
+  pass itself (`connect_discovered`, `RNS/Discovery.py:745-753`,
+  `src/discovery/autoconnect.rs`). Migration: start discovery with
+  `DiscoveryClientOptions::with_autoconnect_discovered_interfaces` and
+  `Transport::start_interface_discovery`; the worker connects stored
+  transport records up to the maximum, as Python does. Pinned by
+  `discovery/lifecycle_tests.rs` and
+  `transport/tests_parts/interface_discovery_autoconnect.rs`.
 
 ### Added
 

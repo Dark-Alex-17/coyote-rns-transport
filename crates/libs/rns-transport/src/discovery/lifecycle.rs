@@ -134,7 +134,6 @@ pub struct DiscoveryMonitorPlan {
 #[derive(Debug, Clone, Default)]
 pub struct InterfaceDiscoveryLifecycle {
     running: bool,
-    initial_autoconnect_ran: bool,
     monitored: BTreeSet<String>,
 }
 
@@ -157,37 +156,6 @@ impl InterfaceDiscoveryLifecycle {
 
     pub fn teardown_interface(&mut self, id: &str) -> bool {
         self.monitored.remove(id)
-    }
-
-    pub fn initial_autoconnect(
-        &mut self,
-        discovered: &[DiscoveredInterface],
-        existing: &[RuntimeInterfaceState],
-        maximum: usize,
-    ) -> Vec<AutoconnectPlan> {
-        let mut simulated = existing.to_vec();
-        let mut plans = Vec::new();
-        for info in discovered {
-            if autoconnect_count(&simulated) >= maximum {
-                break;
-            }
-            if let Some(plan) = plan_autoconnect(info, &simulated) {
-                simulated.push(RuntimeInterfaceState {
-                    id: info.name.clone(),
-                    autoconnect_hash: Some(plan.endpoint_hash),
-                    autoconnect_source: Some(plan.network_id.clone()),
-                    target_host: Some(plan.target_host.clone()),
-                    target_port: Some(plan.target_port),
-                    i2p_b32: None,
-                    bootstrap_only: false,
-                    online: false,
-                    down_since: None,
-                });
-                plans.push(plan);
-            }
-        }
-        self.initial_autoconnect_ran = true;
-        plans
     }
 
     pub fn monitor(
@@ -242,10 +210,6 @@ impl InterfaceDiscoveryLifecycle {
         plan.enable_bootstrap =
             online_autoconnects == 0 && bootstrap_interface_count(interfaces) == 0;
         plan
-    }
-
-    pub const fn initial_autoconnect_ran(&self) -> bool {
-        self.initial_autoconnect_ran
     }
 }
 

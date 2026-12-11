@@ -310,3 +310,12 @@ fn fork_release_scripts_are_committed_and_named_by_the_runbooks() {
         "the docs/fork/PATCHSET.md preamble should name the script that checks the ledger"
     );
 }
+
+/// Test-part directories whose ledger rows can carry a release's
+/// Python-in-the-loop proof.
+const PYTHON_INTEROP_FIXTURE_DIRS: [&str; 2] =
+    ["/python_channel_interop_parts/", "/python_rns_1_6_interop_parts/"];
+
+fn is_python_interop_fixture(file: &str) -> bool {
+    PYTHON_INTEROP_FIXTURE_DIRS.iter().any(|dir| file.contains(dir))
+}

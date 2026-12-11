@@ -617,7 +617,7 @@ fn check_ledger_rows_name_a_patch_from_the_legend(
     // Every release carries a Python-in-the-loop proof: at least one interop
     // fixture row is attributed to a patch named for it.
     let interop_rows: Vec<&(&str, &str)> =
-        rows.iter().filter(|(file, _)| file.contains("/python_channel_interop_parts/")).collect();
+        rows.iter().filter(|(file, _)| is_python_interop_fixture(file)).collect();
     let found = if interop_rows.is_empty() {
         "the table has no interop rows".to_string()
     } else {
@@ -627,9 +627,9 @@ fn check_ledger_rows_name_a_patch_from_the_legend(
     };
     assert!(
         interop_rows.iter().any(|(_, patch)| patch.contains("Python-in-the-loop")),
-        "the {label} table should attribute at least one `python_channel_interop_parts/` row to a \
-         patch whose legend phrase contains `Python-in-the-loop`: every release section owes a \
-         Python-in-the-loop proof, and the ledger shows it by naming the patch for it; {found}"
+        "the {label} table should attribute a `python_channel_interop_parts/` or \
+         `python_rns_1_6_interop_parts/` row to a patch whose legend phrase contains \
+         `Python-in-the-loop`: every release section owes a Python-in-the-loop proof; {found}"
     );
 }
 

@@ -564,7 +564,9 @@ Removed) bullet of its own, marked as such.
   (`StampPolicy::default()`, `TransportConfig::default()` and
   `TransportConfig::new` yield `python_1_6_2()` without the
   `test-harness-legacy-stamps` feature, and a rejection destructured
-  outside the crate).
+  outside the crate) and `rns_1_6_2_stamps_parts/policy_invalid_cost.rs`
+  (every cost setter's rejection naming its setting and value outside the
+  crate, the accepted bounds, and the first failure in a chained builder).
 - `TransportConfig::set_stamp_policy`, `stamp_policy`, `set_storage_path`
   and `storage_path` (`transport/config.rs`): the config stores a
   `StampPolicy`, `StampPolicy::default()` unless set, and an optional

@@ -44,7 +44,7 @@ The `discovery auto-connect` patch is fork commits `95398833` and `4d4545ac`.
 The `resource hashmap stride` patch is fork commits `cb13b50e`, `05978a66`, `bc351958`, `6e2e0f00` and `d6c11b14`.
 The `Python-in-the-loop python 1.6 live interop` patch is fork commit `a5937dd1`.
 The `python 1.6 test hardening` patch is fork commit `03f487b2`.
-The `release debt` patch is fork commits `565bc03b`, `9ab23c0b`, `af87e586`, `f0604ab1`, `5722534e`, `e96d174e`, `3e73a394`, `ed1dbe9d`, `9be93b46`, `c8ea4c94`, `c6e3dc0f` and `33941742`.
+The `release debt` patch is fork commits `565bc03b`, `9ab23c0b`, `af87e586`, `f0604ab1`, `5722534e`, `e96d174e`, `3e73a394`, `ed1dbe9d`, `9be93b46`, `c8ea4c94`, `c6e3dc0f`, `33941742` and `5ae3b092`.
 The `release 0.19.0` patch carries no other id and is fork commits
 `f0f2df5b`, `2b564170`, `3401e7f3` and `da83424c`.
 
@@ -318,7 +318,7 @@ The `release 0.19.0` patch carries no other id and is fork commits
 | `crates/libs/rns-transport/tests/resource_hashmap_stride_python.rs` | resource hashmap stride, Python-in-the-loop python 1.6 live interop |
 | `crates/libs/rns-transport/tests/resource_hashmap_stride_rust_probe.rs` | resource hashmap stride |
 | `crates/libs/rns-transport/tests/resource_hashmap_stride_usage_probe.rs` | python 1.6 test hardening |
-| `crates/libs/rns-transport/tests/rns_1_6_2_stamps.rs` | stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, stamped path requests, stamped link requests, resource 1.6 deltas, discovery 1.6 format |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps.rs` | stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, stamped path requests, stamped link requests, resource 1.6 deltas, discovery 1.6 format, release debt |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_python.rs` | announce emit, Python-in-the-loop python 1.6 live interop |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_python_rebuild.rs` | announce emit, Python-in-the-loop python 1.6 live interop |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_transport.rs` | announce emit transport, Python-in-the-loop python 1.6 live interop |
@@ -330,6 +330,7 @@ The `release 0.19.0` patch carries no other id and is fork commits
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/path_request_ingress.rs` | stamped path requests |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/path_request_usage_probe.rs` | stamped path requests |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/policy_default.rs` | stamp policy, release debt |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/policy_invalid_cost.rs` | release debt |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/python_rebuild_announce.py` | announce emit |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/python_verify.rs` | stamp math, stamp grinder, announce emit, stamped path requests, Python-in-the-loop python 1.6 live interop |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/resource_request_empty.rs` | resource 1.6 deltas |
@@ -1666,8 +1667,8 @@ Python reference pin check, a rule that resolves a pin site equally near 1.5
 and 1.6 to 1.6 and a separate `git ls-files` error.
 
 Fork commits `565bc03b`, `9ab23c0b`, `af87e586`, `f0604ab1`, `5722534e`,
-`e96d174e`, `3e73a394`, `ed1dbe9d`, `9be93b46`, `c8ea4c94`, `c6e3dc0f` and
-`33941742`: R23, release debt. Two dead public items removed, the stamp
+`e96d174e`, `3e73a394`, `ed1dbe9d`, `9be93b46`, `c8ea4c94`, `c6e3dc0f`,
+`33941742` and `5ae3b092`: R23, release debt. Two dead public items removed, the stamp
 policy cost error naming its setting, one accessor moved, test and fuzz
 hygiene, the stamp persistence docs brought in line with the code, and the
 README divergence register completed.
@@ -1742,7 +1743,14 @@ through a `control_request_at` helper beside `control_request` in
 `core_tests.rs`.
 `StampPolicyError::InvalidCost` becomes `{ setting, value }`, `setting` the
 new `#[non_exhaustive]` `StampCostSetting` that names the builder
-(`src/stamp_parts/policy.rs`, re-exported from `src/stamp.rs`).
+(`src/stamp_parts/policy.rs`, re-exported from `src/stamp.rs`), each
+variant documented by its builder; the `InvalidCost` variant is itself
+`#[non_exhaustive]`. The new part
+`tests/rns_1_6_2_stamps_parts/policy_invalid_cost.rs`, included from
+`rns_1_6_2_stamps.rs`, pins from outside the crate that every cost setter
+names its own setting and the value for NaN, infinite, negative and
+above-cap input, that 0, 1, 99.9 and 100 are accepted, and that a chained
+builder reports the first setter that failed.
 `TransportHandler::network_identity` moves from
 `transport/runtime_management.rs` to `transport/handler.rs`. The lib test
 logger's doc lists the records it keeps per target. The

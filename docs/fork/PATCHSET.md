@@ -30,7 +30,7 @@ per fork task.
 
 Every file changed since the `0.18.5` release and the patch each change
 belongs to. Patch ids: R1 is ci macos runner, R2 is stamp math,
-R3 is stamp grinder, R4 is stamp policy, R5 is announce receive, R6 is announce emit, R7 is announce emit transport, R8 is connect cancel test, R9 is stamp persistence, R10 is stamped path requests, R11 is stamped link requests, R12 is resource 1.6 deltas, R13 is rpc additive fields, R14 is request timestamp interop, R15 is rpc rate table, R16 is python 1.6 reference pin, R17 is discovery 1.6 format, R18 is discovery receive worker, R19 is discovery auto-connect. The `ci macos runner` patch is fork commits
+R3 is stamp grinder, R4 is stamp policy, R5 is announce receive, R6 is announce emit, R7 is announce emit transport, R8 is connect cancel test, R9 is stamp persistence, R10 is stamped path requests, R11 is stamped link requests, R12 is resource 1.6 deltas, R13 is rpc additive fields, R14 is request timestamp interop, R15 is rpc rate table, R16 is python 1.6 reference pin, R17 is discovery 1.6 format, R18 is discovery receive worker, R19 is discovery auto-connect, R20 is resource hashmap stride. The `ci macos runner` patch is fork commits
 `2e1cd507`, `2fd17928` and `6cc8c6e3`. The `stamp math` patch is fork
 commits `d4cfa857`, `f3e5e1e1`, `06da6014` and `9287dd1b`. The `stamp
 grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
@@ -41,6 +41,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 `45951ffd`, `da14fdae`, `3b06bd0f`, `ca3fe65c`, `2c205cae`, `ec77a9ba`,
 `b50359f4`, `b57d7f55`, `138f4725`, `12bdefda`, `b250e36a` and `90654660`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`, `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`, `66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55`, `ef7f5607`, `9f8f007a`, `da148adb`, `7c276d41`, `f1fa97a0`, `12bdefda`, `f83466e4`, `f5e3647e`, `619f39f7`, `4f4680c7`, `ae9bf2c5` and `6ee9406d`. The `connect cancel test` patch is fork commits `ab4cdb12`, `bf10de3b`, `b50359f4`, `138f4725`, `9b2cc7f7` and `6e48b468`. The `stamp persistence` patch is fork commits `35e57326`, `69cd3e33`, `e3cdca48`, `4118adb6`, `7e2f0f40`, `5ef893e5` and `9719b46e`. The `stamped path requests` patch is fork commits `c54dcd81`, `23e555ff`, `cf953902`, `9715e398`, `00c62be7` and `4d765a34`. The `stamped link requests` patch is fork commits `7d2feb8c`, `b7df73fe`, `2b5fa26c` and `10479bc4`. The `resource 1.6 deltas` patch is fork commits `8f6a6e5d`, `5653cbf3` and `14dbb237`. The `rpc additive fields` patch is fork commits `f5ca2193`, `4c9fc454` and `f0df68a5`. The `request timestamp interop` patch is fork commits `210c92bf`, `73dca79a` and `6dbdebb4`. The `rpc rate table` patch is fork commits `91695d86`, `a4cc909e`, `983ac64d` and `015801b2`. The `python 1.6 reference pin` patch is fork commits `b0f995ec` and `8085ef8f`. The `discovery 1.6 format` patch is fork commits `f3aa9f4d` and `b7a5d47b`. The `discovery receive worker` patch is fork commits `76f26119`, `1dcace3d` and `95fdbe49`.
 The `discovery auto-connect` patch is fork commits `95398833` and `4d4545ac`.
+The `resource hashmap stride` patch is fork commit `cb13b50e`.
 
 | File | Patch |
 | --- | --- |
@@ -86,9 +87,9 @@ The `discovery auto-connect` patch is fork commits `95398833` and `4d4545ac`.
 | `crates/libs/lxmf-runtime/examples/in_process_sdk_benchmark.rs` | stamp policy |
 | `crates/libs/lxmf-runtime/src/tests.rs` | stamp policy |
 | `crates/libs/lxmf-runtime/src/tests_link_delivery.rs` | stamp policy |
-| `crates/libs/rns-transport/CHANGELOG.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table, python 1.6 reference pin, discovery 1.6 format, discovery receive worker, discovery auto-connect |
+| `crates/libs/rns-transport/CHANGELOG.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table, python 1.6 reference pin, discovery 1.6 format, discovery receive worker, discovery auto-connect, resource hashmap stride |
 | `crates/libs/rns-transport/Cargo.toml` | stamp policy |
-| `crates/libs/rns-transport/README.md` | stamp policy, announce receive, announce emit, announce emit transport, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table, discovery 1.6 format, discovery receive worker, discovery auto-connect |
+| `crates/libs/rns-transport/README.md` | stamp policy, announce receive, announce emit, announce emit transport, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table, discovery 1.6 format, discovery receive worker, discovery auto-connect, resource hashmap stride |
 | `crates/libs/rns-transport/benches/link_hotpaths.rs` | resource 1.6 deltas |
 | `crates/libs/rns-transport/fuzz/Cargo.toml` | announce receive, stamped path requests, resource 1.6 deltas, discovery 1.6 format |
 | `crates/libs/rns-transport/fuzz/fuzz_targets/announce_stamp_ext_decode.rs` | announce receive |
@@ -130,20 +131,21 @@ The `discovery auto-connect` patch is fork commits `95398833` and `4d4545ac`.
 | `crates/libs/rns-transport/src/iface_parts/interfacemanager_management.rs` | discovery auto-connect |
 | `crates/libs/rns-transport/src/iface_parts/interfacemanager_send.rs` | stamped path requests |
 | `crates/libs/rns-transport/src/lib.rs` | stamp math |
-| `crates/libs/rns-transport/src/resource.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource.rs` | resource 1.6 deltas, resource hashmap stride |
 | `crates/libs/rns-transport/src/resource/manager.rs` | resource 1.6 deltas |
 | `crates/libs/rns-transport/src/resource/manager_parts/hash_update.rs` | resource 1.6 deltas |
 | `crates/libs/rns-transport/src/resource/manager_polling.rs` | resource 1.6 deltas |
 | `crates/libs/rns-transport/src/resource/manager_segments.rs` | resource 1.6 deltas |
 | `crates/libs/rns-transport/src/resource/manager_start.rs` | resource 1.6 deltas |
-| `crates/libs/rns-transport/src/resource/receiver.rs` | resource 1.6 deltas |
-| `crates/libs/rns-transport/src/resource/receiver_parts/hashmap.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource/receiver.rs` | resource 1.6 deltas, resource hashmap stride |
+| `crates/libs/rns-transport/src/resource/receiver_parts/hashmap.rs` | resource 1.6 deltas, resource hashmap stride |
 | `crates/libs/rns-transport/src/resource/receiver_request.rs` | resource 1.6 deltas |
 | `crates/libs/rns-transport/src/resource/request_wire.rs` | resource 1.6 deltas |
-| `crates/libs/rns-transport/src/resource/sender.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource/sender.rs` | resource 1.6 deltas, resource hashmap stride |
 | `crates/libs/rns-transport/src/resource/sender_parts/advertisement.rs` | resource 1.6 deltas |
 | `crates/libs/rns-transport/src/resource/sender_parts/hashmap_update.rs` | resource 1.6 deltas |
-| `crates/libs/rns-transport/src/resource/tests.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource/tests.rs` | resource 1.6 deltas, resource hashmap stride |
+| `crates/libs/rns-transport/src/resource/tests_hashmap_stride.rs` | resource hashmap stride |
 | `crates/libs/rns-transport/src/resource/tests_hmu_less.rs` | resource 1.6 deltas |
 | `crates/libs/rns-transport/src/resource/tests_link_scope_outbound.rs` | resource 1.6 deltas |
 | `crates/libs/rns-transport/src/resource/tests_mtu.rs` | resource 1.6 deltas |
@@ -288,6 +290,7 @@ The `discovery auto-connect` patch is fork commits `95398833` and `4d4545ac`.
 | `crates/libs/rns-transport/tests/request_receipt_api.rs` | request timestamp interop |
 | `crates/libs/rns-transport/tests/request_receipt_readme.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/resolve_destination_deadline_api.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/resource_hashmap_stride_python.rs` | resource hashmap stride |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps.rs` | stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, stamped path requests, stamped link requests, resource 1.6 deltas, discovery 1.6 format |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_python.rs` | announce emit |
 | `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_python_rebuild.rs` | announce emit |
@@ -317,19 +320,20 @@ The `discovery auto-connect` patch is fork commits `95398833` and `4d4545ac`.
 | `crates/libs/rns-transport/tests/support/broadcasting.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/support/client_transport.rs` | stamp policy |
 | `crates/libs/rns-transport/tests/support/every_rpc_error.rs` | rpc rate table |
+| `crates/libs/rns-transport/tests/support/pinned_resource_peer.py` | resource hashmap stride |
 | `crates/libs/rns-transport/tests/support/tcp_server_on.rs` | stamp policy |
-| `crates/libs/test-support/fixtures/rns_1_6_2_stamps.json` | stamp math, announce receive, stamped path requests, request timestamp interop, discovery receive worker, discovery auto-connect |
+| `crates/libs/test-support/fixtures/rns_1_6_2_stamps.json` | stamp math, announce receive, stamped path requests, request timestamp interop, discovery receive worker, discovery auto-connect, resource hashmap stride |
 | `crates/libs/test-support/fixtures/rnsd_rpc_1_5_2.json` | rpc additive fields, rpc rate table |
 | `crates/libs/test-support/fixtures/rnsd_rpc_1_5_2.msgpack` | rpc additive fields, rpc rate table |
 | `crates/libs/test-support/fixtures/rnsd_rpc_1_6_2.json` | rpc additive fields, rpc rate table |
 | `crates/libs/test-support/fixtures/rnsd_rpc_1_6_2.msgpack` | rpc additive fields, rpc rate table |
-| `docs/fork/PATCHSET.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table, python 1.6 reference pin, discovery 1.6 format, discovery receive worker, discovery auto-connect |
+| `docs/fork/PATCHSET.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table, python 1.6 reference pin, discovery 1.6 format, discovery receive worker, discovery auto-connect, resource hashmap stride |
 | `docs/runbooks/fuzzing-campaign.md` | announce receive, stamped path requests, resource 1.6 deltas |
 | `tools/interop/independent-implementations.toml` | python 1.6 reference pin |
 | `tools/scripts/capture_rnsd_rpc_replies.py` | rpc additive fields, rpc rate table |
 | `tools/scripts/check_python_reference_pins.py` | python 1.6 reference pin |
 | `tools/scripts/fuzz-campaign.sh` | announce receive, stamped path requests, resource 1.6 deltas |
-| `tools/scripts/generate_rns_1_6_2_stamp_vectors.py` | stamp math, announce receive, announce emit, stamp persistence, stamped path requests, stamped link requests, request timestamp interop, discovery 1.6 format, discovery receive worker, discovery auto-connect |
+| `tools/scripts/generate_rns_1_6_2_stamp_vectors.py` | stamp math, announce receive, announce emit, stamp persistence, stamped path requests, stamped link requests, request timestamp interop, discovery 1.6 format, discovery receive worker, discovery auto-connect, resource hashmap stride |
 | `tools/scripts/python_reference_pins_rns16.py` | python 1.6 reference pin |
 | `tools/scripts/test_capture_rnsd_rpc_replies.py` | rpc rate table |
 | `xtask/src/main_parts/run_key_management_check.rs` | stamped path requests, resource 1.6 deltas |
@@ -1533,6 +1537,31 @@ above 6, above 6 only that warning, and none at 6 or with caps disabled. A
 stop during the initial auto-connect pass cuts it short and still stops what
 it had spawned. The README states that only `127.0.0.1` and `0.0.0.0` are
 refused, so a record can point at other loopback or LAN addresses.
+
+Fork commit `cb13b50e`: R20, resource hashmap stride. Python places every
+hashmap update at `segment * HASHMAP_MAX_LEN` with the fixed 74
+(`RNS/Resource.py:500-507`, `:1074-1081`, `:1279-1280` at Python Reticulum
+commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`), and refuses to pack a
+packet larger than the link MTU (`RNS/Packet.py:245`).
+Upstream site: `resource_hashmap_segment_len_for_mtu` in `src/resource.rs`,
+which `ResourceSender` in `src/resource/sender.rs` and `ResourceReceiver` in
+`src/resource/receiver.rs` used as the stride on every link, 54 at a 420-byte
+MTU, so a Python receiver indexed past its hashmap on the second segment.
+`resource_hashmap_segment_len` now gives 74 on any link whose MTU carries a
+full 74-hash update, 403 bytes on the wire, and keeps the MTU-derived stride
+below that, where Python cannot send such an update either. A receiver
+still takes a stride from an advertisement holding fewer hashes than the
+resource has parts and from a short first segment zero update, so 0.18.x
+senders keep working, and an update reaching past the hashmap is dropped
+with a debug log (`src/resource/receiver_parts/hashmap.rs`). The generator
+records Python's fixed stride and the smallest MTU that carries a full
+update; `src/resource/tests_hashmap_stride.rs` pins both, the update sizes
+and the transfers at 220, 300, 403 and 420 bytes and the default MTU. The
+ignored `tests/resource_hashmap_stride_python.rs`, with its peer
+`tests/support/pinned_resource_peer.py`, trades a 107-part resource each
+way with pinned Python 1.6.2 over a 420-byte link. The README documents
+the stride and lists the receiver's stride inference and the small-link
+sender stride as divergences.
 
 ## 0.18.5 (upstream 0.14.0)
 

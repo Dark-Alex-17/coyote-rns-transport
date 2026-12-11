@@ -1072,7 +1072,13 @@ Removed) bullet of its own, marked as such.
   through the public API: every field read by name, an empty table, a
   past, an int and an absent block, `NotServed` for both calls, a cut
   reply, bad msgpack and bad entries, a wrong key, silence, a refused
-  dial, and the captured rnsd bytes served over the wire).
+  dial, and the captured rnsd bytes served over the wire). The script's
+  own unittest, run as `python3 tools/scripts/test_capture_rnsd_rpc_replies.py`
+  without an RNS checkout, covers a merge into a matching fixture and
+  sidecar, a sidecar from another reference or describing other calls,
+  the byte round trip of the fixture map, and a fixture that is not a
+  fixmap or has bytes after the map; its stand-in for RNS's `umsgpack`
+  packs and reads the msgpack strings, bins and nil those cases use.
 - `discovery::lifecycle::autoconnect_qualified(info, allow_unverified)`,
   Python's auto-connect criteria: a transport node, then either
   `allow_unverified` or an `RNS` implementation at
@@ -1364,7 +1370,8 @@ Removed) bullet of its own, marked as such.
   the non-numeric refusals, and an int-stamped request packed by RNS 1.6.2
   with the id Python gives it, read from the fixture's new
   `request_interop` group), `destination/request/tests.rs`,
-  `crates/apps/reticulumd/src/bin/reticulumd/inbound_control_parts/test_validated_peer_links_sections/control_request_requested_at.rs`
+  `reticulumd`'s
+  `inbound_control_parts::test_validated_peer_links_sections::control_request_requested_at`
   (an int and a nil `requested_at` on a daemon `/get` request) and
   `transport/tests_parts/two_transport_loopback_requests_int_requested_at.rs`
   (the handler sees that request's id and `requested_at` in packet and
@@ -1545,13 +1552,6 @@ Removed) bullet of its own, marked as such.
   where a close before any reply byte is `RpcError::NotServed`
   (`transport/shared_instance_rpc.rs`). Pinned by
   `transport/shared_instance_rpc/tests/rate_table.rs`.
-- Test-only, no library change: the rnsd RPC capture script's unittest
-  covers a merge into a matching fixture and sidecar, a sidecar from
-  another reference or describing other calls, the byte round trip of the
-  fixture map, and a fixture that is not a fixmap or has bytes after the
-  map; its stand-in for RNS's `umsgpack` packs and reads the msgpack
-  strings, bins and nil those cases use, so it still runs without an RNS
-  checkout (`tools/scripts/test_capture_rnsd_rpc_replies.py`).
 
 ## 0.18.5 - 2026-11-23
 

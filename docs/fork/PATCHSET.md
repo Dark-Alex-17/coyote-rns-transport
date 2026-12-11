@@ -41,7 +41,7 @@ grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
 `45951ffd`, `da14fdae`, `3b06bd0f`, `ca3fe65c`, `2c205cae`, `ec77a9ba`,
 `b50359f4`, `b57d7f55`, `138f4725`, `12bdefda`, `b250e36a` and `90654660`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`, `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`, `66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55`, `ef7f5607`, `9f8f007a`, `da148adb`, `7c276d41`, `f1fa97a0`, `12bdefda`, `f83466e4`, `f5e3647e`, `619f39f7`, `4f4680c7`, `ae9bf2c5` and `6ee9406d`. The `connect cancel test` patch is fork commits `ab4cdb12`, `bf10de3b`, `b50359f4`, `138f4725`, `9b2cc7f7` and `6e48b468`. The `stamp persistence` patch is fork commits `35e57326`, `69cd3e33`, `e3cdca48`, `4118adb6`, `7e2f0f40`, `5ef893e5` and `9719b46e`. The `stamped path requests` patch is fork commits `c54dcd81`, `23e555ff`, `cf953902`, `9715e398`, `00c62be7` and `4d765a34`. The `stamped link requests` patch is fork commits `7d2feb8c`, `b7df73fe`, `2b5fa26c` and `10479bc4`. The `resource 1.6 deltas` patch is fork commits `8f6a6e5d`, `5653cbf3` and `14dbb237`. The `rpc additive fields` patch is fork commits `f5ca2193`, `4c9fc454` and `f0df68a5`. The `request timestamp interop` patch is fork commits `210c92bf`, `73dca79a` and `6dbdebb4`. The `rpc rate table` patch is fork commits `91695d86`, `a4cc909e`, `983ac64d` and `015801b2`. The `python 1.6 reference pin` patch is fork commits `b0f995ec` and `8085ef8f`. The `discovery 1.6 format` patch is fork commits `f3aa9f4d` and `b7a5d47b`. The `discovery receive worker` patch is fork commits `76f26119`, `1dcace3d` and `95fdbe49`.
 The `discovery auto-connect` patch is fork commits `95398833` and `4d4545ac`.
-The `resource hashmap stride` patch is fork commits `cb13b50e`, `05978a66`, `bc351958` and `6e2e0f00`.
+The `resource hashmap stride` patch is fork commits `cb13b50e`, `05978a66`, `bc351958`, `6e2e0f00` and `d6c11b14`.
 
 | File | Patch |
 | --- | --- |
@@ -1599,6 +1599,20 @@ Fork commit `6e2e0f00`: R20, resource hashmap stride.
 Rust transports over a 300-byte loopback TCP link at 12,000 and 12,300
 bytes, about 46 and 47 parts, either side of the most parts that keep the
 fixed stride on that link. The CHANGELOG lists the new case.
+
+Fork commit `d6c11b14`: R20, resource hashmap stride.
+`tests/resource_hashmap_stride_rust_probe.rs` checks the exact part count
+the receiver reports for every resource it moves, 46 and 47 at the 300-byte
+boundary, and moves a 176-part resource over a 1200-byte link.
+`src/resource/tests_hashmap_stride.rs` runs the old-stride sender case at 420
+and 300 bytes, where the MTU-derived stride differs from 74, instead of at the
+default MTU, where it does not. The ignored
+`tests/resource_hashmap_stride_python.rs` trades a four-segment resource each
+way with pinned Python 1.6.2 over a 420-byte link and a multi-segment one over
+a 1200-byte link with a full first segment advertised. The CHANGELOG states
+how a 0.18.5 receiver's exhausted request fails against the new sender,
+gives the interface MTU beside the link MDU threshold, and moves the test
+list into a test-only Changed bullet.
 
 ## 0.18.5 (upstream 0.14.0)
 

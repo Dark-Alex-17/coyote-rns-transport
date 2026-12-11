@@ -795,6 +795,7 @@ version = "0.0.0"
 dependencies = [
  "coyote-rns-transport",
  "libfuzzer-sys",
+ "serde_json",
 ]
 
 [[package]]

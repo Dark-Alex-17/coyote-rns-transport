@@ -1514,6 +1514,11 @@ Removed) bullet of its own, marked as such.
   lists, per target, the records it keeps, the discovery worker's and the
   discovery announce decoder's among them
   (`transport/tests_parts/test_logger.rs`).
+- Test-only, no library change: the `discovery_announce_decode` fuzz
+  target reads its two seed payloads from the fixture's
+  `discovery.formats.<name>.payload` with `serde_json`, now a direct
+  dependency of the fuzz crate, where it split the fixture text on quotes
+  (`fuzz/fuzz_targets/discovery_announce_decode.rs`).
 
 ## 0.18.5 - 2026-11-23
 

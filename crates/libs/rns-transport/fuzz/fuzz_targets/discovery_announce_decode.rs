@@ -42,11 +42,12 @@ fn hex_bytes(hex: &str) -> Vec<u8> {
 fn seeds() -> &'static [Vec<u8>] {
     static SEEDS: OnceLock<Vec<Vec<u8>>> = OnceLock::new();
     SEEDS.get_or_init(|| {
-        let (_, discovery) = FIXTURE.split_once("\"discovery\": {").expect("discovery section");
-        let seeds: Vec<_> = discovery
-            .split("\"payload\": \"")
-            .skip(1)
-            .map(|rest| hex_bytes(rest.split_once('"').expect("closing quote").0))
+        let fixture: serde_json::Value = serde_json::from_str(FIXTURE).expect("fixture JSON");
+        let formats =
+            fixture["discovery"]["formats"].as_object().expect("discovery.formats object");
+        let seeds: Vec<_> = formats
+            .values()
+            .map(|format| hex_bytes(format["payload"].as_str().expect("payload hex string")))
             .collect();
         assert_eq!(seeds.len(), 2, "the unexpanded and legacy payloads");
         seeds

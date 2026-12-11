@@ -8,7 +8,7 @@ no library behaviour (a test-only change such as a fixture hardening or a
 test hygiene pass, release tooling, CI) is a Changed (or, for a deleted file,
 Removed) bullet of its own, marked as such.
 
-## Unreleased
+## 0.19.0 - 2026-12-11
 
 ### Breaking
 
@@ -37,7 +37,7 @@ Removed) bullet of its own, marked as such.
   boundary past the hashmap and it fails with `resource HMU error`
   instead). It sends no cancel, so the old receiver waits out its own
   timeout, as it already does against Python senders on such links.
-  Upgrade receivers first. A 0.18.x sender still completes into this
+  Migration: upgrade receivers first. A 0.18.x sender still completes into this
   receiver, which takes the stride from an advertisement holding fewer
   hashes than the resource has parts, else from a short first segment zero
   update, else from the link as a sender would
@@ -307,15 +307,19 @@ Removed) bullet of its own, marked as such.
   and legacy payloads decoded with their fractional values) and
   `rns_1_6_2_stamps_parts/discovery_python_verify.rs`.
 - `discovery::announce::DiscoveryAnnounceError` is `#[non_exhaustive]` and
-  no longer `Copy` or `Eq` (`discovery/announce.rs`). It gains
+  no longer derives `Clone`, `Copy`, `PartialEq` or `Eq`, and is no longer
+  `UnwindSafe` or `RefUnwindSafe`, since the new `Grind` variant carries a
+  `GrindError` that can hold a `std::io::Error` (`discovery/announce.rs`,
+  `stamp_parts/grind.rs`). It gains
   `Grind(GrindError)`, for a cost `stamp::generate_stamp` refuses, and
   `EncryptionFailed`, which an `encrypt` closure returning `None` now
   reports in place of `DecryptionFailed`; `StampGenerationExhausted` is
   removed, as the grind no longer gives up after a fixed number of rounds.
   Migration: add a wildcard arm to a `match` on the error, compare it with
-  `matches!` rather than `==`, clone it where it was copied, and handle
-  `EncryptionFailed` where an encryption failure was handled as
-  `DecryptionFailed`. Pinned by `discovery/announce_tests.rs`.
+  `matches!` rather than `==`, move or borrow it where it was copied or
+  cloned, wrap it in `std::panic::AssertUnwindSafe` where it crosses
+  `catch_unwind`, and handle `EncryptionFailed` where an encryption failure
+  was handled as `DecryptionFailed`. Pinned by `discovery/announce_tests.rs`.
 - `discovery::announce::DiscoverableInterface` gains the public fields
   `destination_cost: f64` and `pr_cost: f64`, the announce and path request
   stamp costs the announcing transport requires, packed quantized under
@@ -1193,6 +1197,57 @@ Removed) bullet of its own, marked as such.
 
 ### Changed
 
+- The crate version is `0.19.0`; the discovery announce carries it in the
+  `TRANSPORT_VERS` field (`discovery/announce.rs`), so peers observe the fork
+  release through discovery. The bump is a minor one under the README
+  policy, as `0.18.0` was, because the release breaks the public API in the
+  ways `### Breaking` lists and adds public API beside them.
+  `cargo semver-checks` against `v0.18.5` reports 10 major findings and 0
+  minor: `auto_trait_impl_removed`, `constructible_struct_adds_field`,
+  `derive_trait_impl_removed`, `enum_marked_non_exhaustive`,
+  `enum_variant_missing`, `function_missing`,
+  `function_parameter_count_changed`, `inherent_method_missing`,
+  `struct_marked_non_exhaustive` and `struct_pub_field_missing`, each one
+  of the breaks listed above, and the release check tolerates exactly those
+  lints by name as `tools/scripts/semver-major-findings-check.sh
+  coyote-rns-transport-v0.18.5 10` followed by the ten lint names. The
+  behaviour changes an existing consumer observes without a compile error
+  are in `### Breaking` too: the default `StampPolicy` stamps and enforces
+  announces, path requests and link requests, `AnnounceEvent::app_data`
+  arrives with the stamp stripped, and a 0.19.0 resource sender fails into
+  a 0.18.5 receiver on a link below a 500-byte MTU, so receivers upgrade
+  first. The release contracts are pinned by
+  `crates/apps/reticulumd/tests/fork_publish_contract.rs` and
+  `fork_release_docs_contract.rs`; its
+  `fork_release_docs_contract_parts/release_0_19_0_probe.rs` pins the
+  heading date and its place as the first release heading, the subsection
+  set `### Breaking`, `### Added`, `### Changed` of this release, a
+  `Migration:` clause on every `### Breaking` bullet and the three breaks a
+  consumer most likely meets by name, the minor digit and the semver
+  sentence above, the README patch-list order with the 0.19.0 block on top,
+  the fifteen parts the include-set bullet names, and the usage pins a
+  consumer reads cold: the ledger's release patch, the README consumer note
+  with the stamp policy escape hatch and the receiver-first upgrade order,
+  the publish contract's two hand pins reading `0.19.0`, the release
+  artefacts ASCII with no plan ids, and the divergence register naming the
+  RNS 1.6.2 reference commit.
+- Release docs contract, test-only: `fork_release_docs_contract.rs` includes
+  its tests from `fork_release_docs_contract_parts/`
+  (`crate_readme_sections.rs`, `readme_patch_list.rs`,
+  `release_0_17_0_probe.rs`, `release_0_17_0_probe2.rs`,
+  `release_0_17_0_probe3.rs`, `release_0_17_0_probe4.rs`,
+  `release_0_18_0_probe.rs`, `release_0_18_1_probe.rs`,
+  `release_0_18_2_probe.rs`, `release_0_18_3_probe.rs`,
+  `release_0_18_4_probe.rs`, `release_0_18_5_probe.rs`,
+  `release_0_19_0_probe.rs`, `release_notes_breaking.rs` and
+  `request_layer_api_docs.rs`); the patch-list pin opens on the 0.19.0
+  block and keeps the 0.18.5 block as a demoted twin, as the older blocks
+  are; the 0.18.5 probe keeps its date pin and no longer claims the first
+  release heading, the ledger opening, the README dependency snippet or the
+  publish contract's hand pins, which `release_0_19_0_probe.rs` owns; and
+  the label pins in `fork_publish_contract_parts/ledger_contract.rs` read
+  `0.19.0` first, with no `Unreleased` label, since a release tree carries
+  no stub.
 - Under an emitting stamp policy `Transport::request_path` returns before
   the request is sent: its `TxDispatchTrace` has `sent_ifaces == 0` and
   `queued_ifaces == 0`, and only `matched_ifaces` is set; with 0 matched
@@ -1270,13 +1325,14 @@ Removed) bullet of its own, marked as such.
   outright) cancelled the pull-request job on `main` three times before a
   runner was assigned, with the capacity notice on the job. The arm64
   coverage stays with the release workflow's `macos-14` build. The full-hash
-  ledger pin in `fork_publish_contract_parts/ledger_contract.rs` admits
-  the reopened `## Unreleased` section of `docs/fork/PATCHSET.md`, and
+  ledger pin in `fork_publish_contract_parts/ledger_contract.rs` covered
+  the reopened `## Unreleased` section of `docs/fork/PATCHSET.md`
+  while the 0.19.0 work was in progress, and
   `fork_release_docs_contract_parts/release_0_18_5_probe.rs` closes its
   range pin at the `coyote-rns-transport-v0.18.5` tag once that is
   reachable from `HEAD`, slices the 0.18.5 ledger section by its heading
-  in the pins that are not the opening one, and drops the two
-  no-`## Unreleased`-stub assertions the reopen retires.
+  in the pins that are not the opening one, and dropped the two
+  no-`## Unreleased`-stub assertions the reopen retired.
 - Test-only, no library change: every file under the crate's `tests/` that
   builds a transport sets an explicit `StampPolicy`, `disabled()` in all
   but `tests/announce_stamp_receive_usage_probe.rs` and

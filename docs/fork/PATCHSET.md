@@ -26,7 +26,7 @@ parity rows this file plus the crate README `## Known divergences from
 Python RNS` are the parity ledger; `docs/status/*` matrices are not updated
 per fork task.
 
-## Unreleased (upstream 0.14.0)
+## 0.19.0 (upstream 0.14.0)
 
 Every file changed since the `0.18.5` release and the patch each change
 belongs to. Patch ids: R1 is ci macos runner, R2 is stamp math,
@@ -45,13 +45,17 @@ The `resource hashmap stride` patch is fork commits `cb13b50e`, `05978a66`, `bc3
 The `python 1.6 live interop` patch is fork commit `a5937dd1`.
 The `python 1.6 test hardening` patch is fork commit `03f487b2`.
 The `release debt` patch is fork commits `565bc03b`, `9ab23c0b`, `af87e586`, `f0604ab1`, `5722534e`, `e96d174e`, `3e73a394`, `ed1dbe9d`, `9be93b46`, `c8ea4c94`, `c6e3dc0f` and `33941742`.
+The `release 0.19.0` patch carries no other id and is the fork commit that
+cuts the release.
 
 | File | Patch |
 | --- | --- |
 | `.github/workflows/ci-full.yml` | ci macos runner, stamp policy |
 | `.github/workflows/ci.yml` | ci macos runner, stamp policy |
 | `.github/workflows/verify.yml` | rpc rate table, python 1.6 reference pin, python 1.6 live interop |
-| `crates/apps/reticulumd/Cargo.toml` | stamp policy, announce emit transport |
+| `Cargo.lock` | release 0.19.0 |
+| `Cargo.toml` | release 0.19.0 |
+| `crates/apps/reticulumd/Cargo.toml` | stamp policy, announce emit transport, release 0.19.0 |
 | `crates/apps/reticulumd/src/bin/reticulumd/announce_send.rs` | announce emit transport |
 | `crates/apps/reticulumd/src/bin/reticulumd/announce_send_tests.rs` | announce emit transport |
 | `crates/apps/reticulumd/src/bin/reticulumd/announce_worker.rs` | announce emit transport, discovery 1.6 format |
@@ -67,11 +71,14 @@ The `release debt` patch is fork commits `565bc03b`, `9ab23c0b`, `af87e586`, `f0
 | `crates/apps/reticulumd/src/bin/reticulumd/inbound_control_parts/test_validated_peer_links_sections/core_tests.rs` | release debt |
 | `crates/apps/reticulumd/src/bin/reticulumd/main.rs` | announce emit transport |
 | `crates/apps/reticulumd/src/bin/reticulumd/test_log.rs` | announce emit transport |
-| `crates/apps/reticulumd/tests/fork_publish_contract.rs` | python 1.6 reference pin, python 1.6 test hardening |
+| `crates/apps/reticulumd/tests/fork_publish_contract.rs` | python 1.6 reference pin, python 1.6 test hardening, release 0.19.0 |
 | `crates/apps/reticulumd/tests/fork_publish_contract_parts/ci_stamp_policy_flags_probe.rs` | python 1.6 reference pin |
 | `crates/apps/reticulumd/tests/fork_publish_contract_parts/hil_exact_lists_probe.rs` | python 1.6 test hardening |
-| `crates/apps/reticulumd/tests/fork_publish_contract_parts/ledger_contract.rs` | ci macos runner |
-| `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/release_0_18_5_probe.rs` | ci macos runner |
+| `crates/apps/reticulumd/tests/fork_publish_contract_parts/ledger_contract.rs` | ci macos runner, release 0.19.0 |
+| `crates/apps/reticulumd/tests/fork_release_docs_contract.rs` | release 0.19.0 |
+| `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/readme_patch_list.rs` | release 0.19.0 |
+| `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/release_0_18_5_probe.rs` | ci macos runner, release 0.19.0 |
+| `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/release_0_19_0_probe.rs` | release 0.19.0 |
 | `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/request_layer_api_docs.rs` | announce receive |
 | `crates/apps/reticulumd/tests/fuzz_campaign_contract.rs` | announce receive, stamped path requests, resource 1.6 deltas |
 | `crates/apps/reticulumd/tests/python_rns_1_6_interop.rs` | python 1.6 live interop, python 1.6 test hardening |
@@ -83,7 +90,7 @@ The `release debt` patch is fork commits `565bc03b`, `9ab23c0b`, `af87e586`, `f0
 | `crates/apps/reticulumd/tests/stamp_policy_legacy_feature.rs` | stamp policy |
 | `crates/apps/reticulumd/tests/stamp_policy_pins.rs` | stamp policy |
 | `crates/apps/reticulumd/tests/support/python_rns16_peer.py` | python 1.6 live interop |
-| `crates/apps/rns-tools/Cargo.toml` | stamp policy |
+| `crates/apps/rns-tools/Cargo.toml` | stamp policy, release 0.19.0 |
 | `crates/apps/rns-tools/src/bin/independent_interop_node/announce.rs` | announce emit transport |
 | `crates/apps/rns-tools/src/bin/independent_interop_node/announce_tests.rs` | announce emit transport |
 | `crates/apps/rns-tools/src/bin/independent_interop_node/events.rs` | stamp policy |
@@ -101,11 +108,11 @@ The `release debt` patch is fork commits `565bc03b`, `9ab23c0b`, `af87e586`, `f0
 | `crates/libs/lxmf-runtime/examples/in_process_sdk_benchmark.rs` | stamp policy |
 | `crates/libs/lxmf-runtime/src/tests.rs` | stamp policy |
 | `crates/libs/lxmf-runtime/src/tests_link_delivery.rs` | stamp policy |
-| `crates/libs/rns-transport/CHANGELOG.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table, python 1.6 reference pin, discovery 1.6 format, discovery receive worker, discovery auto-connect, resource hashmap stride, python 1.6 live interop, python 1.6 test hardening, release debt |
-| `crates/libs/rns-transport/Cargo.toml` | stamp policy |
-| `crates/libs/rns-transport/README.md` | stamp policy, announce receive, announce emit, announce emit transport, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table, discovery 1.6 format, discovery receive worker, discovery auto-connect, resource hashmap stride, release debt |
+| `crates/libs/rns-transport/CHANGELOG.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table, python 1.6 reference pin, discovery 1.6 format, discovery receive worker, discovery auto-connect, resource hashmap stride, python 1.6 live interop, python 1.6 test hardening, release debt, release 0.19.0 |
+| `crates/libs/rns-transport/Cargo.toml` | stamp policy, release 0.19.0 |
+| `crates/libs/rns-transport/README.md` | stamp policy, announce receive, announce emit, announce emit transport, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table, discovery 1.6 format, discovery receive worker, discovery auto-connect, resource hashmap stride, release debt, release 0.19.0 |
 | `crates/libs/rns-transport/benches/link_hotpaths.rs` | resource 1.6 deltas |
-| `crates/libs/rns-transport/fuzz/Cargo.lock` | release debt |
+| `crates/libs/rns-transport/fuzz/Cargo.lock` | release debt, release 0.19.0 |
 | `crates/libs/rns-transport/fuzz/Cargo.toml` | announce receive, stamped path requests, resource 1.6 deltas, discovery 1.6 format, release debt |
 | `crates/libs/rns-transport/fuzz/fuzz_targets/announce_stamp_ext_decode.rs` | announce receive |
 | `crates/libs/rns-transport/fuzz/fuzz_targets/discovery_announce_decode.rs` | discovery 1.6 format, discovery receive worker, release debt |
@@ -346,7 +353,8 @@ The `release debt` patch is fork commits `565bc03b`, `9ab23c0b`, `af87e586`, `f0
 | `crates/libs/test-support/fixtures/rnsd_rpc_1_5_2.msgpack` | rpc additive fields, rpc rate table |
 | `crates/libs/test-support/fixtures/rnsd_rpc_1_6_2.json` | rpc additive fields, rpc rate table |
 | `crates/libs/test-support/fixtures/rnsd_rpc_1_6_2.msgpack` | rpc additive fields, rpc rate table |
-| `docs/fork/PATCHSET.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table, python 1.6 reference pin, discovery 1.6 format, discovery receive worker, discovery auto-connect, resource hashmap stride, python 1.6 live interop, python 1.6 test hardening, release debt |
+| `docs/fork/PATCHSET.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table, python 1.6 reference pin, discovery 1.6 format, discovery receive worker, discovery auto-connect, resource hashmap stride, python 1.6 live interop, python 1.6 test hardening, release debt, release 0.19.0 |
+| `docs/getting-started.md` | release 0.19.0 |
 | `docs/runbooks/fuzzing-campaign.md` | announce receive, stamped path requests, resource 1.6 deltas |
 | `tools/interop/independent-implementations.toml` | python 1.6 reference pin |
 | `tools/scripts/capture_rnsd_rpc_replies.py` | rpc additive fields, rpc rate table |

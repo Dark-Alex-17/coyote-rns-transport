@@ -115,7 +115,7 @@ the fork. The licence is upstream's, see [Licence](#licence).
 
 ```toml
 [dependencies]
-coyote-rns-transport = "0.18.5"
+coyote-rns-transport = "0.19.0"
 ```
 
 ```rust
@@ -2556,8 +2556,56 @@ full `refs/tags/coyote-rns-transport-v<version>` ref, and
 
 `docs/fork/PATCHSET.md` is the single per-release ledger of every file changed
 since the previous release, with the commit that changed it and the upstream
-site; earlier sections carry the earlier patches. What `0.18.5` carries on top
-of `0.18.4`:
+site; earlier sections carry the earlier patches. What `0.19.0` carries on top
+of `0.18.5`:
+
+- Python Reticulum 1.6.2 stamps: the `stamp` module (`src/stamp.rs`) ports
+  the fractional cost math and a bounded, cancellable grinder, and
+  `StampPolicy` (`stamp_parts/policy.rs`), set with
+  `TransportConfig::set_stamp_policy`, decides whether announces, path
+  requests and link requests are stamped and whether received ones must
+  carry a stamp, with the RNS 1.6.2 defaults (`RNS/Transport.py:192-206`).
+  A transport grinds its own announce stamps in the background, persists
+  them under `TransportConfig::set_storage_path`
+  (`transport/announce_emit_parts/stamp_store.rs`), grinds the key of every
+  link request it sends, and strips a valid stamp from received app data.
+  `Transport::restart_link` re-requests a stamped link.
+- Resource transfers follow RNS 1.6.2: hashmap updates use Python's fixed
+  74-hash segments whenever they fit the link MTU
+  (`RNS/Resource.py:1074-1081`), an advertisement too large for the link
+  goes without its hashmap, and `ResourceRequest` carries a
+  `HashmapStatus` (`resource/request_wire.rs`) with the empty request form.
+- rnsd RPC: the RNS 1.6.2 keys of the `path_table` and `interface_stats`
+  replies are decoded, and `rate_table` reads the shared instance's
+  announce rate table into `RateEntry` rows
+  (`transport/shared_instance_rpc/rate_row.rs`); a request frame's
+  `requested_at` is read from any msgpack number
+  (`destination/request/frame.rs`).
+- Interface discovery follows RNS 1.6.2: fractional stamp values and the
+  announced costs on the wire, `Transport::start_interface_discovery` runs
+  the receive worker (`discovery/worker.rs`), and auto-connect of
+  discovered transport nodes is opt-in through
+  `DiscoveryClientOptions::with_autoconnect_discovered_interfaces`.
+- The Python-in-the-loop proofs: the live interop binary
+  `python_rns_1_6_interop.rs` runs announces, links both ways, resources
+  both ways and the rate table against a pinned Python 1.6.2 rnsd, and the
+  stamp fixtures are written by
+  `tools/scripts/generate_rns_1_6_2_stamp_vectors.py` from the pinned
+  checkout; the divergence register names the RNS 1.6.2 reference commit
+  its newer cites resolve at.
+- For a consumer: pin `coyote-rns-transport = "0.19.0"` and read
+  `### Breaking` in `CHANGELOG.md` before upgrading. Stamps are emitted and
+  enforced by default: `StampPolicy::default()` is
+  `StampPolicy::python_1_6_2()` outside test harnesses, so the first
+  announce of a destination waits for its grind and unstamped peers are
+  dropped. To keep accepting unstamped traffic while still stamping, set
+  `StampPolicy::python_1_6_2().enforce(false)`; to neither stamp nor
+  enforce, set `StampPolicy::disabled()`. Upgrade resource receivers before
+  senders: a 0.19.0 sender on a link below a 500-byte MTU fails into a
+  0.18.5 receiver, which cannot ask for a hashmap left out of the
+  advertisement.
+
+What `0.18.5` carries on top of `0.18.4`:
 
 - The rnsd path calls: `path_table`, `next_hop_interface_name`,
   `drop_path`, `drop_all_via` and `first_hop_timeout` on

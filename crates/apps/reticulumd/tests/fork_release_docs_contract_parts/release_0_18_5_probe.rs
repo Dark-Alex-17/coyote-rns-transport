@@ -1,57 +1,44 @@
 // Pins over the 0.18.5 release artefacts beyond what the release contracts
 // check. Those pin the heading date by shape, the absence of a `### Breaking`
 // subsection on a patch bump and the version by its sites; these pins hold
-// the heading to the day the release was cut and to the top of the ledger,
-// the subsection set an additive patch release with one fix carries, the
-// four items `### Added` names, the patch digit and semver verdict the
-// version bullet records, the `### Fixed` bullet's opener, the past tense
-// the ledger-pin bullet keeps for a pin that read the reopened section, the
-// fourteen release-docs parts the restated include-set bullet lists, the
-// README patch-list order with the 0.18.5 block on top, and the usage pins
-// a consumer reads cold: the patch-set ledger opening on this release with
-// the id-less release patch in its legend citing the release commits both
-// there and in its paragraph header and this file rowed under it, the
-// README block's six bullets and consumer note with the recovery recipe,
-// and the publish contract's two hand pins reading the release version. Two
-// more usage pins read the release against the tree it describes: the
-// README block, CHANGELOG section and ledger section are ASCII with no plan
-// or task id, and the test-hygiene claims the three documents make hold in
-// the tree. One more holds the carried doc nits to the patches they belong
-// to: `dfb85779` under rnsd path rpc and path interface, `91c32571` under
-// link establishment timeout, in legend and header, and neither under the
-// release patch. Two more read the release against the tree and the
-// history it ships with: every call, record, attribute and file the README
-// block names resolves in the crate, and the ledger section cites exactly
-// the commits of the release's own range, with the id-less release patch
-// citing no ledger-only commit. The pins over the current tree, which the
-// next release cut demotes, are the first-release-heading test, the
-// ledger-opening assertion of the patch-set test, the README
-// `[dependencies]` snippet pins of the consumer-note test, the
-// crate-manifest version and publish-contract literal count of the
-// hand-pins test, and the range test, whose range runs from the previous
-// tag to the release tag once that is reachable and to HEAD before; the
-// rest hold facts about the 0.18.5 section itself. The ledger pins other
-// than the opening one slice the 0.18.5 section by its heading, so a
-// reopened `## Unreleased` stub above it leaves them green.
-// `first_release_heading` and `patchset_opening_section` are shared with
-// the 0.18.3 probe.
+// the heading to the day the release was cut, the subsection set an
+// additive patch release with one fix carries, the four items `### Added`
+// names, the patch digit and semver verdict the version bullet records, the
+// `### Fixed` bullet's opener, the past tense the ledger-pin bullet keeps
+// for a pin that read the reopened section, the fourteen release-docs parts
+// the restated include-set bullet lists, the README patch-list order with
+// the 0.18.5 block above the 0.18.4 and 0.18.3 blocks, and the facts about
+// the 0.18.5 section a consumer reads cold: the patch-set ledger's 0.18.5
+// section with the id-less release patch in its legend citing the release
+// commits both there and in its paragraph header and this file rowed under
+// it, and the README block's six bullets and consumer note with the
+// recovery recipe. Two more usage pins read the release against the tree it
+// describes: the README block, CHANGELOG section and ledger section are
+// ASCII with no plan or task id, and the test-hygiene claims the three
+// documents make hold in the tree. One more holds the carried doc nits to
+// the patches they belong to: `dfb85779` under rnsd path rpc and path
+// interface, `91c32571` under link establishment timeout, in legend and
+// header, and neither under the release patch. Two more read the release
+// against the tree and the history it ships with: every call, record,
+// attribute and file the README block names resolves in the crate, and the
+// ledger section cites exactly the commits of the release's own range, which
+// closes at the `coyote-rns-transport-v0.18.5` tag once that is reachable,
+// with the id-less release patch citing no ledger-only commit. The first
+// release heading, the ledger opening, the README dependency snippet and the
+// publish contract's hand pins with the manifest version belong to the
+// 0.19.0 probe, which shares `first_release_heading` and
+// `patchset_opening_section` from the 0.18.3 probe; every ledger test here
+// slices the 0.18.5 section by its heading, and the 0.18.5 hand-pins test
+// went to the 0.19.0 probe, which keeps its line-policy and `VERSION`
+// checks.
 
-/// The 0.18.5 heading carries the day the release was cut and is the first
-/// release heading of the CHANGELOG.
+/// The 0.18.5 heading carries the day the release was cut.
 #[test]
 fn release_0_18_5_heading_carries_the_release_date() {
     let changelog = read_repo_file("crates/libs/rns-transport/CHANGELOG.md");
-    let heading = "\n## 0.18.5 - 2026-11-23\n";
     assert!(
-        changelog.contains(heading),
+        changelog.contains("\n## 0.18.5 - 2026-11-23\n"),
         "the CHANGELOG should head the 0.18.5 section with its release date"
-    );
-    let first_release =
-        first_release_heading(&changelog).expect("the CHANGELOG should carry a release heading");
-    assert_eq!(
-        first_release,
-        heading.trim(),
-        "the 0.18.5 heading should be the first release heading of the CHANGELOG"
     );
 }
 
@@ -213,8 +200,9 @@ fn release_0_18_5_include_set_bullet_names_the_fourteen_parts() {
     }
 }
 
-/// The README patch list runs 0.18.5, then 0.18.4, then 0.18.3: the new
-/// block opens the list and the two demoted blocks keep their order below it.
+/// The README patch list runs 0.18.5, then 0.18.4, then 0.18.3: the 0.18.5
+/// block sits above the 0.18.4 and 0.18.3 blocks in that order; the 0.19.0
+/// block opens the list.
 #[test]
 fn release_0_18_5_readme_patch_list_runs_newest_first() {
     let readme = read_repo_file("crates/libs/rns-transport/README.md");
@@ -237,22 +225,16 @@ fn release_0_18_5_readme_patch_list_runs_newest_first() {
     );
 }
 
-/// The first release section of the patch-set ledger is
-/// `## 0.18.5 (upstream 0.14.0)`; its legend names the id-less
-/// `release 0.18.5` patch and cites the release commits both there and in
-/// the release paragraph header, and the table rows this file under
-/// `release 0.18.5`. The citations are `contains` checks so the ledger may
-/// cite later commits too; the only commits this pin cannot name are the
-/// ones that touch this file in the same commit.
+/// The `## 0.18.5 (upstream 0.14.0)` section of the patch-set ledger names
+/// the id-less `release 0.18.5` patch in its legend and cites the release
+/// commits both there and in the release paragraph header, and the table
+/// rows this file under `release 0.18.5`. The citations are `contains`
+/// checks so the ledger may cite later commits too; the only commits this
+/// pin cannot name are the ones that touch this file in the same commit.
 #[test]
 fn release_0_18_5_patchset_opens_on_the_release_patch() {
     let ledger = read_repo_file("docs/fork/PATCHSET.md");
-    let section = patchset_opening_section(&ledger);
-    assert_eq!(
-        section.lines().next(),
-        Some("## 0.18.5 (upstream 0.14.0)"),
-        "the first release section of the patch-set ledger should be 0.18.5"
-    );
+    let section = patchset_0_18_5_section(&ledger);
     let prose = joined_prose(section);
     let release_marker = "The `release 0.18.5` patch carries no other id and is fork commits";
     let release_legend_start =
@@ -331,8 +313,7 @@ fn release_0_18_5_ledger_cites_the_carried_nits_under_their_own_patches() {
 /// recovery recipe: `drop_path_settled` then one `request_path`, retries
 /// classified with `is_transient()`, the in-process `path_interface` read
 /// with `interface_events()` as the up/down stream, and the shorter link
-/// establishment timeout as the one observable behaviour change; the
-/// dependency snippet pins the release and no 0.18.4 snippet survives.
+/// establishment timeout as the one observable behaviour change.
 #[test]
 fn release_0_18_5_readme_consumer_note_names_the_recovery_recipe() {
     let readme = read_repo_file("crates/libs/rns-transport/README.md");
@@ -378,36 +359,6 @@ fn release_0_18_5_readme_consumer_note_names_the_recovery_recipe() {
     ] {
         assert!(consumer.contains(needle), "the consumer note should say {needle:?}: {consumer}");
     }
-    let snippet = "coyote-rns-transport = \"0.18.5\"";
-    assert!(
-        readme.contains(&format!("[dependencies]\n{snippet}\n")),
-        "the README dependency snippet should pin {snippet:?}"
-    );
-    assert!(
-        !readme.contains("[dependencies]\ncoyote-rns-transport = \"0.18.4\""),
-        "the README dependency snippet should no longer pin 0.18.4"
-    );
-}
-
-/// The publish contract's two hand pins (the bare version and the manifest
-/// line) read the release version with no stale 0.18.4 pin beside them, the
-/// crate manifest declares it, and the root `VERSION` file stays.
-#[test]
-fn release_0_18_5_publish_contract_hand_pins_read_the_release_version() {
-    let contract = read_repo_file("crates/apps/reticulumd/tests/fork_publish_contract.rs");
-    assert!(
-        contract.lines().count() <= 1200,
-        "fork_publish_contract.rs stays within the 1200-line test policy"
-    );
-    let pins: Vec<&str> = contract.lines().filter(|line| line.contains("0.18.5")).collect();
-    assert_eq!(pins.len(), 2, "the publish contract carries its two hand pins, got {pins:?}");
-    assert!(
-        !contract.contains("0.18.4\""),
-        "no stale 0.18.4 hand pin survives in the publish contract"
-    );
-    let manifest = read_repo_file("crates/libs/rns-transport/Cargo.toml");
-    assert!(manifest.contains("\nversion = \"0.18.5\"\n"), "the crate manifest declares 0.18.5");
-    assert_eq!(read_repo_file("VERSION").trim(), "0.14.0", "the root VERSION file stays");
 }
 
 /// The 0.18.5 README block, CHANGELOG section and patch-set section are

@@ -19,9 +19,7 @@ const WORKBLOCK_RESERVE_CAP: usize = 1 << 20;
 /// per round, so callers bound `expand_rounds` themselves; Python's legacy discovery
 /// stamps use 20 (`RNS/Discovery.py:79`).
 ///
-/// Migrating from the removed `discovery::announce::stamp_workblock`: the result is the
-/// same for `expand_rounds > 0`, but 0 rounds now returns the material where the old
-/// function returned an empty workblock.
+/// With 0 rounds the result is `material` itself, not an empty workblock.
 #[must_use]
 pub fn stamp_workblock(material: &[u8], expand_rounds: u32) -> Vec<u8> {
     stamp_workblock_or_stop(material, expand_rounds, || false)

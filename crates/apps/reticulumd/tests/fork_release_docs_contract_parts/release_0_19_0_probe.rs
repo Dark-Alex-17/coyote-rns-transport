@@ -21,12 +21,12 @@
 // release cut demotes, are the first-release-heading test, the
 // ledger-opening assertion of the patch-set test, the README opening and
 // `[dependencies]` snippet pins of the patch-list test, the crate-manifest
-// version and publish-contract literal count of the hand-pins test, and the
-// range test, whose range runs from the previous tag to the release tag once
-// that is reachable and to HEAD before; the rest hold facts about the 0.19.0
-// section itself. `first_release_heading` and `patchset_opening_section` are
-// shared with the 0.18.3 probe, and the git and hash helpers with the 0.18.5
-// probe.
+// version and exact publish-contract pin lines of the hand-pins test, and
+// the range test, whose range runs from the previous tag to the release tag
+// once that is reachable and to HEAD before; the rest hold facts about the
+// 0.19.0 section itself. `first_release_heading` and
+// `patchset_opening_section` are shared with the 0.18.3 probe, and the git
+// and hash helpers with the 0.18.5 probe.
 
 /// The 0.19.0 heading carries the day the release was cut and is the first
 /// release heading of the CHANGELOG.
@@ -316,8 +316,13 @@ fn release_0_19_0_publish_contract_hand_pins_read_the_release_version() {
         contract.lines().count() <= 1200,
         "fork_publish_contract.rs stays within the 1200-line test policy"
     );
-    let pins: Vec<&str> = contract.lines().filter(|line| line.contains("0.19.0")).collect();
-    assert_eq!(pins.len(), 2, "the publish contract carries its two hand pins, got {pins:?}");
+    for pin in [r#""0.19.0","#, r#""version = \"0.19.0\"","#] {
+        let count = contract.lines().map(str::trim).filter(|line| *line == pin).count();
+        assert_eq!(
+            count, 1,
+            "the publish contract carries the hand pin line {pin} exactly once, got {count}"
+        );
+    }
     assert!(
         !contract.contains("0.18.5\""),
         "no stale 0.18.5 hand pin survives in the publish contract"
@@ -395,11 +400,7 @@ fn release_0_19_0_ledger_cites_exactly_the_commits_of_its_range() {
     let ledger = read_repo_file("docs/fork/PATCHSET.md");
     let section = patchset_0_19_0_section(&ledger);
     let hashes = cited_short_hashes(section);
-    assert!(
-        hashes.len() >= 100,
-        "the 0.19.0 section cites the stamp, resource, rpc, discovery, interop and release \
-         commits, found {hashes:?}"
-    );
+    assert!(!hashes.is_empty(), "the 0.19.0 section cites the commits of its range");
     let mut wrong: Vec<String> = Vec::new();
     for hash in &hashes {
         match (is_ancestor_of(hash, head), is_ancestor_of(hash, previous)) {

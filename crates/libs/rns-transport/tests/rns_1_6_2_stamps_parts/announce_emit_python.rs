@@ -84,7 +84,7 @@ fn fresh_destination() -> SingleInputDestination {
 }
 
 #[test]
-#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; CI runs it in the verify.yml hil-pr step"] // TASK-086
+#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; CI runs it in the verify.yml hil-pr step"]
 fn rust_announces_validate_in_pinned_python() {
     let python_repo = pinned_python_repo();
 

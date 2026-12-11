@@ -15,7 +15,7 @@ impl Drop for RecordsFile {
 
 #[tokio::test]
 #[deny(clippy::await_holding_invalid_type)]
-#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; CI runs it in the verify.yml hil-pr step"] // TASK-086
+#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; CI runs it in the verify.yml hil-pr step"]
 async fn a_rust_written_stamp_file_loads_in_pinned_python() {
     const PINNED_RETICULUM: &str = "88bbf939a8e2a3b61f2504d011cfd685c9de290c";
     const TEST_NAME: &str = "a_rust_written_stamp_file_loads_in_pinned_python";

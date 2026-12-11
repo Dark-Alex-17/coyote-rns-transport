@@ -224,8 +224,8 @@ async fn rate_table_outrunning_its_budget_is_timeout() {
     assert!(matches!(result, Err(RpcError::Timeout)), "{result:?}");
 }
 
-/// The close that is [`RpcError::NotServed`] for `rate_table` stays what it
-/// always was for the other calls.
+/// A close without a reply is [`RpcError::NotServed`] only for `rate_table`;
+/// the other calls read it as an `UnexpectedEof` I/O error.
 #[tokio::test]
 async fn other_calls_read_a_close_without_a_reply_as_io_unexpected_eof() {
     let server = MockServer::spawn(hangup()).await;

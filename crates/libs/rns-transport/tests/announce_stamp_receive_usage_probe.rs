@@ -434,7 +434,7 @@ async fn live_python(policy: StampPolicy) -> (Option<AnnounceEvent>, Option<f64>
 }
 
 #[tokio::test]
-#[ignore = "requires RETICULUM_PY_REPO at the pinned Python Reticulum 1.6.2 checkout and LXMF_PYTHON_BIN; CI runs it in the verify.yml hil-pr step"] // TASK-086
+#[ignore = "requires RETICULUM_PY_REPO at the pinned Python Reticulum 1.6.2 checkout and LXMF_PYTHON_BIN; CI runs it in the verify.yml hil-pr step"]
 async fn live_python_stamped_announce_is_learned_stripped_under_enforcement() {
     let policy = StampPolicy::python_1_6_2().with_destination_cost(8.0).expect("cost 8");
     let (event, cost) = live_python(policy).await;
@@ -444,7 +444,7 @@ async fn live_python_stamped_announce_is_learned_stripped_under_enforcement() {
 }
 
 #[tokio::test]
-#[ignore = "requires RETICULUM_PY_REPO at the pinned Python Reticulum 1.6.2 checkout and LXMF_PYTHON_BIN; CI runs it in the verify.yml hil-pr step"] // TASK-086
+#[ignore = "requires RETICULUM_PY_REPO at the pinned Python Reticulum 1.6.2 checkout and LXMF_PYTHON_BIN; CI runs it in the verify.yml hil-pr step"]
 async fn live_python_low_value_stamp_is_dropped_at_the_default_cost() {
     // Python ground the stamp to value 8; the default 23.5 requirement drops it
     // (a value >= 23.5 by chance has odds near 2^-15).

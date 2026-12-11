@@ -161,7 +161,7 @@ fn bits(cost: f64) -> String {
 }
 
 #[test]
-#[ignore = "requires RETICULUM_PY_REPO at the pinned Python Reticulum 1.6.2 checkout and LXMF_PYTHON_BIN; CI runs it in the verify.yml hil-pr step"] // TASK-086
+#[ignore = "requires RETICULUM_PY_REPO at the pinned Python Reticulum 1.6.2 checkout and LXMF_PYTHON_BIN; CI runs it in the verify.yml hil-pr step"]
 fn fresh_edge_inputs_match_pinned_python() {
     let python_repo = std::env::var("RETICULUM_PY_REPO").expect("set RETICULUM_PY_REPO");
     let revision = Command::new("git")
@@ -290,7 +290,7 @@ impl Drop for ProbeDir {
 }
 
 #[test]
-#[ignore = "requires RETICULUM_PY_REPO at the pinned Python Reticulum 1.6.2 checkout and LXMF_PYTHON_BIN; CI runs it in the verify.yml hil-pr step"] // TASK-086
+#[ignore = "requires RETICULUM_PY_REPO at the pinned Python Reticulum 1.6.2 checkout and LXMF_PYTHON_BIN; CI runs it in the verify.yml hil-pr step"]
 fn verify_dispatcher_refuses_unknown_kinds_and_understamped_records() {
     let python_repo = std::env::var("RETICULUM_PY_REPO").expect("set RETICULUM_PY_REPO");
     let dir = ProbeDir::new("verify");
@@ -358,7 +358,7 @@ fn verify_dispatcher_refuses_unknown_kinds_and_understamped_records() {
 }
 
 #[test]
-#[ignore = "requires RETICULUM_PY_REPO at the pinned Python Reticulum 1.6.2 checkout and LXMF_PYTHON_BIN; CI runs it in the verify.yml hil-pr step"] // TASK-086
+#[ignore = "requires RETICULUM_PY_REPO at the pinned Python Reticulum 1.6.2 checkout and LXMF_PYTHON_BIN; CI runs it in the verify.yml hil-pr step"]
 fn check_mode_rejects_a_drifted_fixture() {
     let python_repo = std::env::var("RETICULUM_PY_REPO").expect("set RETICULUM_PY_REPO");
     let fixture = include_str!("../../test-support/fixtures/rns_1_6_2_stamps.json");

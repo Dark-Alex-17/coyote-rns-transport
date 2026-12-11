@@ -192,7 +192,7 @@ async fn send_path_response(
 /// registered while the loop runs is left to its own registration announce,
 /// and one no longer registered when its announce is built is skipped.
 /// Destinations that need no grind are sent at once and the others are each
-/// sent as their stamp wait ends, so a grind no longer holds back
+/// sent as their stamp wait ends, so a grind does not hold back
 /// destinations that are already stamped; the grinds themselves still run one
 /// at a time. A transport stop during a stamp wait ends the loop.
 #[deny(clippy::await_holding_invalid_type)]

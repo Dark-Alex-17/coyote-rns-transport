@@ -240,7 +240,7 @@ async fn trade_both_ways_with_pinned_python(link_mtu: usize, resource_size: usiz
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; CI runs it in the verify.yml hil-pr step"] // TASK-086
+#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; CI runs it in the verify.yml hil-pr step"]
 async fn a_multi_segment_resource_crosses_a_420_byte_link_both_ways_with_pinned_python() {
     // About 107 of the 384-byte parts a 420-byte link carries, so past the first segment.
     let trade = trade_both_ways_with_pinned_python(420, 40 * 1024).await;
@@ -249,7 +249,7 @@ async fn a_multi_segment_resource_crosses_a_420_byte_link_both_ways_with_pinned_
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; CI runs it in the verify.yml hil-pr step"] // TASK-086
+#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; CI runs it in the verify.yml hil-pr step"]
 async fn a_single_segment_resource_crosses_a_300_byte_link_both_ways_with_pinned_python() {
     // About 32 of the 264-byte parts a 300-byte link carries.
     let trade = trade_both_ways_with_pinned_python(300, 8 * 1024).await;
@@ -259,7 +259,7 @@ async fn a_single_segment_resource_crosses_a_300_byte_link_both_ways_with_pinned
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; CI runs it in the verify.yml hil-pr step"] // TASK-086
+#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; CI runs it in the verify.yml hil-pr step"]
 async fn a_multi_segment_resource_crosses_the_smallest_link_a_full_update_fits() {
     // 367-byte parts on a 403-byte link: about 112 parts, two segments.
     let trade = trade_both_ways_with_pinned_python(403, 40 * 1024).await;
@@ -269,7 +269,7 @@ async fn a_multi_segment_resource_crosses_the_smallest_link_a_full_update_fits()
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; CI runs it in the verify.yml hil-pr step"] // TASK-086
+#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; CI runs it in the verify.yml hil-pr step"]
 async fn exactly_one_and_one_past_a_full_segment_cross_a_420_byte_link() {
     // 384-byte parts: 28_300 bytes encrypt to 74 parts, 28_400 to 75.
     for (size, parts) in [(28_300usize, 74u64), (28_400, 75)] {
@@ -281,7 +281,7 @@ async fn exactly_one_and_one_past_a_full_segment_cross_a_420_byte_link() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; CI runs it in the verify.yml hil-pr step"] // TASK-086
+#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; CI runs it in the verify.yml hil-pr step"]
 async fn the_largest_single_update_resource_crosses_a_300_byte_link() {
     // 264-byte parts: 12_000 bytes encrypt to 46 parts, the most one update carries.
     let trade = trade_both_ways_with_pinned_python(300, 12_000).await;
@@ -291,7 +291,7 @@ async fn the_largest_single_update_resource_crosses_a_300_byte_link() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; CI runs it in the verify.yml hil-pr step"] // TASK-086
+#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; CI runs it in the verify.yml hil-pr step"]
 async fn a_default_link_advertises_a_full_first_segment() {
     // 464-byte parts on a 500-byte link: about 89 parts, and a 74-hash advert fits.
     let trade = trade_both_ways_with_pinned_python(500, 40 * 1024).await;
@@ -306,7 +306,7 @@ async fn a_default_link_advertises_a_full_first_segment() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; CI runs it in the verify.yml hil-pr step"] // TASK-086
+#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; CI runs it in the verify.yml hil-pr step"]
 async fn a_resource_of_four_segments_crosses_a_420_byte_link_both_ways() {
     // 384-byte parts: 100 KiB is about 267 parts, so updates land at segments 1, 2 and 3.
     let trade = trade_both_ways_with_pinned_python(420, 100 * 1024).await;
@@ -319,7 +319,7 @@ async fn a_resource_of_four_segments_crosses_a_420_byte_link_both_ways() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; CI runs it in the verify.yml hil-pr step"] // TASK-086
+#[ignore = "requires the pinned Python Reticulum 1.6.2 checkout at RETICULUM_PY_REPO; CI runs it in the verify.yml hil-pr step"]
 async fn a_multi_segment_resource_crosses_a_link_larger_than_the_default_both_ways() {
     // On a 1200-byte link the MDU-derived stride would exceed 74; the fixed stride must hold
     // and the advertisement carries exactly one full 74-hash segment.

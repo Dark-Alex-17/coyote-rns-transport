@@ -1,10 +1,14 @@
 /// The peer announces before the Rust transport attaches, so Rust can only
 /// learn that destination by asking: rnsd answers the path request from its
 /// path table with the cached announce, app data included
-/// (RNS/Transport.py:4025-4061). rnsd hands a Rust announce on to its local
-/// clients at once (RNS/Transport.py:2775-2790). An announce from a local
-/// client marks its path responsive, so the RPC row reads `STATE_RESPONSIVE`
-/// (RNS/Transport.py:2854, RNS/Reticulum.py:2057).
+/// (RNS/Transport.py:4025-4061). The peer's one announce is a path response,
+/// which rnsd never rebroadcasts (RNS/Transport.py:2722), and rnsd hands it
+/// to its local clients before it writes the path table row
+/// (RNS/Transport.py:2775-2808,2852), so once the row is listed nothing
+/// unrequested is left to reach Rust. rnsd hands a Rust announce on to its
+/// local clients at once (RNS/Transport.py:2775-2790). An announce from a
+/// local client marks its path responsive, so the RPC row reads
+/// `STATE_RESPONSIVE` (RNS/Transport.py:2854, RNS/Reticulum.py:2057).
 async fn run_announce_path_and_app_data(topology: Topology) {
     let rnsd = Rnsd16::spawn("announce", topology).await;
     let mut rust = RustNode::new("rns16-announce").await;
@@ -16,17 +20,6 @@ async fn run_announce_path_and_app_data(topology: Topology) {
 
     let row = rnsd.wait_for_path(peer.hash).await;
     assert_eq!(row.state, Some(PathState::Responsive), "{row:?}");
-
-    // rnsd rebroadcasts a local client's announce once, on its next jobs
-    // pass (RNS/Transport.py:2727-2731,1012); a Rust transport attached
-    // before then would hear it unrequested.
-    let rebroadcast = format!("Rebroadcasting announce for <{}>", peer.hex);
-    rnsd.process
-        .log
-        .wait_for("rnsd rebroadcasting the peer's announce", STEP, |log| {
-            log.contains(&rebroadcast).then_some(())
-        })
-        .await;
     rust.attach(&rnsd, topology, None).await;
     let answer = rust.resolve(peer.hash).await;
     assert!(answer.is_path_response, "the peer's announce reached Rust unrequested");

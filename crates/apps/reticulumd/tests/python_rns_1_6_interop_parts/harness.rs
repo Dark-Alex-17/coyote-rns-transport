@@ -477,7 +477,6 @@ struct PeerOptions<'a> {
 struct Peer {
     process: Process,
     hash: AddressHash,
-    hex: String,
 }
 
 impl Peer {
@@ -508,9 +507,9 @@ impl Peer {
                 peer_events(log, "ready").into_iter().next()
             })
             .await;
-        let hex = ready["destination_hash"].as_str().expect("ready destination_hash").to_string();
-        let hash = AddressHash::new_from_hex_string(&hex).expect("peer destination hash");
-        Self { process, hash, hex }
+        let hex = ready["destination_hash"].as_str().expect("ready destination_hash");
+        let hash = AddressHash::new_from_hex_string(hex).expect("peer destination hash");
+        Self { process, hash }
     }
 
     fn events(&self, event: &str) -> Vec<Value> {

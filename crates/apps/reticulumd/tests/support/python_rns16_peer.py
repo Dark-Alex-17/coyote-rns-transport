@@ -178,15 +178,18 @@ def main() -> int:
         RNS.Identity(), RNS.Destination.IN, RNS.Destination.SINGLE, args.app_name, args.aspect
     )
     # A shared-instance client announces every new SINGLE destination as a
-    # path response 0.25 s after registering it, without app data
-    # (RNS/Transport.py:3402-3406). rnsd may keep that announce as its path
-    # entry, so it must carry the app data too (RNS/Destination.py:358-360).
+    # path response 0.25 s after registering it (RNS/Transport.py:3402-3406),
+    # with the default app data (RNS/Destination.py:358-360). That announce
+    # is the peer's only one: rnsd files a path response for no rebroadcast
+    # (RNS/Transport.py:2722), whereas an ordinary announce would be
+    # rebroadcast from a thread started after rnsd logs it
+    # (RNS/Transport.py:1011-1014,1491-1493) and could reach a Rust node
+    # that attaches in between.
     destination.set_default_app_data(bytes.fromhex(args.app_data_hex))
     destination.set_link_established_callback(lambda link: peer.established(link, False))
     rust_hash = bytes.fromhex(args.rust_destination_hash) if args.rust_destination_hash else None
     if rust_hash is not None:
         RNS.Transport.register_announce_handler(RustAnnounceHandler(rust_hash))
-    destination.announce()
     emit("ready", destination_hash=destination.hash.hex())
 
     if args.dial and (rust_hash is None or not dial(rust_hash, args, peer, deadline)):

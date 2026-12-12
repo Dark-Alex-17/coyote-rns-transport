@@ -34,7 +34,7 @@ request data bytes interop. The `request data bytes` patch is fork commits
 `b53bea19` and `02c4ca48`. The `Python-in-the-loop request data bytes
 interop` patch is fork commits `e10cd5cb` and `02c4ca48`.
 The `release 0.19.1` patch carries no other id and is fork commits
-`e6b01206` and `12e01fd3`.
+`e6b01206`, `12e01fd3` and `02989ff5`.
 
 | File | Patch |
 | --- | --- |
@@ -45,6 +45,7 @@ The `release 0.19.1` patch carries no other id and is fork commits
 | `crates/apps/reticulumd/tests/fork_publish_contract_parts/ledger_contract.rs` | release 0.19.1 |
 | `crates/apps/reticulumd/tests/fork_release_docs_contract.rs` | release 0.19.1 |
 | `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/readme_patch_list.rs` | release 0.19.1 |
+| `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/release_0_18_5_probe.rs` | release 0.19.1 |
 | `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/release_0_19_0_probe.rs` | release 0.19.1 |
 | `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/release_0_19_1_probe.rs` | release 0.19.1 |
 | `crates/apps/reticulumd/tests/python_rns_1_6_interop.rs` | Python-in-the-loop request data bytes interop |
@@ -114,7 +115,7 @@ proof.
 The second commit leaves the test's `#[ignore]` line in the same shape as
 its sibling live tests.
 
-Fork commits `e6b01206` and `12e01fd3`: release 0.19.1. The first bumps the
+Fork commits `e6b01206`, `12e01fd3` and `02989ff5`: release 0.19.1. The first bumps the
 crate version to 0.19.1 at every manifest and consumer-snippet site
 (`Cargo.toml`,
 `crates/libs/rns-transport/Cargo.toml`, `crates/apps/reticulumd/Cargo.toml`,
@@ -143,6 +144,10 @@ names the two probes that pin the 0.19.1 and 0.19.0 blocks. The second has
 `release_0_19_1_probe.rs` read `e6b01206` in the release legend and its
 paragraph header, as the 0.19.0 probe reads its cut commit, and require
 the README 0.19.1 block to name `python_rns_1_6_interop_parts/requests.rs`.
+The third closes the range pins in `release_0_19_0_probe.rs` and
+`release_0_18_5_probe.rs` on their release tags only, skipping in so many
+words until the tag is reachable, since `HEAD` now carries commits those
+sections do not cite.
 The ledger commits that add and extend this section are omitted from the
 patch headers like every commit whose changes touch only this file.
 

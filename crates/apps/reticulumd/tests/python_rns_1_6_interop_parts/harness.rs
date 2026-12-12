@@ -470,6 +470,7 @@ struct PeerOptions<'a> {
     app_data: &'a [u8],
     dial: bool,
     send_resource_size: usize,
+    request_path: &'a str,
 }
 
 // A second local client of rnsd running `support/python_rns16_peer.py`;
@@ -495,6 +496,7 @@ impl Peer {
             .args(["--app-data-hex", &hex::encode(options.app_data)])
             .args(["--rust-destination-hash", &rust.hex])
             .args(["--send-resource-size", &options.send_resource_size.to_string()])
+            .args(["--request-path", options.request_path])
             .args(["--timeout", &PEER_TIMEOUT.as_secs().to_string()])
             .env("PYTHONPATH", &paths.reticulum_py_repo);
         if options.dial {

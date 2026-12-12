@@ -33,7 +33,13 @@ Removed) bullet of its own, marked as such.
   `rmpv` or `rmp` re-encoding of `data()`) and
   `destination/request/tests.rs` (non-minimal array headers, nested map and
   nil data, and the fuzz smoke checking the new path never panics and
-  agrees with `decode`).
+  agrees with `decode`), and against a pinned Python RNS 1.6.2 rnsd by
+  `python_rns_1_6_interop_parts/requests.rs` in the reticulumd
+  `python_rns_1_6_interop` binary (the peer `support/python_rns16_peer.py`,
+  given `--request-path`, sends a 3-byte body as a request packet and a body
+  over the link MDU as a request Resource, and the bytes the Rust handler
+  reads hash to the `umsgpack.packb(data)` the peer reports for the same
+  request id).
 
 ### Changed
 

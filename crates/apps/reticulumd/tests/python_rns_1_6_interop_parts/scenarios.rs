@@ -14,18 +14,7 @@ async fn run_announce_path_and_app_data(topology: Topology) {
         Peer::spawn(&rnsd, &rust, PeerOptions { app_data: &python_app_data, ..Default::default() })
             .await;
 
-    let (endpoint, key) = rnsd.rpc();
-    let row = tokio::time::timeout(STEP, async {
-        loop {
-            let rows = path_table(&endpoint, &key, None, RPC_CALL).await.expect("path_table");
-            if let Some(row) = rows.into_iter().find(|row| row.hash == peer.hash) {
-                return row;
-            }
-            tokio::time::sleep(Duration::from_millis(250)).await;
-        }
-    })
-    .await
-    .unwrap_or_else(|_| panic!("rnsd path_table never listed the peer {}", peer.hex));
+    let row = rnsd.wait_for_path(peer.hash).await;
     assert_eq!(row.state, Some(PathState::Responsive), "{row:?}");
 
     // rnsd rebroadcasts a local client's announce once, on its next jobs
@@ -56,6 +45,7 @@ async fn run_links_both_ways_and_restart(topology: Topology) {
     let peer = Peer::spawn(&rnsd, &rust, PeerOptions { dial: true, ..Default::default() }).await;
     let mut out_events = rust.transport.out_link_events();
     let mut in_events = rust.transport.in_link_events();
+    rnsd.wait_for_path(peer.hash).await;
     rust.attach(&rnsd, topology, None).await;
     let python = rust.resolve(peer.hash).await;
     rust.announce_until_heard(&peer, &[]).await;

@@ -271,6 +271,29 @@ impl Rnsd16 {
         let key = RpcKey::from_hex(&self.rpc_key).expect("rnsd RPC key");
         (RpcEndpoint::Tcp(loopback(self.control_port)), key)
     }
+
+    /// Waits until rnsd's path table lists `hash` and returns its row.
+    ///
+    /// A path request from the Rust TCP client reaches the peer only through
+    /// rnsd. When rnsd already has the peer's path, it answers from that
+    /// path and also passes the peer's own answer on to the requester
+    /// (RNS/Transport.py:4005-4013, :4025-4085, :2747-2772). If the request
+    /// arrives first, rnsd forwards it to its local clients without keeping
+    /// the requester (:4165-4177), so the peer's answer never leaves rnsd.
+    async fn wait_for_path(&self, hash: AddressHash) -> PathRow {
+        let (endpoint, key) = self.rpc();
+        tokio::time::timeout(STEP, async {
+            loop {
+                let rows = path_table(&endpoint, &key, None, RPC_CALL).await.expect("path_table");
+                if let Some(row) = rows.into_iter().find(|row| row.hash == hash) {
+                    return row;
+                }
+                tokio::time::sleep(Duration::from_millis(250)).await;
+            }
+        })
+        .await
+        .unwrap_or_else(|_| panic!("rnsd path_table never listed {hash}"))
+    }
 }
 
 // The peer's config carries the same lines, so it finds the port taken and

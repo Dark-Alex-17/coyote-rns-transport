@@ -24,7 +24,7 @@ use rns_transport::iface::tcp_client::TcpClient;
 use rns_transport::resource::ResourceEventKind;
 use rns_transport::stamp::StampPolicy;
 use rns_transport::transport::shared_instance_rpc::{
-    blocked_until, path_table, rate_table, PathState, RpcEndpoint, RpcKey,
+    blocked_until, path_table, rate_table, PathRow, PathState, RpcEndpoint, RpcKey,
 };
 use rns_transport::transport::{
     AnnounceEvent, SharedInstanceEndpoint, SharedInstanceOptions, Transport, TransportConfig,

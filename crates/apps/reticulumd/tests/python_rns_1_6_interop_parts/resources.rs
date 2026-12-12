@@ -20,6 +20,7 @@ async fn run_resources_both_ways(topology: Topology, mtu: Option<usize>) {
             .await;
     let mut out_events = rust.transport.out_link_events();
     let mut resource_events = rust.transport.resource_events();
+    rnsd.wait_for_path(peer.hash).await;
     rust.attach(&rnsd, topology, mtu).await;
     let python = rust.resolve(peer.hash).await;
 

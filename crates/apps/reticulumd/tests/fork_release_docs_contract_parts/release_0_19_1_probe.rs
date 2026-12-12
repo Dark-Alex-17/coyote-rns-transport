@@ -6,16 +6,18 @@
 // `### Added` names, the patch digit and semver verdict the version bullet
 // records, the sixteen release-docs parts the restated include-set bullet
 // lists, the README patch list opening on the 0.19.1 block above the 0.19.0
-// and 0.18.5 blocks, and the usage pins a consumer reads cold: the README
-// block's consumer note, the patch-set ledger opening on this release with
-// the id-less release patch in its legend and this file rowed under it, the
-// publish contract's two hand pins reading the release version, and the
-// release artefacts ASCII with no plan or task id. One more reads the ledger
-// against the history it ships with: the 0.19.1 section cites exactly the
-// commits of the release's own range, with the id-less release patch citing
-// no ledger-only commit. The pins over the current tree, which the next
-// release cut demotes, are the first-release-heading test, the
-// ledger-opening assertion of the patch-set test, the README opening and
+// and 0.18.5 blocks with its Python-in-the-loop bullet, and the usage pins a
+// consumer reads cold: the README block's consumer note, the patch-set
+// ledger opening on this release with the id-less release patch in its
+// legend and this file rowed under it, the cut commit cited in that legend
+// and in the release paragraph header, the publish contract's two hand pins
+// reading the release version, and the release artefacts ASCII with no plan
+// or task id. One more reads the ledger against the history it ships with:
+// the 0.19.1 section cites exactly the commits of the release's own range,
+// with the id-less release patch citing no ledger-only commit. The pins over
+// the current tree, which the next release cut demotes, are the
+// first-release-heading test, the ledger-opening assertion of the patch-set
+// test, the README opening and
 // `[dependencies]` snippet pins of the patch-list test, the crate-manifest
 // version and exact publish-contract pin lines of the hand-pins test, and
 // the range test, whose range runs from the previous tag to the release tag
@@ -163,7 +165,8 @@ fn readme_0_19_1_block(readme: &str) -> &str {
 
 /// The README patch list opens with the 0.19.1 block and runs 0.19.1, then
 /// 0.19.0, then 0.18.5; the block names `data_bytes` and
-/// `into_parts_with_bytes` and its last bullet is the consumer note, which
+/// `into_parts_with_bytes` with their loopback and Python-in-the-loop
+/// proofs, and its last bullet is the consumer note, which
 /// pins the release and says there is nothing to opt into; the dependency
 /// snippet pins the release and no 0.19.0 snippet survives.
 #[test]
@@ -202,6 +205,7 @@ fn release_0_19_1_readme_patch_list_opens_on_the_block_and_its_consumer_note() {
         "`InboundRequest::into_parts_with_bytes()`",
         "`RNS/Link.py:808`",
         "`transport/tests_parts/two_transport_loopback_requests_data_bytes.rs`",
+        "`python_rns_1_6_interop_parts/requests.rs`",
     ] {
         assert!(body.contains(needle), "the README 0.19.1 block should say {needle:?}");
     }
@@ -241,8 +245,11 @@ fn patchset_0_19_1_section(ledger: &str) -> &str {
 
 /// The first release section of the patch-set ledger is
 /// `## 0.19.1 (upstream 0.14.0)`; it opens on the files changed since
-/// `0.19.0`, its legend names the id-less `release 0.19.1` patch, and the
-/// table rows this file under `release 0.19.1`.
+/// `0.19.0`, its legend names the id-less `release 0.19.1` patch and cites
+/// the cut commit `e6b01206` both there and in the release paragraph header,
+/// and the table rows this file under `release 0.19.1`. The citations are
+/// `contains` checks so the ledger may cite later commits too; the only
+/// commits this pin cannot name are the ones that touch this file.
 #[test]
 fn release_0_19_1_patchset_opens_on_the_release_patch() {
     let ledger = read_repo_file("docs/fork/PATCHSET.md");
@@ -257,9 +264,25 @@ fn release_0_19_1_patchset_opens_on_the_release_patch() {
         prose.contains("Every file changed since the `0.19.0` release"),
         "the 0.19.1 section opens on the files changed since 0.19.0"
     );
+    let release_marker = "The `release 0.19.1` patch carries no other id and is fork";
+    let release_legend_start =
+        prose.find(release_marker).expect("the 0.19.1 legend names the id-less release patch");
+    let release_legend = &prose[release_legend_start + release_marker.len()..];
+    let release_legend = &release_legend[..release_legend.find('.').expect("sentence end")];
     assert!(
-        prose.contains("The `release 0.19.1` patch carries no other id and is fork"),
-        "the 0.19.1 legend names the id-less release patch"
+        release_legend.contains("`e6b01206`"),
+        "the `release 0.19.1` legend should cite the cut commit: {release_legend}"
+    );
+    let release_label = ": release 0.19.1.";
+    let release_header_end =
+        prose.find(release_label).expect("the release paragraph header carries its label");
+    let release_header_start = prose[..release_header_end]
+        .rfind("Fork commit")
+        .expect("the release paragraph header opens on `Fork commit`");
+    let release_header = &prose[release_header_start..release_header_end];
+    assert!(
+        release_header.contains("`e6b01206`"),
+        "the release paragraph header should cite the cut commit: {release_header}"
     );
     assert!(
         section.lines().any(|line| {

@@ -220,8 +220,7 @@ impl ResourceReceiver {
         if self.waiting_for_hashmap_update {
             if now.duration_since(self.last_request) < hashmap_update_wait(rtt) {
                 return ResourceRequest {
-                    hashmap_exhausted: false,
-                    last_map_hash: None,
+                    hashmap: HashmapStatus::NotExhausted,
                     resource_hash: self.resource_hash,
                     requested_hashes: Vec::new(),
                 };
@@ -233,6 +232,23 @@ impl ResourceReceiver {
                 self.hashmap_height
             );
             self.waiting_for_hashmap_update = false;
+        }
+
+        // The advertisement came without a hashmap, or segment zero came
+        // without hashes: no part can be asked for until the sender sends
+        // segment zero (`RNS/Resource.py:960-962`, `:988-989`).
+        if self.hashmap.first().is_some_and(Option::is_none) {
+            self.waiting_for_hashmap_update = true;
+            log::debug!(
+                "[resource-diag] request_built hash={} link={} hashmap=empty",
+                self.resource_hash,
+                self.link_id
+            );
+            return ResourceRequest {
+                hashmap: HashmapStatus::Empty,
+                resource_hash: self.resource_hash,
+                requested_hashes: Vec::new(),
+            };
         }
 
         // Detect hashmap exhaustion **within the current window** — i.e. is
@@ -257,9 +273,25 @@ impl ResourceReceiver {
         // multiple of the hashmap segment length — so this has to be the end
         // of a segment, which the last filled slot always is.
         let last_known = self.hashmap_height.checked_sub(1).and_then(|idx| self.hashmap[idx]);
-        if hashmap_exhausted {
-            self.waiting_for_hashmap_update = true;
-        }
+        let hashmap = match (hashmap_exhausted, last_known) {
+            (false, _) => HashmapStatus::NotExhausted,
+            (true, Some(last_map_hash)) => {
+                self.waiting_for_hashmap_update = true;
+                HashmapStatus::Exhausted { last_map_hash }
+            }
+            // A hashmap filled out of order has no last hash to name, and
+            // asking for the segment after zeros would make a reference
+            // sender cancel on a sequencing error.
+            (true, None) => {
+                log::warn!(
+                    "resource inbound: hashmap exhausted without a last map hash hash={} link={} height={}",
+                    self.resource_hash,
+                    self.link_id,
+                    self.hashmap_height
+                );
+                HashmapStatus::NotExhausted
+            }
+        };
 
         // Fill the window. Lost fragments are at the front of request_queue
         // (pushed there above) so they get priority over new fragments.
@@ -325,8 +357,7 @@ impl ResourceReceiver {
         );
 
         ResourceRequest {
-            hashmap_exhausted,
-            last_map_hash: if hashmap_exhausted { last_known } else { None },
+            hashmap,
             resource_hash: self.resource_hash,
             requested_hashes: requested,
         }

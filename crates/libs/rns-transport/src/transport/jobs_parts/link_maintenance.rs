@@ -128,6 +128,7 @@ pub(in crate::transport) async fn handle_check_links<'a>(
     closed_pending_destinations.dedup();
     for destination in closed_pending_destinations {
         if handler.path_table.expire_path(&destination) {
+            handler.forget_remote_link_cost_if_unknown(&destination);
             log::debug!(
                 "tp({}): expired path to {} after pending link never activated",
                 handler.config.name,

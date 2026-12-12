@@ -61,8 +61,12 @@
     }
 
     fn control_request(path: &str, data: rmpv::Value) -> Vec<u8> {
+        control_request_at(rmpv::Value::F64(0.0), path, data)
+    }
+
+    fn control_request_at(requested_at: rmpv::Value, path: &str, data: rmpv::Value) -> Vec<u8> {
         rmp_serde::to_vec_named(&rmpv::Value::Array(vec![
-            rmpv::Value::F64(0.0),
+            requested_at,
             rmpv::Value::Binary(control_path_hash(path).to_vec()),
             data,
         ]))

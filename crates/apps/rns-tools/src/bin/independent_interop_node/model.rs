@@ -1,4 +1,5 @@
 use clap::Parser;
+use rns_transport::destination::link::LinkStatus;
 use rns_transport::destination::DestinationDesc;
 use rns_transport::hash::AddressHash;
 use serde::Deserialize;
@@ -11,6 +12,16 @@ pub const CHANNEL_MESSAGE_TYPE: u16 = 0xCAFE;
 
 pub fn address_hex(value: &AddressHash) -> String {
     hex::encode(value.as_slice())
+}
+
+pub fn link_status(status: LinkStatus) -> &'static str {
+    match status {
+        LinkStatus::Pending => "pending",
+        LinkStatus::Handshake => "handshake",
+        LinkStatus::Active => "active",
+        LinkStatus::Stale => "stale",
+        LinkStatus::Closed => "closed",
+    }
 }
 
 #[derive(Clone, Debug, Parser)]

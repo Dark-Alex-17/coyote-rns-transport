@@ -16,6 +16,7 @@ use rns_transport::identity::PrivateIdentity;
 use rns_transport::iface::tcp_client::TcpClient;
 use rns_transport::iface::tcp_server::TcpServer;
 use rns_transport::rand_core::OsRng;
+use rns_transport::stamp::StampPolicy;
 use rns_transport::transport::{AnnounceEvent, Transport, TransportConfig};
 use tokio::sync::broadcast;
 use tokio::sync::broadcast::error::RecvError;
@@ -29,7 +30,9 @@ const WAIT: Duration = Duration::from_secs(15);
 const POLL: Duration = Duration::from_millis(20);
 
 fn transport(name: &str) -> Transport {
-    Transport::new(TransportConfig::new(name, &PrivateIdentity::new_from_rand(OsRng), false))
+    let mut config = TransportConfig::new(name, &PrivateIdentity::new_from_rand(OsRng), false);
+    config.set_stamp_policy(StampPolicy::disabled());
+    Transport::new(config)
 }
 
 #[deny(clippy::await_holding_invalid_type)]

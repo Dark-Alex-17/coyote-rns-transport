@@ -102,7 +102,6 @@ impl ResourceReceiver {
     ) -> Result<Self, RnsError> {
         let now = Instant::now();
         let resource_mdu = resource_packet_mdu_for_mtu(interface_mtu)?;
-        let local_hashmap_segment_len = resource_hashmap_segment_len_for_mtu(interface_mtu)?;
         let max_parts = max_advertised_parts(adv.transfer_size, resource_mdu)?;
         if adv.total_segments == 0
             || adv.segment_index == 0
@@ -117,11 +116,16 @@ impl ResourceReceiver {
             return Err(RnsError::InvalidArgument);
         }
         let total_parts = adv.parts as usize;
+        // A sender's stride shows in an advertisement that holds fewer hashes
+        // than the resource has parts: Python's always holds 74, a 0.18 Rust
+        // sender's its MTU-derived stride. An empty or complete hashmap shows
+        // nothing, so the stride this link would give a sender is assumed
+        // until a short segment zero says otherwise (see `handle_hash_update`).
         let advertised_hashes = adv.hashmap.len() / MAPHASH_LEN;
         let hashmap_segment_len = if advertised_hashes > 0 && advertised_hashes < total_parts {
             advertised_hashes
         } else {
-            local_hashmap_segment_len
+            resource_hashmap_segment_len(interface_mtu, total_parts)?
         };
         let mut receiver = Self {
             resource_hash: adv.hash,
@@ -162,34 +166,11 @@ impl ResourceReceiver {
             round_start_bytes: 0,
             waiting_for_hashmap_update: false,
         };
-        // Advertisement hashmaps always contain resource hashmap segment zero.
-        // `segment_index` identifies a split resource segment, not a hashmap
-        // update segment.
+        // An advertisement hashmap is hashmap segment zero, or empty when the
+        // sender deferred it. `segment_index` identifies a split resource
+        // segment, not a hashmap update segment.
         receiver.apply_hashmap_segment(0, &adv.hashmap);
         Ok(receiver)
-    }
-
-    fn apply_hashmap_segment(&mut self, segment: usize, bytes: &[u8]) {
-        let hashes = bytes.len() / MAPHASH_LEN;
-        for i in 0..hashes {
-            let start = i * MAPHASH_LEN;
-            let mut entry = [0u8; MAPHASH_LEN];
-            entry.copy_from_slice(&bytes[start..start + MAPHASH_LEN]);
-            let idx = segment * self.hashmap_segment_len + i;
-            if idx < self.hashmap.len() && self.hashmap[idx].is_none() {
-                self.hashmap[idx] = Some(entry);
-                self.hashmap_height += 1;
-                self.request_queue.push_back(idx);
-            }
-        }
-    }
-
-    fn handle_hash_update(&mut self, update: &ResourceHashUpdate) {
-        if update.resource_hash != self.resource_hash {
-            return;
-        }
-        self.apply_hashmap_segment(update.segment as usize, &update.hashmap);
-        self.waiting_for_hashmap_update = false;
     }
 
     fn handle_part(&mut self, part: &[u8], link: &Link) -> PartOutcome {
@@ -446,3 +427,5 @@ fn decompress_resource_payload(payload: &[u8], max_size: usize) -> Result<Vec<u8
         Err(_) => Err(()),
     }
 }
+
+include!("receiver_parts/hashmap.rs");

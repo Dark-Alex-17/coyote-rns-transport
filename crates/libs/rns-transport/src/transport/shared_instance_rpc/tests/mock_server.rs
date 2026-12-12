@@ -60,6 +60,10 @@ pub(super) enum Reply {
     Frame(Vec<u8>),
     /// A bare 4-byte header and nothing after it.
     BareHeader(i32),
+    /// No reply at all: the socket is shut down once the request is read,
+    /// as `rpc_loop` does for a request it does not serve (RNS 1.6.2
+    /// `RNS/Reticulum.py:1668`).
+    Hangup,
 }
 
 /// What the server does once it has accepted.
@@ -286,6 +290,7 @@ async fn exchange<S>(
             stream.write_all(&header.to_be_bytes()).await.expect("write reply header");
             stream.shutdown().await.expect("shutdown after reply header");
         }
+        Reply::Hangup => stream.shutdown().await.expect("shutdown without a reply"),
     }
 }
 

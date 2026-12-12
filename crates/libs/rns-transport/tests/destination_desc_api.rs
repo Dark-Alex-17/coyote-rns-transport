@@ -24,6 +24,7 @@ use rns_transport::identity::PrivateIdentity;
 use rns_transport::iface::tcp_client::TcpClient;
 use rns_transport::iface::tcp_server::{TcpListenerRuntimeStatusHandle, TcpServer};
 use rns_transport::rand_core::OsRng;
+use rns_transport::stamp::StampPolicy;
 use rns_transport::transport::{AnnounceEvent, Transport, TransportConfig};
 use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::{broadcast, Mutex};
@@ -61,11 +62,13 @@ async fn wait_until(what: &str, mut condition: impl FnMut() -> bool) {
 
 #[deny(clippy::await_holding_invalid_type)]
 async fn listener() -> Listener {
-    let transport = Transport::new(TransportConfig::new(
+    let mut config = TransportConfig::new(
         "readme-destination-desc-listener",
         &PrivateIdentity::new_from_rand(OsRng),
         false,
-    ));
+    );
+    config.set_stamp_policy(StampPolicy::disabled());
+    let transport = Transport::new(config);
     let port = free_loopback_port().await;
     let server = TcpServer::new(format!("127.0.0.1:{port}"), transport.iface_manager());
     let status = server.runtime_status_handle();
@@ -81,11 +84,13 @@ async fn listener() -> Listener {
 /// announce receiver is subscribed before the stream is up so the announce cannot be missed.
 #[deny(clippy::await_holding_invalid_type)]
 async fn connector(port: u16) -> (Transport, broadcast::Receiver<AnnounceEvent>) {
-    let transport = Transport::new(TransportConfig::new(
+    let mut config = TransportConfig::new(
         "readme-destination-desc-connector",
         &PrivateIdentity::new_from_rand(OsRng),
         false,
-    ));
+    );
+    config.set_stamp_policy(StampPolicy::disabled());
+    let transport = Transport::new(config);
     let announces = transport.recv_announces().await;
     let client = TcpClient::new(format!("127.0.0.1:{port}"));
     let status = client.runtime_status_handle();
@@ -481,11 +486,13 @@ async fn resolve_destination_answers_known_and_reachable_destinations() {
 #[tokio::test]
 #[deny(clippy::await_holding_invalid_type)]
 async fn resolve_destination_without_an_interface_misses_on_the_timeout() {
-    let isolated = Transport::new(TransportConfig::new(
+    let mut config = TransportConfig::new(
         "readme-destination-desc-isolated",
         &PrivateIdentity::new_from_rand(OsRng),
         false,
-    ));
+    );
+    config.set_stamp_policy(StampPolicy::disabled());
+    let isolated = Transport::new(config);
     let unknown = AddressHash::new_from_rand(OsRng);
 
     let started = Instant::now();

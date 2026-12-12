@@ -1,11 +1,13 @@
 use super::{client, identity, protocol, server};
 use crate::Cli;
 use rns_transport::destination::{DestinationName, SingleInputDestination};
+use rns_transport::error::RnsError;
 use rns_transport::hash::AddressHash;
 use rns_transport::identity::PrivateIdentity;
 use rns_transport::iface::tcp_client::{TcpClient, TcpRuntimeStatusHandle};
 use rns_transport::iface::tcp_server::TcpServer;
 use rns_transport::iface::{IfaceRole, InterfaceMode};
+use rns_transport::stamp::StampPolicy;
 use rns_transport::transport::{Transport, TransportConfig};
 use std::collections::HashSet;
 use std::fs;
@@ -36,6 +38,8 @@ pub(crate) async fn run(cli: &Cli) -> io::Result<()> {
     let identity = identity::load(cli)?;
     let destination_name = DestinationName::new("rncp", "receive");
     let mut config = TransportConfig::new("rncp", &identity, true);
+    // Stamps stay off until rncp exposes stamp settings.
+    config.set_stamp_policy(StampPolicy::disabled());
     config.set_path_request_timeout_secs(cli.timeout);
     config.set_link_proof_timeout_secs(cli.timeout.max(30));
     config.set_resource_retry_interval_secs(1);
@@ -178,10 +182,15 @@ pub(crate) async fn operation_timeout(runtime: &Runtime) -> Duration {
 }
 
 pub(crate) async fn announce(runtime: &Runtime) {
-    if let Err(error) = runtime.transport.try_send_announce(&runtime.destination, None).await {
-        if !runtime.silent {
-            eprintln!("rncp: announce not sent: {error}");
+    match runtime.transport.try_send_announce(&runtime.destination, None).await {
+        Ok(()) => {}
+        Err(RnsError::AnnounceThrottled) => {
+            log::debug!(
+                "rncp: announce not sent: an announce of the destination is already deferred"
+            );
         }
+        Err(error) if !runtime.silent => eprintln!("rncp: announce not sent: {error}"),
+        Err(_) => {}
     }
 }
 

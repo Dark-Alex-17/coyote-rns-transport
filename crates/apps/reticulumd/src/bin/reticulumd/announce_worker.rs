@@ -2,6 +2,7 @@ use super::announce_ingest::ingest_announce_event;
 use super::announce_persistence::{
     spawn_path_table_persistence_worker, PathTablePersistenceContext,
 };
+use super::announce_send::try_announce_logged;
 use super::bridge::PeerCrypto;
 use rand_core::OsRng;
 use rns_rpc::RpcDaemon;
@@ -12,6 +13,7 @@ use rns_transport::discovery::announce::{
 use rns_transport::discovery::InterfaceDiscoveryStore;
 use rns_transport::identity::PrivateIdentity;
 use rns_transport::ratchets::{decrypt_with_identity, encrypt_for_public_key};
+use rns_transport::stamp::{CancelToken, GrindOptions, GrindOutcome};
 use rns_transport::time::now_epoch_secs_u64;
 use rns_transport::transport::AnnounceEvent;
 use rns_transport::transport::Transport;
@@ -23,7 +25,7 @@ use std::sync::{Arc, Mutex};
 pub(super) struct DiscoveryWorkerConfig {
     pub storage_path: PathBuf,
     pub allowed_network_ids: Vec<String>,
-    pub required_value: u32,
+    pub required_value: f64,
     pub local_identity: PrivateIdentity,
     pub network_identity: Option<PrivateIdentity>,
     pub outbound: Vec<crate::discovery_publish::OutboundDiscoveryAnnouncement>,
@@ -69,6 +71,16 @@ pub(super) fn spawn_announce_worker(
     });
 }
 
+/// Cancels the publisher's stamp grinds when its task is dropped, so a blocking grind
+/// does not run on after the runtime that would announce its result is gone.
+struct CancelGrindOnDrop(CancelToken);
+
+impl Drop for CancelGrindOnDrop {
+    fn drop(&mut self) {
+        self.0.cancel();
+    }
+}
+
 fn spawn_discovery_publish_worker(
     transport: Arc<Transport>,
     local_identity: PrivateIdentity,
@@ -79,6 +91,8 @@ fn spawn_discovery_publish_worker(
         return;
     }
     tokio::spawn(async move {
+        let cancel = CancelToken::new();
+        let _cancel_on_drop = CancelGrindOnDrop(cancel.clone());
         let destination_identity =
             discovery_announce_identity(&local_identity, network_identity.as_ref());
         let destination = transport
@@ -97,20 +111,29 @@ fn spawn_discovery_publish_worker(
                 .expect("non-empty discovery publisher");
             tokio::time::sleep_until(due).await;
             let candidate = &outbound[index];
-            let encoded = encode_discovery_candidate(candidate, network_identity.as_ref());
+            let job_candidate = candidate.clone();
+            let job_identity = network_identity.clone();
+            let options = GrindOptions::default().with_cancel(cancel.clone());
+            let encoded = tokio::task::spawn_blocking(move || {
+                encode_discovery_candidate(&job_candidate, job_identity.as_ref(), &options)
+            })
+            .await;
             match encoded {
-                Ok(payload) => {
-                    if let Err(error) =
-                        transport.try_send_announce(&destination, Some(&payload)).await
-                    {
-                        log::warn!(
-                            "discovery announce for {} not sent: {error}",
-                            candidate.interface.name
-                        );
-                    }
+                Ok(Ok(GrindOutcome::Found(payload))) => {
+                    let what = format!("discovery announce for {}", candidate.interface.name);
+                    try_announce_logged(&transport, &destination, Some(&payload), &what).await;
                 }
-                Err(error) => log::warn!(
+                Ok(Ok(GrindOutcome::Cancelled)) => break,
+                Ok(Ok(_)) => log::warn!(
+                    "discovery announce stamp grind for {} stopped without a stamp",
+                    candidate.interface.name
+                ),
+                Ok(Err(error)) => log::warn!(
                     "failed to encode discovery announce for {}: {error}",
+                    candidate.interface.name
+                ),
+                Err(error) => log::warn!(
+                    "discovery announce encode task for {} failed: {error}",
                     candidate.interface.name
                 ),
             }
@@ -123,13 +146,15 @@ fn spawn_discovery_publish_worker(
 fn encode_discovery_candidate(
     candidate: &crate::discovery_publish::OutboundDiscoveryAnnouncement,
     network_identity: Option<&PrivateIdentity>,
-) -> Result<Vec<u8>, DiscoveryAnnounceError> {
+    options: &GrindOptions,
+) -> Result<GrindOutcome<Vec<u8>>, DiscoveryAnnounceError> {
     if candidate.encrypted {
         let identity =
             network_identity.cloned().ok_or(DiscoveryAnnounceError::MissingNetworkIdentity)?;
         encode_announce(
             &candidate.interface,
             candidate.stamp_value,
+            options,
             Some(move |body: &[u8]| {
                 encrypt_for_public_key(
                     &identity.as_identity().public_key,
@@ -144,6 +169,7 @@ fn encode_discovery_candidate(
         encode_announce(
             &candidate.interface,
             candidate.stamp_value,
+            options,
             None::<fn(&[u8]) -> Option<Vec<u8>>>,
         )
     }
@@ -181,7 +207,7 @@ async fn ingest_discovery_announce(event: &AnnounceEvent, config: &DiscoveryWork
     ) {
         Ok(record) => record,
         Err(error) => {
-            log::debug!("[daemon] ignored interface discovery announce: {error}");
+            log::debug!("[daemon] ignored interface discovery announce from {network_id}: {error}");
             return;
         }
     };
@@ -231,13 +257,22 @@ mod tests {
                 coding_rate: None,
                 modulation: None,
                 channel: None,
+                destination_cost: 23.5,
+                pr_cost: 15.8,
             },
-            stamp_value: 1,
+            stamp_value: 1.0,
             interval_secs: 300,
             encrypted: true,
         };
-        let payload = encode_discovery_candidate(&candidate, Some(&network_identity))
-            .expect("encrypted payload");
+        let outcome = encode_discovery_candidate(
+            &candidate,
+            Some(&network_identity),
+            &GrindOptions::default(),
+        )
+        .expect("encrypted payload");
+        let GrindOutcome::Found(payload) = outcome else {
+            panic!("grind without a deadline or cancel ended early");
+        };
         let decrypt_identity = network_identity.clone();
         let record = decode_announce(
             &payload,
@@ -245,7 +280,7 @@ mod tests {
             &[],
             1,
             1.0,
-            1,
+            1.0,
             Some(move |ciphertext: &[u8]| {
                 decrypt_with_identity(
                     &decrypt_identity,
@@ -289,14 +324,25 @@ mod tests {
                 coding_rate: None,
                 modulation: None,
                 channel: None,
+                destination_cost: 23.5,
+                pr_cost: 15.8,
             },
-            stamp_value: 1,
+            stamp_value: 1.0,
             interval_secs: 300,
             encrypted: true,
         };
-        assert_eq!(
-            encode_discovery_candidate(&candidate, None),
+        assert!(matches!(
+            encode_discovery_candidate(&candidate, None, &GrindOptions::default()),
             Err(DiscoveryAnnounceError::MissingNetworkIdentity)
-        );
+        ));
+    }
+
+    #[test]
+    fn discovery_publisher_guard_cancels_its_grinds_on_drop() {
+        let cancel = CancelToken::new();
+        let guard = CancelGrindOnDrop(cancel.clone());
+        assert!(!cancel.is_cancelled());
+        drop(guard);
+        assert!(cancel.is_cancelled());
     }
 }

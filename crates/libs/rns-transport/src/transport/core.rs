@@ -1,3 +1,6 @@
+use super::announce_emit::{
+    real_announce_grind, AnnounceEmitter, AnnounceGrind, ANNOUNCE_GRIND_PERMIT_WAIT,
+};
 use super::jobs::manage_transport;
 use super::*;
 
@@ -5,6 +8,21 @@ const TRANSPORT_EVENT_CHANNEL_CAPACITY: usize = 1024;
 
 impl Transport {
     pub fn new(config: TransportConfig) -> Self {
+        Self::with_announce_grind(config, real_announce_grind())
+    }
+
+    /// A transport whose announce stamps come from `grind`; tests inject one here.
+    pub(super) fn with_announce_grind(config: TransportConfig, grind: AnnounceGrind) -> Self {
+        Self::with_announce_grind_and_permit_wait(config, grind, ANNOUNCE_GRIND_PERMIT_WAIT)
+    }
+
+    /// A transport whose announce stamps come from `grind` and whose grinds wait at most
+    /// `grind_permit_wait` for the one grind permit.
+    pub(super) fn with_announce_grind_and_permit_wait(
+        config: TransportConfig,
+        grind: AnnounceGrind,
+        grind_permit_wait: Duration,
+    ) -> Self {
         let (announce_tx, _) = tokio::sync::broadcast::channel(TRANSPORT_EVENT_CHANNEL_CAPACITY);
         let (link_in_event_tx, _) =
             tokio::sync::broadcast::channel(TRANSPORT_EVENT_CHANNEL_CAPACITY);
@@ -43,15 +61,16 @@ impl Transport {
             store
         });
 
-        let transport_id =
-            if config.transport_enabled { Some(*config.identity.address_hash()) } else { None };
-        let path_requests = PathRequests::new(
+        let mut path_requests = PathRequests::new(
             config.name.as_str(),
-            transport_id,
+            *config.identity.address_hash(),
+            config.transport_enabled,
             announce_queue_len,
             announce_cap,
             path_request_timeout_secs,
         );
+        let policy = config.stamp_policy();
+        path_requests.set_required_stamp_cost(policy.enforces().then(|| policy.pr_cost()));
 
         let path_request_dest = create_path_request_destination().desc.address_hash;
         let tunnel_synthesize_dest = create_tunnel_synthesize_destination().desc.address_hash;
@@ -59,6 +78,8 @@ impl Transport {
 
         let cancel = CancellationToken::new();
         let name = config.name.clone();
+        let stamp_policy = config.stamp_policy().clone();
+        let storage_path = config.storage_path.clone();
         let handler = Arc::new(Mutex::new(TransportHandler {
             config,
             iface_manager: iface_manager.clone(),
@@ -71,9 +92,11 @@ impl Transport {
             single_in_destinations: HashMap::new(),
             single_in_destination_app_data: HashMap::new(),
             single_out_destinations: HashMap::new(),
+            remote_link_costs: HashMap::new(),
             blackholed_identities: HashMap::new(),
             announce_limits: AnnounceLimits::new(),
             packet_signal_cache: VecDeque::new(),
+            invalid_announces: Default::default(),
             network_identity: None,
             discovery_enabled: false,
             out_links: HashMap::new(),
@@ -81,6 +104,7 @@ impl Transport {
             packet_cache: Arc::new(Mutex::new(PacketCache::new())),
             inbound_queues,
             path_requests,
+            pending_stamped_path_requests: Arc::default(),
             announce_tx,
             link_in_event_tx: link_in_event_tx.clone(),
             received_data_tx: received_data_tx.clone(),
@@ -101,6 +125,15 @@ impl Transport {
             receipt_handler: None,
             resource_accept_hook: None,
         }));
+        let announce_emitter = Arc::new(AnnounceEmitter::new(
+            handler.clone(),
+            cancel.clone(),
+            name.clone(),
+            stamp_policy,
+            grind,
+            grind_permit_wait,
+            storage_path,
+        ));
 
         let manage_task = {
             let handler = handler.clone();
@@ -172,6 +205,9 @@ impl Transport {
             manage_task: std::sync::Mutex::new(Some(manage_task)),
             shared_instance: std::sync::Mutex::new(None),
             shared_instance_tasks: Arc::new(std::sync::Mutex::new(tokio::task::JoinSet::new())),
+            announce_emitter,
+            link_grinds: Default::default(),
+            discovery_worker: std::sync::Mutex::new(None),
         }
     }
 
@@ -342,56 +378,60 @@ impl Transport {
         SendPacketTrace::with_packet_hash(outcome, packet_hash, None, true, dispatch)
     }
 
-    #[deny(clippy::await_holding_invalid_type)]
-    pub async fn send_announce(
-        &self,
-        destination: &Arc<Mutex<SingleInputDestination>>,
-        app_data: Option<&[u8]>,
-    ) {
-        let packet = {
-            let mut destination = destination.lock().await;
-            log::trace!(
-                "[tp] announce_tx dst={} app_data_len={}",
-                destination.desc.address_hash,
-                app_data.map(|value| value.len()).unwrap_or(0)
-            );
-            match destination.announce(OsRng, app_data) {
-                Ok(packet) => packet,
-                Err(error) => {
-                    log::warn!(
-                        "[tp] announce not sent: packet build failed dst={} error={:?}",
-                        destination.desc.address_hash.short(),
-                        error
-                    );
-                    return;
-                }
-            }
-        };
-        self.send_packet(packet).await;
-    }
-
-    /// Builds and sends an announce for `destination`, returning the build error instead of
-    /// logging it. `Ok(())` means the packet was built and handed to the transport, not
-    /// that an interface accepted it.
+    /// Builds and sends an announce for `destination`, returning the failure instead of
+    /// logging it. `Ok(())` means the announce was handed to the transport, possibly
+    /// deferred, not that an interface accepted it.
+    ///
+    /// When the transport's [`StampPolicy::emits`], the destination's stamping is turned on
+    /// and its target value raised to the policy's, and an announce without a stamp waits
+    /// for the transport to grind one, off the async workers and one grind at a time.
+    /// One grind runs at a time across all destinations, in no guaranteed order, so a
+    /// first announce can wait behind the grinds of other destinations, each about 2^25
+    /// hashes at the default value on the policy's worker threads. With a
+    /// [`TransportConfig::set_storage_path`] root, a ground stamp is written to
+    /// `<root>/stamps/<hex>.dstamp` and loaded from there before the next grind; without
+    /// one, stamps stay in memory and every start grinds again.
+    /// A grind waits at most 300 s for its turn; when the grinds ahead of it take longer,
+    /// it is not started and the waiting announce fails.
+    /// Dropping the future does not cancel the announce, which is still sent, nor a
+    /// pending grind, whose stamp is still set on the destination.
+    /// The destination need not be registered.
+    /// Raising the target value drops a stamp the caller set below the policy's value, and
+    /// a new one is ground; at the default policy value of 25, the floor, nothing is
+    /// dropped. Of several announces waiting on one grind only the latest is sent, and the
+    /// others return `Ok(())`. A grind that ends without a stamp is not retried: the
+    /// waiting announce fails, and the next announce starts a new grind. Under a policy
+    /// that does not emit nothing is ground.
+    ///
+    /// An announce built in the same second as the destination's last announce or path
+    /// response is deferred by 2.5 s and returns `Ok(())`; a deferred announce that later
+    /// fails is logged (`RNS/Destination.py:299-311`).
+    ///
+    /// # Errors
+    ///
+    /// [`RnsError::AnnounceThrottled`] while an announce of the destination is already
+    /// deferred; [`RnsError::StampUnavailable`] when the grind ended without a stamp or
+    /// never got its turn, the transport stopped before the announce's result arrived,
+    /// or the destination stamps without a stamp under a policy that does not emit;
+    /// [`RnsError::AnnounceTooLarge`] when the packet would not fit.
+    /// A stop that lands after the announce was handed over may leave it sent. An
+    /// announce issued after the stop is refused with nothing spawned or sent.
     #[deny(clippy::await_holding_invalid_type)]
     pub async fn try_send_announce(
         &self,
         destination: &Arc<Mutex<SingleInputDestination>>,
         app_data: Option<&[u8]>,
     ) -> Result<(), RnsError> {
-        let packet = {
-            let mut destination = destination.lock().await;
-            log::trace!(
-                "[tp] announce_tx dst={} app_data_len={}",
-                destination.desc.address_hash,
-                app_data.map(|value| value.len()).unwrap_or(0)
-            );
-            destination.announce(OsRng, app_data)?
-        };
-        self.send_packet(packet).await;
-        Ok(())
+        self.announce_emitter.announce(destination, app_data).await
     }
 
+    /// Sets the app data the destination's path responses and shared-instance
+    /// re-announces carry, or clears it with `None`. It is stored as given, as Python's
+    /// `Destination.set_default_app_data` does (`RNS/Destination.py:794-802`): the
+    /// announce size budget depends on the ratchet and stamp state when the announce is
+    /// built, so it is checked then. App data past it fails that build with
+    /// [`RnsError::AnnounceTooLarge`]; a local path response that fails is not sent and
+    /// is logged at warn.
     pub async fn set_destination_announce_app_data(
         &self,
         destination: &Arc<Mutex<SingleInputDestination>>,
@@ -454,3 +494,4 @@ impl Transport {
 
 include!("core_parts/stop_interface.rs");
 include!("core_parts/interface_events.rs");
+include!("core_parts/announce_send.rs");

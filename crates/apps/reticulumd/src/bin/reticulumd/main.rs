@@ -2,6 +2,7 @@
 
 mod announce_ingest;
 mod announce_persistence;
+mod announce_send;
 mod announce_worker;
 mod bootstrap;
 mod bridge;
@@ -20,6 +21,8 @@ mod receipt_events;
 mod receipt_worker;
 mod rpc_loop;
 mod tcp_client_path_table;
+#[cfg(test)]
+mod test_log;
 #[cfg(test)]
 mod tests;
 #[cfg(feature = "zmq-pipeline-rpc")]

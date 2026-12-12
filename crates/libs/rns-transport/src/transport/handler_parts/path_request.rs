@@ -19,4 +19,23 @@ impl TransportHandler {
         }
         dispatch
     }
+
+    /// Broadcasts a generated path request for `destination`, on `on_iface` alone when
+    /// given, and records it once an interface took it.
+    pub(super) async fn dispatch_path_request(
+        &mut self,
+        destination: &AddressHash,
+        on_iface: Option<AddressHash>,
+        packet: Packet,
+    ) {
+        let trace = self
+            .send_recursive_path_request_with_modes(
+                TxMessage { tx_type: TxMessageType::Broadcast(on_iface), packet },
+                None,
+            )
+            .await;
+        if trace.sent_ifaces > 0 || trace.queued_ifaces > 0 {
+            self.path_requests.record_outgoing_request(destination);
+        }
+    }
 }

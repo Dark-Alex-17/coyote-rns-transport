@@ -74,6 +74,7 @@ impl Link {
             channel_window_flexibility: CHANNEL_WINDOW_FLEXIBILITY,
             channel_fast_rate_rounds: 0,
             channel_medium_rate_rounds: 0,
+            stamp: LinkStampState::default(),
             event_tx,
         };
 

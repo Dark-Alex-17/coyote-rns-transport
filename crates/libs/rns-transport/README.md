@@ -76,11 +76,15 @@ their own are in the [Patch list](#patch-list)):
   `get_interface_stats` RPC.
 - [Driving rnsd's path table](#driving-rnsds-path-table): `path_table`,
   `next_hop_interface_name`, `drop_path`, `drop_all_via`,
-  `first_hop_timeout`, `drop_path_settled` and `PathRow` in
+  `first_hop_timeout`, `drop_path_settled`, `PathRow` and `PathState` in
   `rns_transport::transport::shared_instance_rpc`, the client side of the
   path requests rnsd serves rnpath; in-process, `Transport::path_interface`
   and `PathIface` in `rns_transport::transport`, the interface one path
   rests on with its display name and learn time.
+- [Reading rnsd's announce rate table](#reading-rnsds-announce-rate-table):
+  `rate_table`, `blocked_until`, `RateEntry` and `RpcError::NotServed` in
+  `rns_transport::transport::shared_instance_rpc`, the client side of the
+  `rate_table` request rnpath reads.
 
 The [Patch list](#patch-list) is the per-release summary of what each release
 changed and why, with `docs/fork/PATCHSET.md` as the per-file, per-commit
@@ -111,7 +115,7 @@ the fork. The licence is upstream's, see [Licence](#licence).
 
 ```toml
 [dependencies]
-coyote-rns-transport = "0.18.5"
+coyote-rns-transport = "0.19.0"
 ```
 
 ```rust
@@ -167,6 +171,15 @@ oversize one is rejected there, which the requester sees as
 `ResourceEventKind::OutboundRejected` and as `RequestError::Rejected` on its
 receipt. Once an accepted request Resource is assembled the same handler
 runs, with the request id recomputed from the assembled bytes.
+
+`InboundRequest::requested_at` is the requester's timestamp, read from any
+msgpack integer or float, so a request Reticulum-Go stamps with an integer
+is answered like one Python stamps with `time.time()`. A request whose
+timestamp is not a number is dropped with a debug log (see Known
+divergences). No request-age window applies, as in Python, which has none:
+Reticulum-Go drops a request stamped more than 300 s in the past or more
+than 60 s in the future (its `pkg/link/constants.go:63`, `:67`), and this
+crate answers it.
 
 `set_max_response_size`, `clear_max_response_size` and `max_response_size`
 on the destination bound the size of a response it sends; with no limit set
@@ -599,6 +612,19 @@ hook runs inside the inbound packet path with the link locked, so it must
 return promptly and must not call back into the transport. A later call
 replaces it; without one every plain advertisement is accepted, which is
 not Python's default (see Known divergences).
+
+A resource's hashmap travels in segments of 74 map hashes, Python's fixed
+`HASHMAP_MAX_LEN` (RNS 1.6.2 `RNS/Resource.py:1279-1280`), whenever every
+stride-74 hashmap update for the resource fits the link MTU: the largest
+carries `min(parts, 74)` hashes, 403 bytes on the wire for a full 74, and on
+a 300-byte link a resource of up to 46 parts qualifies. A sender whose first
+segment exceeds the link MDU in an advertisement advertises an empty hashmap
+and serves it on the receiver's `0xFE` request (`RNS/Resource.py:1373-1379`).
+Where the largest stride-74 update does not fit, such as a larger resource on
+a LoRa interface, Python cannot send that update (`RNS/Packet.py:245`), so
+the resource cannot cross the link to or from Python; Rust peers there cut
+the hashmap at the stride the link MDU leaves room for and still complete
+(see Known divergences).
 
 ## Attaching to a shared instance
 
@@ -1063,7 +1089,13 @@ for iface in stats.interfaces.iter().filter(|iface| iface.kind == "AutoInterface
 top-level map as `raw: rmpv::Value`; each `InterfaceStat` reads `name`,
 `short_name`, `kind` (Python's `type`), `online` (Python's `status`),
 `peers` and `clients` as `Option<u64>` (`None` for an absent or nil key),
-`rxb`, `txb`, and its own map as `raw`. `RpcEndpoint`, `RpcError`,
+`rxb`, `txb`, and its own map as `raw`. The keys RNS 1.6.2 adds for the
+tunnel an interface carries (RNS 1.6.2 `RNS/Reticulum.py:1933-1947`) read
+the same way, `None` when absent or nil: `tunnel_id` as bytes,
+`remote_transport_id` as an `AddressHash`, `rem_impl` as a `String`,
+`rem_vers` as `Vec<u64>`, `rem_is_tn` as `bool`, and `rem_dst_cost` and
+`rem_pr_cost` as `f64`. A wrong type, or a `remote_transport_id` that is
+not a 16-byte bin, is `RpcError::Decode`. `RpcEndpoint`, `RpcError`,
 `InterfaceStats` and `InterfaceStat` are `#[non_exhaustive]`: match the
 enums with a wildcard arm and destructure the structs with `..`. The call
 takes one fresh connection and runs connect, handshake, request and reply
@@ -1075,7 +1107,8 @@ included (except the failure notice to a server that has already hung up,
 which stays `Authentication`), `Decode` an unexpected reply shape,
 `UnsupportedDigest` a challenge digest outside the stdlib's allowed set,
 `InvalidKeyMaterial` a key that cannot be parsed or derived, and `Timeout`
-the budget running out.
+the budget running out. `NotServed` comes only from `rate_table` and
+`blocked_until`, described with them below.
 
 `RpcError::io_kind()` returns the `std::io::ErrorKind` behind `Io` and
 `Connect` (`None` for every other variant), and the kinds worth a retry
@@ -1197,6 +1230,17 @@ and `drop_all_via` send when attached to a shared instance
 (`RNS/Utilities/rnpath.py:255`, `:406`, `:427`). Each call is one fresh
 connection under the caller's timeout, with the same `RpcEndpoint`,
 `RpcKey` and `RpcError` as `interface_stats` above.
+
+A `PathRow` reads the six keys every rnsd sends, `hash`, `timestamp`,
+`via`, `hops`, `expires` and `interface`, and the five RNS 1.6.2 adds
+(RNS 1.6.2 `RNS/Reticulum.py:2051-2057`), each `None` when absent or nil:
+`value`, `used` and `lr_cost` as `f64`, `interface_hash` as bytes, and
+`state` as the `#[non_exhaustive]` `PathState` (`Unknown`, `Unresponsive`,
+`Responsive` for Python's 0, 1 and 2). A state number outside those three
+reads `None`, is logged at warn with the destination hash, and stays in
+`raw`. A wrong type is `RpcError::Decode`. `interface_hash` equals the
+`hash` key in the `raw` map of the `InterfaceStat` for the row's
+`interface`.
 
 The problem they solve is roaming. A laptop that moves from the LAN to a
 phone's hotspot leaves rnsd holding a 1-hop row for its correspondent over
@@ -1382,13 +1426,486 @@ the record to the `path_table` row including `learned_at` against
 `timestamp_secs`, and drives the `#[non_exhaustive]` compile failures
 through rustc.
 
+## Reading rnsd's announce rate table
+
+`rate_table` and `blocked_until` in
+`rns_transport::transport::shared_instance_rpc` are the client side of the
+`{"get": "rate_table"}` request `Reticulum.get_rate_table` sends (RNS 1.6.2
+`RNS/Reticulum.py:2062-2071`), which `rpc_loop` serves (RNS 1.6.2
+`RNS/Reticulum.py:1599`, 1.5.2 `:1288`) and rnpath reads
+(RNS 1.6.2 `RNS/Utilities/rnpath.py:336`). Each call is one fresh
+connection under the caller's timeout, with the same `RpcEndpoint`,
+`RpcKey` and `RpcError` as `interface_stats` above.
+
+`rate_table` returns one `#[non_exhaustive]` `RateEntry` per destination
+whose announces rnsd rate checked: `hash` as an `AddressHash`, `last`,
+`blocked_until` and `timestamps` as Unix seconds in `f64`,
+`rate_violations` as `u64`, and the whole map as `raw` (RNS 1.6.2
+`RNS/Storage.py:157-165`, `RNS/Reticulum.py:2073-2080`). All five keys are
+required and read the same from RNS 1.5.2, where a never-blocked
+`blocked_until` is the int `0` rather than `0.0`
+(`RNS/Transport.py:2306`); an extra key stays in `raw`, and a missing key,
+a wrong type or an entry that is not a map is `RpcError::Decode`. rnsd
+checks only announces received on an interface with an
+`announce_rate_target`, never a path response (RNS 1.6.2
+`RNS/Transport.py:2703-2708`), so a destination heard only from a
+shared-instance client has no entry. `blocked_until(destination)` is
+`Some(t)` while that destination's `blocked_until` is later than this
+host's clock, the test rnpath applies (RNS 1.6.2
+`RNS/Utilities/rnpath.py:391`), and `None` with no entry, a `0` or a time
+already past.
+
+An rnsd that does not serve the call returns `RpcError::NotServed`; read
+it as unknown, which means not blocked. That is a server that closed the
+connection before a single reply byte, as `rpc_loop` does for a `get` it
+does not know (RNS 1.6.2 `RNS/Reticulum.py:1668`, 1.5.2 `:1331`), or one
+that answered with anything but an array, such as nil or `False`. Python
+has served `rate_table` since RNS 0.3.6 (upstream commit d66c31b4,
+2022-05-14, "Added announce rate information to rnpath utility"), so in
+practice this is an older rnsd or a shared-instance server that is not
+Python's; an RNS 1.6.2 rnsd whose handler raised and a server that
+departed mid-call close the same way. `NotServed` is not transient
+(`RpcError::is_transient()` is false): a server without the call answers
+the same way every time, so a caller that wants certainty against a
+departing server repeats the call once. The
+not-blocked reading is advisory and must not gate a security decision: the
+server, or anything on the TCP path to it, can force `NotServed`. Only
+these two calls return it; every other call keeps reading that close as
+`Io` (`UnexpectedEof`) and an unexpected reply as `Decode`. Connect,
+authentication, framing, io and timeout failures keep their usual
+variants. Pinned by `src/transport/shared_instance_rpc/tests/rate_table.rs`
+against replies captured from real rnsd 1.6.2 and 1.5.2 with
+`tools/scripts/capture_rnsd_rpc_replies.py`, each holding one blocked and
+one unblocked destination.
+
+## Interface discovery
+
+`Transport::start_interface_discovery(options)` stores the interface
+discovery announces the transport accepts, the receive side of Python's
+`Transport.discover_interfaces` (`RNS/Transport.py:755-757`) and
+`InterfaceAnnounceHandler` (`RNS/Discovery.py:259-479`); the cites in this
+section resolve against RNS 1.6.2, commit `88bbf939`. By default nothing is
+connected to: the records are for the application to read, with
+`InterfaceDiscoveryStore::list` and the auto-connect planners in
+`discovery::lifecycle`. Auto-connect is opt-in and off by default; see
+[Auto-connect](#auto-connect) below. The options and errors live in
+`rns_transport::discovery::worker`: start with
+`DiscoveryClientOptions::default()`, adjust it with the builder methods
+below, and pass it to `start_interface_discovery`.
+
+The worker reads the transport's announce stream and handles one announce
+at a time. It keeps an announce of `rnstransport.discovery.interface` that
+is not a path response (`RNS/Discovery.py:264`, `RNS/Transport.py:2904-2906`),
+came from at most `PATHFINDER_M - 1` hops (`RNS/Discovery.py:297`), came
+from an allowed source, and carries a discovery stamp at the required value
+over the unexpanded workblock or the 20-round one older announcers use
+(`RNS/Discovery.py:328-338`). Each one is written to
+`<root>/discovery/interfaces/<discovery hash>` (`RNS/Discovery.py:520`) as
+`InterfaceDiscoveryStore::observe` does. A dropped announce is logged at
+debug with the short source hash and the reason; a record the store refuses
+as invalid (`io::ErrorKind::InvalidData`, such as a type that is not
+discoverable) is logged at debug, and any other store failure at warn.
+
+`DiscoveryClientOptions`:
+
+- `with_required_value`: the stamp value an announce must reach, default 16
+  (`InterfaceAnnouncer.DEFAULT_STAMP_VALUE`, `RNS/Discovery.py:77`). 0, NaN
+  and infinities map to 16, as Python maps 0 (`RNS/Discovery.py:506`).
+- `with_sources`: the network identity hashes allowed to publish; empty, the
+  default, allows any (`interface_discovery_sources`,
+  `RNS/Discovery.py:284-285`).
+- `with_storage_path`: the Reticulum storage root, with the meaning of
+  `TransportConfig::set_storage_path`; without it the transport's root is
+  used, and with neither the start fails with `NoStoragePath`. The start
+  creates `<root>/discovery/interfaces` (`RNS/Discovery.py:521`) and fails
+  with `Storage` if it cannot.
+- `with_autoconnect_discovered_interfaces`: how many discovered backbones to
+  auto-connect; 0, the default, leaves auto-connect off
+  (`autoconnect_discovered_interfaces`, `RNS/Reticulum.py:292`, `:747-749`).
+- `with_caps_disabled`: lifts the cap of 12 and the warning above 6 on that
+  maximum (`autoconnect_discovered_interfaces_disable_caps`,
+  `RNS/Reticulum.py:743-768`).
+- `with_shared_instance_rpc`: the RPC listener of the shared instance this
+  transport is attached to. At the start the worker sends it the
+  `wants_destination_type("rnstransport.discovery.interface")` registration
+  Python sends (`RNS/Discovery.py:524`, `RNS/Reticulum.py:2409-2422`), so a
+  shared instance that only passes required destination types
+  (`RNS/Transport.py:2124-2130`) passes discovery announces on to this
+  client. A failed call is logged at debug and discovery runs on, as in
+  Python. `shared_instance_rpc::wants_destination_type` makes the same call
+  on its own.
+
+Records are keyed by transport id and name, so with no sources any sender
+that pays the stamp can overwrite a stored record, as in Python 1.6.2. An
+application on an exposed network, and above all one that auto-connects,
+should set `with_sources` to the network identities it trusts.
+
+An encrypted announce (`RNS/Discovery.py:313-317`) is decrypted with the
+transport's network identity (`Transport::set_network_identity`), read when
+the announce arrives, so one set after the start applies to later
+announces. Without a network identity an encrypted announce is dropped.
+
+One worker runs at a time. A second start returns
+`DiscoveryStartError::AlreadyRunning` and the running worker keeps its
+options; to change them, call `stop_interface_discovery` and start again.
+`stop_interface_discovery` cancels the worker, waits up to 5 s for it, an
+announce being written included, and returns whether one was started.
+`Transport::stop` does the same within its budget, and a start afterwards
+returns `TransportStopped`. Dropping the transport cancels the worker,
+which ends at its next announce wait. A worker that panics is logged at
+warn by the next start or stop; it does not stop the transport.
+
+### Auto-connect
+
+With `with_autoconnect_discovered_interfaces(n)` and `n` above 0, the worker
+connects to the `BackboneInterface`s it discovers, as Python's
+`InterfaceDiscovery` does (`RNS/Discovery.py:804-904`): once over the stored
+records at the start, once for each record it stores, and from a monitor
+every 5 s that fills free slots while more than a quarter are free. A record
+qualifies when it comes from a transport node running RNS 1.6.1 or later
+(`RNS/Discovery.py:793-802`), announces stamp costs no higher than this
+transport's stamp policy grinds to (`:815-826`), and names an endpoint not
+already connected. Yggdrasil and onion addresses, `127.0.0.1` and `0.0.0.0`
+are never dialled (`:838-848`). Only those two IP literals are refused, so a
+record can still point the transport at `localhost`, other loopback addresses
+or LAN addresses, as in Python 1.6.2 (`RNS/Discovery.py:1006-1009`); with
+auto-connect on, set `with_sources` to the network identities you trust.
+Each connection is a `TcpClient` with the
+backbone socket tuning and the IFAC the record published, registered under
+the record's name, or `name (2)`, `name (3)` and so on when that is taken
+(`:783-791`).
+
+An auto-connected interface that stays offline for 12 s is stopped with
+`Transport::stop_interface` (`DETACH_THRESHOLD`, `RNS/Discovery.py:487`,
+`:712-716`); how long ago its record was heard plays no part. One stopped
+by the application is no longer monitored. Stopping the worker stops every
+interface it auto-connected; if the worker panics or outruns the stop
+budget, they stay until the transport stops.
+
+## Stamp policy
+
+`rns_transport::stamp::StampPolicy` holds the stamp settings of Python
+`Transport` at RNS 1.6.2: which stamps a transport emits, which it requires,
+and the costs it uses. Set it with `TransportConfig::set_stamp_policy` and read
+it back with `TransportConfig::stamp_policy`. In this release the policy
+governs received announces, the transport's own announces (see Emitted
+announces below), path requests (see Path requests below) and link requests
+(see Link requests below).
+
+The `RNS/<file>.py:line` cites in this section resolve against the Python
+Reticulum repository at RNS 1.6.2, commit `88bbf939`.
+`StampPolicy::python_1_6_2()` returns Python's defaults:
+
+- `enforces()` and `enforces_link_requests()` are true
+  (`Transport.STAMPS_ENFORCED` and `LR_STAMPS_ENFORCED`, `RNS/Transport.py:192-193`).
+- `emits()` is true (`STAMP_DESTINATIONS`, `STAMP_PRS` and `STAMP_LRS`,
+  `RNS/Transport.py:194-196`).
+- `destination_cost()` 23.5, `destination_value()` 25.0, `pr_cost()` 15.8,
+  `pr_value()` 15.8 and `default_link_cost()` 12.5 (`RNS/Transport.py:200-204`).
+- `link_stamp_timeout()` and `pr_stamp_timeout()` 15 seconds
+  (`RNS/Transport.py:205-206`).
+- `max_workers()` is one grind worker per available CPU, clamped to 1 through
+  `MAX_WORKERS`, the same as `GrindOptions`.
+
+`StampPolicy::disabled()` emits no stamps and requires none; its costs keep the
+values above. `.enforce(false)` is the compatibility toggle: it stops requiring
+stamps on received announces, path requests and link requests, and leaves the
+emit flags as they were. `emits()` stamps announces, path requests and link
+requests.
+`with_enforce_link_requests` and `with_emit` change one flag each.
+
+The cost setters validate when the policy is built. `with_destination_cost`,
+`with_destination_value`, `with_pr_cost` and `with_pr_value` return
+`Err(StampPolicyError::InvalidCost { setting, value })`, where `setting` is
+the `StampCostSetting` the value was given to, for NaN, infinite, negative and
+above-100 values (`STAMP_COST_CAP`, `RNS/Transport.py:198`) rather than
+clamping them the way Python's `[stamps]` config does
+(`RNS/Reticulum.py:555`), so a mistyped cost is never advertised as the cap.
+`with_default_link_cost` clamps a finite cost to 0 through 40
+(`LINK_COST_CAP`, `RNS/Transport.py:199`) as `Destination.set_link_cost`
+does (`RNS/Destination.py:423`), and rejects NaN and infinities with
+`StampPolicyError::InvalidLinkCost`. The stamp timeout setters raise anything
+shorter than 20 ms to 20 ms (`RNS/Reticulum.py:575`, `:579`).
+
+### Received announces
+
+Every announce a transport receives is validated with
+`DestinationAnnounce::validate_with_cost` at the policy's `destination_cost()`
+(`RNS/Identity.py:840-879`). The signature covers the whole app data,
+including any stamp block. When the app data ends in a known-format block
+(`0xC1`, a flags byte, the 14-byte stamp, then the announced link cost as a
+fraction byte and an integer byte) and the stamp is valid at that cost, the
+18 bytes are removed from the app data the announce event carries, and the
+announced link cost is kept for the destination; otherwise the app data is
+left exactly as signed. This holds with every policy, `disabled()` included.
+`AnnounceInfo::stamp_value` carries the stamp's value whether or not it meets
+the cost, `AnnounceInfo::link_cost` the link cost of a valid stamp, and
+`AnnounceInfo::stamp_status()` sums both up.
+`DestinationAnnounce::validate_with_cost(packet, Option<f64>)` takes the
+required cost, `None` meaning `stamp::DESTINATION_COST` (23.5), which is what
+`DestinationAnnounce::validate` uses. At `0.0` it accepts any known-format
+block; a NaN, negative or above-`STAMP_COST_CAP` cost is refused with
+`RnsError::InvalidArgument`. A block with the reserved extended bit (the high
+bit of its last byte) set, or announcing a link cost above `STAMP_COST_CAP`,
+is not a known format: the announce counts as unstamped and is dropped when
+the policy enforces. When a valid block is the whole app data, the stripped
+app data is an empty slice, where Python hands on `None`.
+
+When the policy `enforces()`, an announce with no known-format block or with a
+stamp below `destination_cost()` is dropped before it reaches the path table
+(`RNS/Identity.py:891-897`), with a debug log naming the destination and the
+reason. Before the queue the stamp check runs ahead of the ingress announce
+limiter, in Python's order, so a stamp drop neither counts toward the
+interface's ingress burst nor records a protocol violation against it. A
+cached path announce restored by
+`restore_reticulum_path_table` is never dropped for its stamp, even when it
+was cached under a policy that did not enforce stamps, as Python restores its
+path table without validating announces again (`RNS/Transport.py:579-600`).
+Restore validates the announce at the default stamp cost only to read its
+destination.
+
+`Transport::remote_link_cost` returns the link cost a destination's latest
+accepted announce carried with a valid stamp, like `Identity.recall_link_cost`
+(`RNS/Identity.py:202-211`). An accepted announce without a valid stamp clears
+it, as `Identity.remember` does (`RNS/Identity.py:109-124`), and so does
+`Transport::deregister_destination`. An announce records or clears its cost
+only after its signature, blackhole and identity-drift checks pass, and only
+when its path is accepted or the destination already has a path or a
+registered output destination: a path response or a refused path refresh for
+a known destination records, and a refused announce for an unknown
+destination inserts nothing. Python persists the cost with its known
+destinations; here it is kept in memory only, so after a restart it is `None`
+until the destination announces again. Otherwise one rule decides how long the
+cost is kept: while the destination has a path or a registered output
+destination. An announce whose path is accepted registers the output
+destination. Every site
+that removes a path or sweeps the costs applies that rule: `expire_path`,
+`expire_paths_via`, `expire_paths_for_identity` (run by
+`set_identity_blackholed`), `handle_link_table_cleanup`, `handle_check_links`,
+the path table clear on a shared-instance disconnect and the periodic
+`handle_cleanup`. Each keeps the cost of an announced destination and forgets
+only a cost whose destination has neither left. Only
+`deregister_destination` removes the output destination an accepted announce
+registered, so the cost of an announced destination lasts until
+`deregister_destination` unless a later announce clears it, and the costs held
+never outnumber the destinations with a path or an output destination. That
+bound is only relative: the path table and the output destinations have no cap
+of their own, so the costs grow with them. The cost is the
+announced one, anywhere in `0.0..=100.0` (`STAMP_COST_CAP`); a caller grinding
+a link request stamp for the destination clamps it to `LINK_COST_CAP` first.
+
+`TransportConfig::set_storage_path` takes the Reticulum storage root, the
+directory Python calls `storage`. A destination's announce stamp is loaded
+from `<root>/stamps/<hex>.dstamp` before a grind and written there after one,
+in the file format of Python 1.6.2 (`RNS/Stamps.py:961-1023`, at RNS 1.6.2,
+commit `88bbf939`), so a Python instance sharing the root finds it; with no
+root set stamps stay in memory, and an application that wants them kept
+persists them itself through `SingleInputDestination::stamp()` and
+`set_stamp()`. A file whose `v` is not 1 (integer 1 and float 1.0 are both
+version 1), that holds a stamp that is not 14 bytes or one below the
+destination's target value, or that is unreadable is logged and a new stamp
+is ground. The new stamp is written over such a file; a directory at the
+stamp path is not replaced, the write fails with a warning and the stamp is
+kept in memory only. Unreadable covers a path that is not a regular file,
+a file over the 1024-byte size cap, bytes that are not exactly one msgpack
+map, a missing stamp or one that is not msgpack bin, and an I/O error. The root
+argument of
+`Transport::persist_data`, `restore_packet_hashlist` and
+`restore_reticulum_path_table`, and the directory of
+`TransportConfig::set_ratchet_store_path`, are independent of the storage
+root and never derived from it; pass the same root to `persist_data` for a
+layout shared with Python.
+
+`StampPolicy::default()` is `python_1_6_2()`, except in this crate's unit
+tests and in builds with the `test-harness-legacy-stamps` feature, where it is
+`disabled()`.
+
+> **Warning: the `test-harness-legacy-stamps` cargo feature is for test
+> harnesses only.** It makes `StampPolicy::default()` return `disabled()`, so
+> any dependent that enables it turns stamp emission and enforcement off for
+> every transport in that build that does not set a policy explicitly. Enable
+> it only under `[dev-dependencies]`. Even there it is active in any build of
+> that package that compiles dev targets (tests, examples, benches; for
+> example `cargo build --release --example ...`), and a
+> `cargo test --workspace` run unifies it into this library for every package
+> of that run. Tests that exercise stamps must therefore construct
+> `StampPolicy::python_1_6_2()` or another explicit policy and never rely on
+> `StampPolicy::default()`.
+
+### Emitted announces
+
+`SingleInputDestination::set_emit_stamp(true)` makes the destination's
+announces and path responses end their app data with the same 18-byte block,
+signed with the rest (`RNS/Destination.py:366-375`). The stamp comes from
+`set_stamp`, which refuses a stamp below `target_value()` for
+`stamp_material()` (`RNS/Destination.py:399-415`); the announced link cost is
+`link_cost()`, set with `set_link_cost` (`RNS/Destination.py:417-435`). With
+emit on and no stamp, building an announce fails with
+`RnsError::StampUnavailable`. Emit is off on a new destination, and the
+announce bytes are then the same as before.
+
+A transport whose policy `emits()`, `python_1_6_2()` and so
+`StampPolicy::default()` included, turns emit on and raises `target_value()`
+to the policy's `destination_value()` when that is higher, on
+`register_destination`, `add_destination`, `send_announce` and
+`try_send_announce`. It never turns emit off or lowers the value, so a stamp
+the application set and enabled under a policy that does not emit is still
+announced; under such a policy nothing is ground, and a destination set to
+stamp without a stamp fails with `StampUnavailable`. Raising the value drops
+a stamp the application set below the policy's value, and a new one is
+ground; at the default policy value of 25, the floor, nothing is dropped.
+Registering starts grinding a missing stamp in the background, on the
+blocking thread pool and never on an async worker, one destination at a time
+with `max_workers()` threads. One grind runs at a time across all
+destinations, in no guaranteed order, so the first announce of a destination
+can wait behind the grinds of other destinations, each about 2^25 hashes at
+the default value, and without a storage root holding a usable stamp file
+this repeats on every start.
+A grind waits at most 300 s for the grinds ahead of it; past that it is not
+started, a warning is logged and the waiting announce fails with
+`StampUnavailable`.
+Registering an address again while its grind runs joins that grind instead
+of starting another; the new handle takes the stamp when one of its announces
+waits on that grind, and otherwise grinds anew on its first announce. The
+grind ends with the stamp set, cancelled by
+`Transport::stop` or dropping the transport, or without a stamp when the
+grind or its task fails, it returns a stamp of the wrong length, or the stamp
+no longer reaches a target value changed meanwhile, or when it waited 300 s
+for its turn. A grind that ends without
+a stamp is not retried: the destination announces nothing until a later
+`send_announce`, `try_send_announce` or shared-instance announce starts a new
+one. Deregistering a destination does not cancel its grind. `send_announce`
+and `try_send_announce` wait for that grind, starting one for a destination
+that is not registered, and so do the shared-instance client's registration
+announce and `announce_destinations_to_shared_instance`. A caller that drops
+the future does not cancel the announce, with or without a grind: the
+announce is still sent, and a pending grind still sets its stamp on the
+destination. Of several announces waiting on one
+grind only the latest is sent, and the others return `Ok(())`.
+`try_send_announce` returns `StampUnavailable` when the grind ended without a
+stamp or the transport stopped before its result arrived. The first announce
+of a destination
+therefore waits for its grind. Two transports of this crate at their defaults,
+and enforcing
+Python 1.6.2 peers, hear each other's announces. To keep the unstamped 0.18.5
+bytes, use `StampPolicy::python_1_6_2().with_emit(false)`, which still
+enforces received stamps, or `StampPolicy::disabled()`, which turns off both;
+a valid stamp block is still stripped from received app data under every
+policy.
+
+`send_announce` and `try_send_announce` apply Python's same-second throttle
+(`RNS/Destination.py:299-311`) to announces that are not path responses,
+under every policy: an announce they are asked for in the same whole second
+as the destination's last announce or path response is deferred by 2.5 s,
+and `try_send_announce` returns `Ok(())`; another while one is deferred is
+dropped, `try_send_announce` returns `RnsError::AnnounceThrottled` and
+`send_announce` logs it at debug. A deferred announce that later fails is
+logged, at debug for `StampUnavailable` and `AnnounceThrottled` and at warn
+otherwise. Path responses are never throttled but count as the destination's
+last announce. An announce built directly with
+`SingleInputDestination::announce` is not throttled (see Known divergences).
+
+`link_cost` belongs to the destination and is not seeded from the transport's
+`StampPolicy`. Every announce, emit on or off,
+is refused with `RnsError::AnnounceTooLarge` when it would exceed 500 bytes
+once a relay inserts its 16-byte transport id, Python's own rule
+(`RNS/Packet.py:240-243`). A path request the transport answers for a local
+destination whose announce cannot be built, as before its stamp is ground, is
+left unanswered and logged, at debug for `StampUnavailable` and at warn for any
+other error. The shared-instance emitters log a missing stamp at debug too.
+
+### Path requests
+
+A received path request is taken only at 32, 48 or 64 bytes, the lengths
+Python 1.6.2 parses (`RNS/Transport.py:2172-2232`), and dropped at any other
+length whatever the stamp policy; under a policy that
+`enforces()`, one without a stamp valid at `pr_cost()` for its destination
+and tag is dropped. Every path request the transport writes carries its
+identity hash after the destination. The request is HEADER_1, so it carries
+no transport id on the wire; only a HEADER_2 packet serializes one
+(`RNS/Transport.py:3919-3945`).
+
+Under a policy that `emits()`, the transport sends the 64-byte stamped
+request: `stamp::PathRequestStampExt` over a stamp ground at `pr_value()`
+for the destination and a fresh tag, on the blocking thread pool with
+`max_workers()` threads and no transport lock held
+(`RNS/Transport.py:4234-4265`). `Transport::request_path` does not grind:
+like the re-requests the transport makes itself, for an expired path or a
+pending link that never activated, it queues the request with its tag for
+the `stamped-path-requests` worker, which grinds one request at a time as
+Python's single stamper does (`RNS/Transport.py:1550-1561`) and sends it
+once ground. The call returns at once with a `TxDispatchTrace` whose only
+count is `matched_ifaces`, the interfaces the request would go out on, so a
+caller can still tell an unknown `on_iface` from a known one, and a request
+that matches no interface is not queued; a
+caller sees the request through the path it brings, as
+`Transport::await_path` does, whose deadline is taken before the request.
+The queue holds at most 64 requests, one per destination and scope: every
+unscoped request for a destination shares one entry, and one scoped to an
+interface has its own, as Python keys its queue (`RNS/Transport.py:1542`).
+A request starts
+its cooldown when the queue accepts it, as Python records the request before
+it queues it (`RNS/Transport.py:3933-3934`), and the worker's send does not
+record it again; a duplicate or a request that finds the queue full leaves
+the cooldown alone. A grind that runs past `pr_stamp_timeout()` or fails
+sends nothing and logs a warning naming the destination, as Python cancels
+the emission
+(`RNS/Transport.py:4254-4258`); one cancelled by `Transport::stop` sends
+nothing and logs at debug, and a stamp found after the stop is not sent.
+At the default `pr_value()` of 15.8 a grind takes
+milliseconds. Under a policy that does not emit, the unstamped 48-byte
+request is sent; an instance that is not a transport used to send 32 bytes
+there, without the identity hash.
+
+### Link requests
+
+The stamp of a link request is its X25519 key: the key is ground until
+`sha256(destination hash || Ed25519 key || X25519 key)` meets the cost, and
+the request bytes are unchanged (`RNS/Link.py:363-372`). Under a policy that
+`emits()`, `Transport::link` grinds the key at the link cost the destination
+announced, else `default_link_cost()`, clamped to 40 (`LINK_COST_CAP`); an
+announced or default cost of 0 sends a plain key, as
+`stamp_cost and STAMP_LRS` does (`RNS/Link.py:319-325`). The grind runs on the
+blocking thread pool with `max_workers()` threads and no transport lock held,
+and the link's establishment timeout starts once the key is found. Calls to
+`link` for one destination made during its grind wait for it and get the
+same link. The path is checked again when a call's turn comes and once its
+key is found, and `RnsError::NoPath` is returned with nothing sent if it
+went. A grind that runs past `link_stamp_timeout()`, fails or is
+cancelled by `Transport::stop` returns `RnsError::StampUnavailable`, sends
+nothing and keeps no link, where Python closes the link with `STAMP_FAILURE`
+(`RNS/Link.py:346-351`, `:388-390`, see Known divergences); the calls waiting
+on a grind that fails all get `RnsError::StampUnavailable`. `Link::stamp_cost`
+reads the cost a link's key was ground at, and `Link::new_with_identity` builds
+an outbound link from given keys.
+
+`Transport::restart_link` starts an outbound link over and sends a new
+request with a freshly ground key, so the request has a new packet hash; a
+link that becomes active while that key grinds is left active. A restart that
+fails leaves the link, its id and its key as they were, and a restart that
+finds a newer link to the destination in place of its own keeps the newer link
+and leaves its own untouched. A `link` call waiting on a restart that fails
+grinds its own key. The sync
+`Link::restart` keeps a stamped link's key and logs a warning naming
+`Transport::restart_link`.
+
+Under a policy that `enforces_link_requests()`, a link request to a local
+destination whose key is not a stamp at the destination's `link_cost()` is
+dropped with a debug log naming the destination, gets no proof and opens no
+link (`RNS/Link.py:189-198`, `:234-236`). A transport that forwards a link
+request for another destination does not check its stamp, as Python does not.
+
 ## Known divergences from Python RNS
 
-Where this crate is known to behave differently from RNS 1.5.2. Each entry
-names what the crate does, what Python does, and where in Python to look:
-the `RNS/<file>.py:line` cites resolve against the Python Reticulum
-repository (<https://github.com/markqvist/Reticulum>) at commit `ea98db4f`,
-the ref the `verify.yml` interop workflow checks out.
+Where this crate is known to behave differently from RNS 1.5.2, or from
+RNS 1.6.2 where an entry says so. Each entry names what the crate does, what
+Python does, and where in Python to look: the `RNS/<file>.py:line` cites
+resolve against the Python Reticulum repository
+(<https://github.com/markqvist/Reticulum>) at commit `ea98db4f`, RNS 1.5.2,
+the ref the `verify.yml` interop workflow checks out, unless the entry says
+"at RNS 1.6.2, commit `88bbf939`"; those cites resolve at RNS 1.6.2, the
+reference for the stamp, discovery and resource hashmap behaviour of this
+crate.
 The register covers the divergences the fork introduced; behaviour
 inherited from upstream `reticulum-rs-transport` is not catalogued here,
 except where a fork change made it visible, and such an entry says so.
@@ -1451,6 +1968,10 @@ parity ledger; the `docs/status/*` matrices are not updated per fork task.
 - `Transport::request` on a link that is not `Active`, `Stale` included, is
   refused with `RnsError::ConnectionError`. Python drops a packet only on a
   `CLOSED` link (`RNS/Packet.py:294-297`).
+- A received request whose `requested_at` is not a msgpack integer or float
+  is dropped before any handler runs, logged at debug. Python hands
+  `unpacked_request[0]` to the handler whatever its type
+  (`RNS/Link.py:919`, `:942`, at RNS 1.6.2, commit `88bbf939`).
 - `LinkEvent::PacketProven` is gated on the per-link record of sent plain
   Data packet hashes; `DeliveryReceipt` is not gated and fires for every
   validly signed link proof, replays and Channel frames included. Python
@@ -1583,6 +2104,364 @@ parity ledger; the `docs/status/*` matrices are not updated per fork task.
   seconds behind a slow radio hop (about 3.3 s at 1200 bps);
   `shared_instance_rpc::first_hop_timeout` reads rnsd's figure for a caller
   that wants to close that gap itself.
+- `Transport::remote_link_cost` is kept in memory only: it lasts until
+  `deregister_destination`, the one call that removes the output
+  destination an accepted announce registers, unless a later announce clears
+  it, is dropped earlier only for a destination left with neither a path nor
+  an output destination, so the costs held never outnumber the destinations
+  with a path or an output destination, and is `None` after a restart until
+  the destination announces again. Python
+  stores the announced link cost with
+  its known destinations and persists it
+  (`RNS/Identity.py:109-124`, `:202-211`, at RNS 1.6.2, commit `88bbf939`).
+- No policy turns received stamp checking off: every `StampPolicy`,
+  `disabled()` included, strips a valid stamp block from the announced app
+  data and records its link cost. Python skips the block entirely when
+  `Transport.STAMPS_ENABLED` is false and hands on the app data as signed
+  (`RNS/Identity.py:848`, `RNS/Transport.py:191`, at RNS 1.6.2, commit
+  `88bbf939`).
+- The announce stamp cost a received announce is checked at is
+  transport-wide, `StampPolicy::destination_cost()`. Python reads it from
+  the receiving interface's `destination_cost`, which falls back to
+  `Transport.DESTINATION_COST` when the interface sets none
+  (`RNS/Identity.py:801-803`, `RNS/Interfaces/Interface.py:396-399`, at
+  RNS 1.6.2, commit `88bbf939`).
+- An announce dropped for its stamp before the queue never reaches the
+  ingress announce limiter, the order Python checks in
+  (`RNS/Identity.py:891-897`), so a flood of distinct unstamped or
+  under-stamped announces costs one signature and stamp check each without
+  counting toward the interface's ingress burst. Like Python, the crate
+  remembers up to 384 announces dropped for their stamp, signature or
+  destination hash and refuses a repeat unchecked; its key is the packet
+  hash together with the context flag, so a copy with the ratchet flag
+  flipped is cached apart from the announce it was made from. Python keys
+  the cache by packet hash alone, which leaves out that flag
+  (`RNS/Identity.py:709-722`, `:757-778`, at RNS 1.6.2, commit `88bbf939`).
+  Announces dropped from a blackholed identity are not cached here; Python
+  caches them too.
+- The stamp receive above lives in this crate only. The workspace crate
+  `rns-core` (`crates/libs/rns-core/src/destination_parts/module_core.rs`)
+  has its own `AnnounceInfo`
+  and `DestinationAnnounce::validate`, which neither decode nor strip the
+  stamp block, and `rns-embedded-mininode` validates with it, so a stamped
+  announce received there keeps the 18 bytes in its app data and is never
+  enforced. Python decodes, strips and enforces the block on every receiver
+  (`RNS/Identity.py:848-897`, at RNS 1.6.2, commit `88bbf939`).
+- `SingleInputDestination::set_link_cost` and `set_target_value` refuse NaN
+  with `RnsError::InvalidArgument` and keep the value held before; Python's
+  `min` and `max` turn NaN into whichever bound comes first in the call
+  (`RNS/Destination.py:409-423`, at RNS 1.6.2, commit `88bbf939`).
+  `link_cost()` reads back the cost on the fixed-point grid the stamp block
+  carries, where Python's `get_link_cost` returns the float as set and
+  quantizes it only on the wire (`RNS/Destination.py:371`, `:425-435`).
+- The announce stamp emit lives in this crate only. The `rns-core`
+  `announce` builder
+  (`crates/libs/rns-core/src/destination_parts/module_core.rs`), which
+  `rns-embedded-mininode` uses, appends no stamp block and has no 500-byte
+  size check. Python stamps every announce while `STAMP_DESTINATIONS` is on
+  and refuses an oversize one (`RNS/Destination.py:366-375`,
+  `RNS/Packet.py:240-243`, at RNS 1.6.2, commit `88bbf939`).
+- A transport whose policy emits starts grinding a destination's announce
+  stamp when the destination is registered, loading a stored stamp just
+  before the grind. Python loads a stored stamp when the destination is
+  built and grinds only for its first announce
+  (`RNS/Destination.py:211-216`, `:313-317`, at RNS 1.6.2, commit
+  `88bbf939`).
+- A ground stamp is written to the storage root only when the destination
+  accepts it as its stamp. Python stores every ground stamp
+  (`RNS/Destination.py:282`, at RNS 1.6.2, commit `88bbf939`).
+- A stored stamp file that is discarded is logged at warn. Python drops a
+  file with another version silently and one whose stamp has the wrong
+  length or a value below the required one at debug
+  (`RNS/Stamps.py:1005-1016`, at RNS 1.6.2, commit `88bbf939`).
+- A stored stamp file whose `v` is `true` is discarded as another version,
+  since only integer 1 and float 1.0 are version 1; Python compares `v` with
+  `!= 1`, which `True` passes. A `stamp` that is not msgpack bin is
+  unreadable and logged at warn, where Python drops a non-bytes stamp at
+  debug (`RNS/Stamps.py:1005-1010`, at RNS 1.6.2, commit `88bbf939`).
+- A stamp file over 1024 bytes is unreadable and not read. Python reads the
+  whole file (`RNS/Stamps.py:1004`, at RNS 1.6.2, commit `88bbf939`).
+- With no storage root set through `TransportConfig::set_storage_path`,
+  announce stamps stay in memory without a log line, and every start grinds
+  them again. Python finds no stamps directory without
+  `Reticulum.storagepath` and logs "No storage path available, destination
+  stamp not persisted" at warning for each stamp it cannot store
+  (`RNS/Stamps.py:964-966`, `:980-984`, at RNS 1.6.2, commit
+  `88bbf939`).
+- On Unix the stamp file is written owner-only (0600) in an owner-only
+  (0700) `stamps` directory, atomically through a temporary file and a
+  rename. Python writes it with a plain `open` and `os.replace`, under the
+  process umask (`RNS/Stamps.py:986-993`, at RNS 1.6.2, commit `88bbf939`).
+- Ratchets are not derived from the storage root: remote ratchets persist
+  only where `TransportConfig::set_ratchet_store_path` points. Python keeps
+  them in `known_destinations.db` through `store.remember_ratchet` when that
+  store exists (`RNS/Identity.py:548-554`), falls back to files under
+  `<storage>/ratchets` only without it (`:556-578`), and keeps them in memory
+  only on a shared-instance client (`:563`), at RNS 1.6.2, commit
+  `88bbf939`.
+- The same-second announce throttle is checked once the stamp is ready,
+  when the announce is built. Python checks it before the announce is
+  queued for its stamp (`RNS/Destination.py:299`, at RNS 1.6.2, commit
+  `88bbf939`), so an announce that waited for a long grind can be deferred
+  here where Python would have sent it.
+- Only `Transport::send_announce` and `Transport::try_send_announce` apply
+  the same-second announce throttle. An announce an application builds
+  itself with `SingleInputDestination::announce` is not throttled, though
+  it still sets the destination's timebase. Python throttles inside
+  `Destination.announce` itself (`RNS/Destination.py:299-311`, at RNS
+  1.6.2, commit `88bbf939`).
+- A destination's stamp value never drops below 25, `DESTINATION_VALUE`,
+  so a `StampPolicy::with_destination_value` below 25 leaves registered
+  destinations at 25. Python's floor is the configurable
+  `Transport.DESTINATION_VALUE` itself (`RNS/Destination.py:407`,
+  `RNS/Reticulum.py:559`, at RNS 1.6.2, commit `88bbf939`).
+- A path request for a local destination whose stamp is still grinding is
+  left unanswered, and the requester has to ask again. Python queues the
+  path response and sends it once the stamp is ready
+  (`RNS/Transport.py:1530-1531`, at RNS 1.6.2, commit `88bbf939`).
+- A path request the transport relays for another requester
+  (`generate_recursive`) is generated anew, unstamped, as 48 bytes, so it
+  drops even a valid stamp the received request carried. Python relays the
+  received `ext_payload` verbatim (`RNS/Transport.py:4095`, `:4163`,
+  `:4177`), and appends a filler block, `0xC1 0xFF` and 14 zero bytes, to
+  an unstamped one while it stamps its own requests
+  (`RNS/Transport.py:4151-4152`, `:4171-4172`), which a Python receiver logs
+  as a lenient relay (`:2214`). A Python 1.6.2 neighbour enforcing path
+  request stamps drops the relayed request (at RNS 1.6.2, commit
+  `88bbf939`).
+- No path request stamp is cached: every stamped path request the
+  transport sends is ground anew with a new tag. Python keeps a cache of
+  ground stamps keyed by destination and tag and sends a cached one at
+  once (`Transport.pr_stamp_cache`, `RNS/Transport.py:3929-3941`,
+  `:4239-4262`, at RNS 1.6.2, commit `88bbf939`).
+- The stamped path request queue holds 64 requests; a request already
+  queued for the same destination and scope keeps the first entry with its
+  route and tag, and one that finds the queue full is dropped with a
+  warning. Python holds 32 and replaces the queued entry with the newer
+  request at the back of the queue (`RNS/Transport.py:115-121`, `:209`,
+  `:1541-1548`, at RNS 1.6.2, commit `88bbf939`).
+- A shared-instance client's registration announce, and its re-announce of
+  every destination, skip a destination that is no longer registered at the
+  time the announce is built, after any stamp wait and, for the registration
+  announce, its 0.25 s delay. The re-announce sends the destinations that
+  need no grind before it waits on any, so a grind no longer holds back
+  destinations that are already stamped; the grinds themselves still run one
+  at a time. Python's registration thread announces
+  after its 0.25 s sleep whatever the registration state, and its single
+  stamper sends queued announces in queue order (`RNS/Transport.py:3403-3407`,
+  `:1551-1563`, at RNS 1.6.2, commit `88bbf939`).
+- A destination's grind waits at most 300 s for the grinds of other
+  destinations, then gives up and its announce fails until the next one
+  starts a new grind. Python's single stamper works through its queue with
+  no such bound (`RNS/Transport.py:1551-1563`, at RNS 1.6.2, commit
+  `88bbf939`).
+- `Transport::link` and `Transport::restart_link` clamp the link cost a
+  destination announced to `LINK_COST_CAP`, 40, before they grind the
+  request key, which keeps the cost within the highest one a Python
+  destination sets (`RNS/Destination.py:423`). Python grinds the announced
+  cost as it is, up to `STAMP_COST_CAP`, 100 (`RNS/Link.py:319`,
+  `RNS/Stamps.py:397`, at RNS 1.6.2, commit `88bbf939`). A responder of this
+  crate checks its own `link_cost()`, never above 40. A grind at 40 rarely
+  ends within `link_stamp_timeout()`, so a link to a destination announcing
+  a cost that high still ends in `RnsError::StampUnavailable` once the
+  timeout passes.
+- A link request whose key grind runs past `link_stamp_timeout()`, fails or
+  is cancelled makes `Transport::link` return
+  `Err(RnsError::StampUnavailable)` and builds no `Link`, so the caller
+  learns of the failure from that error alone. Python has already built the
+  `Link` and closes it, setting `teardown_reason` to `STAMP_FAILURE` and
+  calling its `link_closed` callback (`RNS/Link.py:346-351`, `:388-390`, at
+  RNS 1.6.2, commit `88bbf939`).
+- `stamp::cost_to_fp` maps a NaN or positive infinite cost to
+  `MAX_COST_FP`, the fixed-point form of `STAMP_COST_CAP`, and negative
+  infinity to 0, so `cost_to_bytes` and `quantize_cost` take any float.
+  Python's `cost_to_fp` raises on all three in `math.floor`; a finite cost
+  below 0 or above the cap clamps the same way on both sides
+  (`RNS/Stamps.py:915-917`, at RNS 1.6.2, commit `88bbf939`).
+- `stamp::target_from_fp` returns `None` for a fixed-point cost above
+  `MAX_COST_FP`, and `target_from_cost` is total because the cost is clamped
+  first. Python's `target_from_fp` fails its assertion there
+  (`RNS/Stamps.py:937-938`, the target built at `:943-949`, at RNS 1.6.2,
+  commit `88bbf939`).
+- The sync `Link::restart`, and a request made after a link closed, keep a
+  stamped link's ground key, so the request repeats the last one byte for
+  byte and a Python transport drops it as a duplicate packet hash
+  (`RNS/Transport.py:1960-1970`, which rnsd applies for its local clients,
+  `:1919`, at RNS 1.6.2, commit `88bbf939`); the link logs a warning.
+  `Transport::restart_link` grinds a fresh key.
+- A received link request is taken at any length of 64 bytes or more, the
+  bytes past the two keys and the 3-byte signalling read as before. Python
+  takes exactly 64 or 67 bytes and drops any other length at debug
+  (`RNS/Link.py:191`, `:238-240`, at RNS 1.6.2, commit `88bbf939`). This is
+  inherited from upstream; the stamp check reads only the first 64 bytes,
+  as Python's does.
+- A received Resource's application flag is read from its advertisement
+  alone, with `ResourceAdvertisement::app_flag()`, which the resource accept
+  hook sees; `ResourceEventKind::Complete` does not carry it. Python keeps
+  it on the received `Resource` as `app_flag` (`RNS/Resource.py:186`, at
+  RNS 1.6.2, commit `88bbf939`).
+- `discovery::announce::encode_announce` announces a `TCPClientInterface`
+  under that type, and reticulumd publishes a configured `tcp_client`
+  interface that way. Python never sends one: it aborts the announce of a
+  TCP client without KISS framing and announces one with KISS framing as a
+  `KISSInterface` (`RNS/Discovery.py:181`, `:229-233`). Its receiver
+  decodes such an announce and then drops the record, as
+  `InterfaceDiscoveryStore` does, since `TCPClientInterface` is not a type
+  it stores (`RNS/Discovery.py:494`, `:607`, at RNS 1.6.2, commit
+  `88bbf939`).
+- No discovery announce stamp is cached: every `encode_announce` call
+  grinds the stamp anew, so reticulumd grinds once per announce interval
+  even when the interface has not changed. Python keeps the ground stamp
+  keyed by the hash of the packed interface fields and sends it again
+  (`InterfaceAnnouncer.stamp_cache`, `RNS/Discovery.py:242-245`, at RNS
+  1.6.2, commit `88bbf939`).
+- `Transport::start_interface_discovery` validates discovery announces one
+  after another off the transport's announce stream, so a burst waits its
+  turn, and when the worker falls more than 1024 announces behind the
+  oldest are skipped with a warning. Python drops a discovery announce that
+  arrives while another stamp is being validated (`validation_lock`,
+  `RNS/Discovery.py:319-321`)
+  and keeps no queue. Python also caches every validated payload by full
+  hash and skips a repeat, valid or not (`RNS/Discovery.py:301-312`,
+  `:340-345`); the worker keeps no such cache and validates each announce
+  the transport accepts (at RNS 1.6.2, commit `88bbf939`).
+- Interface discovery has a fork-only lifecycle. Python starts it once with
+  `Transport.discover_interfaces`, which does nothing when it is already
+  running (`RNS/Transport.py:755-757`), never stops it, and stores under
+  `Reticulum.storagepath` (`RNS/Discovery.py:520`). Here
+  `stop_interface_discovery` and `Transport::stop` end it, a second
+  `start_interface_discovery` returns `DiscoveryStartError::AlreadyRunning`,
+  and the storage root can be set per start (at RNS 1.6.2, commit
+  `88bbf939`).
+- Auto-connect dials a `TcpClient` in the default interface mode, with no
+  announce rate target and no configured bitrate. Python adds a
+  `BackboneClientInterface` (a `TCPClientInterface` on Windows and macOS)
+  in gateway mode on a transport node, with the auto-connect mode, gravity
+  and announce rate settings of `[reticulum]` and a configured bitrate of
+  5 Mbit/s (`RNS/Discovery.py:850-900`, at RNS 1.6.2, commit `88bbf939`).
+  Python never stops the interfaces it auto-connected; here stopping the
+  discovery worker stops them.
+- The shared-instance registration sent by `with_shared_instance_rpc` uses
+  a random requester per worker; Python uses the hash of its per-process
+  application identity (`RNS/Reticulum.py:2410`, at RNS 1.6.2, commit
+  `88bbf939`). The shared instance keys the registration by requester only.
+- Resource hashmap stride inference (receiver): when an advertisement
+  carries fewer map hashes than the resource has parts, the receiver takes
+  that count as the sender's hashmap segment length, and after an
+  advertisement without a hashmap it takes a short segment zero's count the
+  same way; with neither, it assumes the stride a sender on the same link
+  would use. Python always places hashmap updates by `HASHMAP_MAX_LEN` = 74
+  (`RNS/Resource.py:500-507`, at RNS 1.6.2, commit `88bbf939`). Python
+  senders always advertise or first update `min(74, n)` hashes, so nothing
+  changes against Python; this keeps 0.18.x Rust senders, which used a stride
+  derived from the link MDU, working.
+- Resource hashmap stride on small links (sender): when the largest stride-74
+  hashmap update for a resource, `min(parts, 74)` hashes, does not fit the
+  link MTU, a Rust sender cuts the hashmap at the stride the link MDU leaves
+  room for in an advertisement, so Rust peers still move such resources.
+  Python cuts at 74 on every link (`RNS/Resource.py:1074-1081`, at RNS 1.6.2,
+  commit `88bbf939`) and cannot send such an update (`RNS/Packet.py:245`), so
+  the resource fails between Rust and Python there just as it does between
+  two Python peers: a Python receiver given the MTU-derived stride indexes
+  past its hashmap at `RNS/Resource.py:506`.
+
+Not implemented (transport-node features outside the client scope):
+
+- A received tunnel synthesis is taken only at its exact unextended
+  length: one with bytes after the signature is dropped at debug, and the
+  transport never answers a synthesis with one of its own
+  (`transport/tunnels.rs`). Python 1.6.2 always appends a msgpack map of its
+  implementation, version, transport flag and stamp costs, signed with the
+  rest (`RNS/Transport.py:3175-3179`, `:3187-3189`), takes any trailing
+  bytes as that extension (`:3229`, `:3236-3240`), and synthesizes a tunnel
+  in reverse on an interface that has not emitted one yet (`:3286`,
+  `synthesize_tunnel(interface, reverse=True)`, defined at `:3170`), at
+  RNS 1.6.2, commit `88bbf939`. A Python 1.6.2 peer's synthesis therefore
+  establishes no tunnel here. The attach-time synthesis entry above covers
+  when this crate sends one.
+- Announces of every destination type are admitted: the crate has no
+  blocked or allowed type lists and no required-types-only mode, and serves
+  no type registration; `shared_instance_rpc::wants_destination_type` only
+  asks a Python shared instance to let a type through. Python's `[filter]`
+  section sets `required_only`, `ignored_types` and `allowed_types`
+  (`RNS/Reticulum.py:515-527`), and an announce of a blocked type, or under
+  `required_only` of a type neither allowed nor registered by a client, is
+  dropped on ingress (`RNS/Transport.py:2123-2130`), at RNS 1.6.2, commit
+  `88bbf939`.
+- The hop limit is fixed: a received packet whose header already carries
+  128 hops, `PATHFINDER_M`, fails to decode on every carrier and is dropped
+  (`packet.rs:201`), and no setting lowers that, transport-wide or per
+  interface. Python drops a packet whose received hop count is not below
+  `Transport.HOP_LIMITER`, or below the receiving interface's `hop_limiter`
+  when one is set, before it adds its own hop, and counts it in the
+  interface's `hop_limiter_hits` (`RNS/Transport.py:2108-2109`, `:2114`,
+  `RNS/Interfaces/Interface.py:392-393`). `[filter] hop_limiter` and an
+  interface's `hop_limiter` set the two, clamped to 0 through `PATHFINDER_M`
+  (`RNS/Reticulum.py:529-531`, `:1074-1077`). After decoding, the crate adds
+  the receive hop, takes it back off for a packet from a local client or
+  from the shared instance, and drops a count above 128 as a protocol
+  violation (`transport/inbound_processing.rs:184-186`, `:197`). The hop
+  taken back off lets a received count of 127 through, as Python does, and
+  cannot let 128 through because decoding has already refused it. The one
+  difference at the default of 128 is the local hops delta: when this
+  process is not attached to a shared instance, a packet that arrives with
+  0 hops on an interface other than the shared instance, addressed to a
+  destination that is not plain or group, has the delta from
+  `set_local_hops_delta` added before that check
+  (`transport/inbound_processing.rs:156-159`, `transport/handler.rs:433-446`),
+  so a delta of 128 or more drops it, 129 or more for a packet from a local
+  client, where Python adds no delta before its check. Python also removes
+  a path longer than `HOP_LIMITER` from its table
+  (`RNS/Transport.py:1216`), at RNS 1.6.2, commit `88bbf939`.
+- A pending announce rebroadcast goes out on every interface but the one
+  the announce arrived on, and only hearing it passed on by another node
+  ends it early (`transport/announce_table.rs`). Python 1.6.2 also leaves
+  out each interface that is not a shared medium on which an identical copy,
+  same packet hash, arrived while the rebroadcast waited
+  (`RNS/Transport.py:2693-2696`, `:985`, `:1007`, `:1748-1749`), and ends
+  the rebroadcast once it has heard `LOCAL_REBROADCASTS_MAX`, 2, neighbours
+  rebroadcast it at the same hop count (`:175`, `:2575-2582`), at RNS 1.6.2,
+  commit `88bbf939`.
+- The path table removes an entry when it expires or a caller drops it, and
+  has no size target: a path that is never used lasts as long as a used one.
+  Python 1.6.2 also removes a path never used within its unused-path linger
+  and, while it holds more never-used paths than its pool target
+  (`PATH_POOL_UNUSED_MAX`, 1536, shrinking toward `PATH_POOL_UNUSED_MIN` as
+  used paths pass `PATH_POOL_USED_TARGET`), culls the never-used paths that
+  expire soonest (`RNS/Transport.py:231-233`, `:1212-1215`, `:1220-1228`),
+  at RNS 1.6.2, commit `88bbf939`. Python keeps one path table and does not
+  shard it either.
+- The crate keeps no store of known destinations: `Transport::persist_data`
+  writes the packet hashlist and the path table alone, and the rnsd RPC
+  client has no `get: known_destinations` call. Python 1.6.2 writes its
+  known destinations behind to a SQLite database,
+  `<storage>/known_destinations.db` (`RNS/Storage.py:400-426`,
+  `RNS/Identity.py:286`), which also holds remote ratchets (see the ratchet
+  entry above), and serves the table over its RPC
+  (`RNS/Reticulum.py:1600`, `:2082-2099`), at RNS 1.6.2, commit `88bbf939`.
+- `PrivateIdentity` has no constructor that grinds its X25519 key to a stamp
+  value. `stamp::generate_stamped_key` grinds such a key, and the transport
+  calls it only for link request keys (`transport/link_stamp.rs`). Python's
+  `Identity(value=...)` grinds a new identity's encryption key against its
+  signing key (`RNS/Identity.py:1050`, `:1079-1087`, at RNS 1.6.2, commit
+  `88bbf939`).
+- The stamp settings are set in code only, with
+  `TransportConfig::set_stamp_policy`, and reticulumd reads no `[stamps]`
+  section: it runs `StampPolicy::disabled()`, so it neither stamps nor
+  requires stamps. Python reads `enforce_stamps`, `stamp_destinations`,
+  `stamp_prs`, `always_stamp_lrs`, the costs and values, both stamp
+  timeouts, `max_workers` and `worker_niceness` from `[stamps]`
+  (`RNS/Reticulum.py:533-586`), and rnsd enforces stamps by default
+  (`RNS/Transport.py:192-193`), at RNS 1.6.2, commit `88bbf939`.
+- The workspace `rnpath` (`crates/apps/rns-tools`) prints a path as
+  `<hash> is <n> hops away via <hash> on <interface> expires <time>`,
+  without the destination's announced stamp value, its link cost or its last
+  use, and the workspace `rnstatus` sums packet filter hits over every
+  interface into one `Ingress diagnostics` line. Python 1.6.2's rnpath ends
+  each path with `(dv:<value>/lc:<cost>)` and its usage
+  (`RNS/Utilities/rnpath.py:314`, `:318`), and its rnstatus prints
+  `Flt. Hits` per interface (`RNS/Utilities/rnstatus.py:748-749`), at
+  RNS 1.6.2, commit `88bbf939`.
 
 Not divergences:
 
@@ -1648,6 +2527,13 @@ Not divergences:
   serves (`RNS/Reticulum.py:1283-1306`); the settling helper is client-side
   polling of what Python's cull does on its own tick
   (`RNS/Transport.py:855`). API shape, not behaviour.
+- `rate_table`, `blocked_until` and `RpcError::NotServed` are a fork-only
+  typed client of the `rate_table` request rnpath reads through
+  `Reticulum.get_rate_table` (RNS 1.6.2 `RNS/Utilities/rnpath.py:336`,
+  `RNS/Reticulum.py:2062-2071`). Python's own client logs a failed call
+  and returns an empty table, which reads as nothing blocked (RNS 1.6.2
+  `RNS/Reticulum.py:2069-2071`), where this client returns the error and
+  leaves the not-blocked reading to the caller. API shape, not behaviour.
 - `RpcError::is_transient()` is a fork-only predicate; Python's clients
   have no retry rule: rnstatus makes one call and swallows any exception
   into "Could not get RNS status" (`RNS/Reticulum.py:1397-1402`,
@@ -1681,8 +2567,56 @@ full `refs/tags/coyote-rns-transport-v<version>` ref, and
 
 `docs/fork/PATCHSET.md` is the single per-release ledger of every file changed
 since the previous release, with the commit that changed it and the upstream
-site; earlier sections carry the earlier patches. What `0.18.5` carries on top
-of `0.18.4`:
+site; earlier sections carry the earlier patches. What `0.19.0` carries on top
+of `0.18.5`:
+
+- Python Reticulum 1.6.2 stamps: the `stamp` module (`src/stamp.rs`) ports
+  the fractional cost math and a bounded, cancellable grinder, and
+  `StampPolicy` (`stamp_parts/policy.rs`), set with
+  `TransportConfig::set_stamp_policy`, decides whether announces, path
+  requests and link requests are stamped and whether received ones must
+  carry a stamp, with the RNS 1.6.2 defaults (`RNS/Transport.py:192-206`).
+  A transport grinds its own announce stamps in the background, persists
+  them under `TransportConfig::set_storage_path`
+  (`transport/announce_emit_parts/stamp_store.rs`), grinds the key of every
+  link request it sends, and strips a valid stamp from received app data.
+  `Transport::restart_link` re-requests a stamped link.
+- Resource transfers follow RNS 1.6.2: hashmap updates use Python's fixed
+  74-hash segments whenever they fit the link MTU
+  (`RNS/Resource.py:1074-1081`), an advertisement too large for the link
+  goes without its hashmap, and `ResourceRequest` carries a
+  `HashmapStatus` (`resource/request_wire.rs`) with the empty request form.
+- rnsd RPC: the RNS 1.6.2 keys of the `path_table` and `interface_stats`
+  replies are decoded, and `rate_table` reads the shared instance's
+  announce rate table into `RateEntry` rows
+  (`transport/shared_instance_rpc/rate_row.rs`); a request frame's
+  `requested_at` is read from any msgpack number
+  (`destination/request/frame.rs`).
+- Interface discovery follows RNS 1.6.2: fractional stamp values and the
+  announced costs on the wire, `Transport::start_interface_discovery` runs
+  the receive worker (`discovery/worker.rs`), and auto-connect of
+  discovered transport nodes is opt-in through
+  `DiscoveryClientOptions::with_autoconnect_discovered_interfaces`.
+- The Python-in-the-loop proofs: the live interop binary
+  `python_rns_1_6_interop.rs` runs announces, links both ways, resources
+  both ways and the rate table against a pinned Python 1.6.2 rnsd, and the
+  stamp fixtures are written by
+  `tools/scripts/generate_rns_1_6_2_stamp_vectors.py` from the pinned
+  checkout; the divergence register names the RNS 1.6.2 reference commit
+  its newer cites resolve at.
+- For a consumer: pin `coyote-rns-transport = "0.19.0"` and read
+  `### Breaking` in `CHANGELOG.md` before upgrading. Stamps are emitted and
+  enforced by default: `StampPolicy::default()` is
+  `StampPolicy::python_1_6_2()` outside test harnesses, so the first
+  announce of a destination waits for its grind and unstamped peers are
+  dropped. To keep accepting unstamped traffic while still stamping, set
+  `StampPolicy::python_1_6_2().enforce(false)`; to neither stamp nor
+  enforce, set `StampPolicy::disabled()`. Upgrade resource receivers before
+  senders: a 0.19.0 sender on a link below a 500-byte MTU fails into a
+  0.18.5 receiver, which cannot ask for a hashmap left out of the
+  advertisement.
+
+What `0.18.5` carries on top of `0.18.4`:
 
 - The rnsd path calls: `path_table`, `next_hop_interface_name`,
   `drop_path`, `drop_all_via` and `first_hop_timeout` on

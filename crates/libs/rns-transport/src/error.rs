@@ -41,4 +41,40 @@ pub enum RnsError {
     /// (`RNS/Interfaces/LocalInterface.py:159-167`).
     #[error("shared instance did not connect before the first-connect wait ended")]
     SharedInstanceConnectTimeout,
+    /// An announce, or a path response not answered from the destination's tag cache,
+    /// was built with `Destination::set_emit_stamp(true)` before the destination held a
+    /// stamp. Python grinds one first and cancels the announce when that fails
+    /// (`RNS/Destination.py:366-369`). `Transport::try_send_announce` waits for the
+    /// transport's grind instead and returns this only when it ended without a stamp, the
+    /// transport stopped first, or the transport's policy does not emit and so grinds
+    /// nothing; `Transport::send_announce` logs it at debug. A destination announced
+    /// without a transport gets its stamp from `Destination::set_stamp`.
+    /// `Transport::link` and `Transport::restart_link` return it when the link request
+    /// key could not be ground within the policy's link stamp timeout, or the transport
+    /// stopped first; nothing was sent.
+    #[error("stamp unavailable")]
+    StampUnavailable,
+    /// `Destination::set_stamp` was given a stamp that is not valid for the
+    /// destination's stamp material at its target value (`Destination.stamp_material`
+    /// and `target_value`, `RNS/Destination.py:399-407`). Python grinds its own stamp and
+    /// has no such refusal.
+    #[error("announce stamp is not valid at the destination's target value")]
+    InvalidStamp,
+    /// An announce whose packet, once a transport inserts its 16-byte id, would be
+    /// `size` bytes, over `max`. Python refuses a HEADER_1 announce whose length plus
+    /// the 16-byte transport id exceeds the 500-byte MTU (`RNS/Packet.py:240-243`).
+    #[error("announce packet of {size} bytes with a transport id exceeds {max} bytes")]
+    #[non_exhaustive]
+    AnnounceTooLarge {
+        /// The packet length with a transport id inserted.
+        size: usize,
+        /// The largest such length this crate builds.
+        max: usize,
+    },
+    /// An announce requested in the same whole second as the destination's last announce or
+    /// path response is deferred by 2.5 s; one requested while such an announce is already
+    /// deferred is dropped with this error (`RNS/Destination.py:299-311`). It is benign: the
+    /// deferred announce still goes out.
+    #[error("timebase-equivalent announce dropped, one is already deferred")]
+    AnnounceThrottled,
 }

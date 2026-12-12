@@ -263,23 +263,40 @@ impl TransportHandler {
         .0
     }
 
+    /// Sends a path request for `address`, or, when the stamp policy emits, queues it with
+    /// `tag` through [`Self::queue_stamped_path_request`] (`RNS/Transport.py:3928-3936`).
     pub(super) async fn request_path(
         &mut self,
         address: &AddressHash,
         on_iface: Option<AddressHash>,
         tag: Option<TagBytes>,
     ) {
-        let packet = self.path_requests.generate(address, tag);
+        if self.config.stamp_policy().emits() {
+            self.queue_stamped_path_request(address, PathRequestRoute::AllExcept(on_iface), tag);
+            return;
+        }
+        let packet = self.path_requests.generate(address, tag, None);
+        self.dispatch_path_request(address, on_iface, packet).await;
+    }
 
-        let trace = self
-            .send_recursive_path_request_with_modes(
-                TxMessage { tx_type: TxMessageType::Broadcast(on_iface), packet },
-                None,
-            )
-            .await;
-        if trace.sent_ifaces > 0 || trace.queued_ifaces > 0 {
+    /// Queues a path request for `address` with `tag` for the stamped path request worker,
+    /// which grinds it with no handler guard held and sends it along `route`, and returns
+    /// whether it was queued. An accepted request starts its cooldown now, and the worker
+    /// does not record it again when it sends, as Python records
+    /// `path_requests[destination_hash]` before `enqueue_stamped_pr`
+    /// (`RNS/Transport.py:3933-3934`); a duplicate or a full queue leaves the cooldown alone.
+    pub(super) fn queue_stamped_path_request(
+        &mut self,
+        address: &AddressHash,
+        route: PathRequestRoute,
+        tag: Option<TagBytes>,
+    ) -> bool {
+        let queued =
+            self.pending_stamped_path_requests.push(*address, route, tag, &self.config.name);
+        if queued {
             self.path_requests.record_outgoing_request(address);
         }
+        queued
     }
 
     /// Register (or refresh) the *virtual* unicast iface that the
@@ -427,6 +444,10 @@ impl TransportHandler {
         } else {
             Some(local_hops_delta)
         }
+    }
+
+    pub(crate) fn network_identity(&self) -> Option<&PrivateIdentity> {
+        self.network_identity.as_ref()
     }
 }
 

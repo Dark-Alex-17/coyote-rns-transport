@@ -1,9 +1,11 @@
 use super::control;
 use super::events;
-use super::model::{address_hex, Cli, ControlRequest, SharedState, CHANNEL_MESSAGE_TYPE};
+use super::model::{
+    address_hex, link_status, Cli, ControlRequest, SharedState, CHANNEL_MESSAGE_TYPE,
+};
 use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
-use rns_transport::destination::link::{Link, LinkStatus};
+use rns_transport::destination::link::Link;
 use rns_transport::destination::{DestinationName, ProofStrategy, SingleInputDestination};
 use rns_transport::hash::{AddressHash, Hash};
 use rns_transport::identity::PrivateIdentity;
@@ -11,6 +13,7 @@ use rns_transport::iface::tcp_client::TcpClient;
 use rns_transport::iface::tcp_server::TcpServer;
 use rns_transport::iface::{IfaceRole, InterfaceMode};
 use rns_transport::packet::{Packet, PacketContext, PacketDataBuffer};
+use rns_transport::stamp::StampPolicy;
 use rns_transport::transport::{Transport, TransportConfig};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -30,6 +33,8 @@ pub async fn run(cli: Cli) -> Result<(), String> {
     let seed = cli.identity_seed.as_deref().unwrap_or(&cli.name);
     let identity = PrivateIdentity::new_from_name(seed);
     let mut config = TransportConfig::new(cli.name.clone(), &identity, true);
+    // Stamps stay off until the interop node exposes stamp settings.
+    config.set_stamp_policy(StampPolicy::disabled());
     config.set_transport_enabled(cli.transport);
     config.set_path_request_timeout_secs(5);
     config.set_link_proof_timeout_secs(30);
@@ -115,7 +120,7 @@ pub async fn handle_request(
         "interfaces" => interfaces(transport).await,
         "set_interface_policy" => set_interface_policy(transport, &request.params).await,
         "stop_interface" => stop_interface(transport, &request.params).await,
-        "announce" => announce(transport, destination, &request.params).await,
+        "announce" => super::announce::announce(transport, destination, &request.params).await,
         "events" => events(state, &request.params).await,
         "has_path" => has_path(transport, &request.params).await,
         "expire_path" => expire_path(transport, &request.params).await,
@@ -210,17 +215,6 @@ async fn stop_interface(transport: &Transport, params: &Value) -> Result<Value, 
 async fn expire_path(transport: &Transport, params: &Value) -> Result<Value, String> {
     let destination_hash = address_param(params, "destination_hash")?;
     Ok(json!({"expired": transport.expire_path(&destination_hash).await}))
-}
-
-async fn announce(
-    transport: &Transport,
-    destination: &Arc<Mutex<SingleInputDestination>>,
-    params: &Value,
-) -> Result<Value, String> {
-    let app_data = optional_bytes(params, "app_data")?;
-    let sent = transport.try_send_announce(destination, app_data.as_deref()).await;
-    sent.map_err(|error| format!("announce not sent: {error}"))?;
-    Ok(json!({"announced": true}))
 }
 
 async fn events(state: &SharedState, params: &Value) -> Result<Value, String> {
@@ -485,16 +479,6 @@ fn required_bytes(params: &Value, name: &str) -> Result<Vec<u8>, String> {
     BASE64.decode(value).map_err(|error| format!("invalid base64 {name}: {error}"))
 }
 
-fn optional_bytes(params: &Value, name: &str) -> Result<Option<Vec<u8>>, String> {
+pub(super) fn optional_bytes(params: &Value, name: &str) -> Result<Option<Vec<u8>>, String> {
     params.get(name).map(|_| required_bytes(params, name)).transpose()
-}
-
-fn link_status(status: LinkStatus) -> &'static str {
-    match status {
-        LinkStatus::Pending => "pending",
-        LinkStatus::Handshake => "handshake",
-        LinkStatus::Active => "active",
-        LinkStatus::Stale => "stale",
-        LinkStatus::Closed => "closed",
-    }
 }

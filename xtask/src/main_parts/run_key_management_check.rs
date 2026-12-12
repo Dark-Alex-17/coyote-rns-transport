@@ -71,6 +71,28 @@ fn run_sdk_fuzz_check() -> Result<()> {
             "--",
             "--nocapture",
         ],
+    )?;
+    run(
+        "cargo",
+        &[
+            "test",
+            "-p",
+            "coyote-rns-transport",
+            "fuzz_smoke_path_request_stamp_ext_decoder_does_not_panic",
+            "--",
+            "--nocapture",
+        ],
+    )?;
+    run(
+        "cargo",
+        &[
+            "test",
+            "-p",
+            "coyote-rns-transport",
+            "fuzz_smoke_resource_request_decoder_does_not_panic",
+            "--",
+            "--nocapture",
+        ],
     )
 }
 

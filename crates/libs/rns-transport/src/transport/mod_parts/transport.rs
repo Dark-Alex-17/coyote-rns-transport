@@ -20,4 +20,13 @@ pub struct Transport {
     /// announce on a stopped transport. Shared with the consumers, which
     /// spawn their re-announces through it.
     shared_instance_tasks: Arc<std::sync::Mutex<tokio::task::JoinSet<()>>>,
+    /// Grinds announce stamps under the stamp policy and holds announces until theirs is
+    /// ready; shared with the shared-instance consumers, whose announces wait on it too.
+    announce_emitter: Arc<announce_emit::AnnounceEmitter>,
+    /// The link request key grinds in flight, which `link` and `restart_link` share per
+    /// destination.
+    link_grinds: link_stamp::LinkGrinds,
+    /// The interface discovery worker [`Self::start_interface_discovery`] spawned, on a
+    /// child of `cancel`; [`Self::stop`] joins it.
+    discovery_worker: std::sync::Mutex<Option<crate::discovery::worker::DiscoveryWorker>>,
 }

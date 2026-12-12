@@ -2,11 +2,13 @@ use crate::rnsh_parts::protocol::ErrorMessage;
 use crate::rnsh_parts::{identity, session};
 use crate::Cli;
 use rns_transport::destination::{DestinationDesc, DestinationName, SingleInputDestination};
+use rns_transport::error::RnsError;
 use rns_transport::hash::AddressHash;
 use rns_transport::identity::{Identity, PrivateIdentity};
 use rns_transport::iface::tcp_client::{TcpClient, TcpRuntimeStatusHandle};
 use rns_transport::iface::tcp_server::TcpServer;
 use rns_transport::iface::{IfaceRole, InterfaceMode};
+use rns_transport::stamp::StampPolicy;
 use rns_transport::transport::{Transport, TransportConfig};
 use std::collections::{HashMap, HashSet};
 use std::io;
@@ -49,6 +51,8 @@ pub(crate) async fn run(cli: &Cli) -> io::Result<i64> {
     validate(cli)?;
     let identity = identity::load(cli.identity.as_deref(), cli.identity_seed.as_deref())?;
     let mut config = TransportConfig::new("rnsh", &identity, true);
+    // Stamps stay off until rnsh exposes stamp settings.
+    config.set_stamp_policy(StampPolicy::disabled());
     let timeout_secs = cli.timeout.ceil() as u64;
     config.set_path_request_timeout_secs(timeout_secs);
     config.set_link_proof_timeout_secs(timeout_secs.max(30));
@@ -90,6 +94,7 @@ pub(crate) async fn run(cli: &Cli) -> io::Result<i64> {
             let periodic_runtime = runtime.clone();
             tokio::spawn(async move {
                 let mut ticker = tokio::time::interval(Duration::from_secs(period as u64));
+                ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
                 ticker.tick().await;
                 loop {
                     ticker.tick().await;
@@ -284,8 +289,14 @@ async fn close_inbound_link(transport: &Transport, link_id: AddressHash) {
 }
 
 async fn announce(runtime: &Runtime) {
-    if let Err(error) = runtime.transport.try_send_announce(&runtime.destination, None).await {
-        log::warn!("rnsh announce not sent: {error}");
+    match runtime.transport.try_send_announce(&runtime.destination, None).await {
+        Ok(()) => {}
+        Err(RnsError::AnnounceThrottled) => {
+            log::debug!(
+                "rnsh announce not sent: an announce of the destination is already deferred"
+            );
+        }
+        Err(error) => log::warn!("rnsh announce not sent: {error}"),
     }
 }
 

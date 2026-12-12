@@ -490,6 +490,7 @@ fn enums_the_docs_call_non_exhaustive_carry_the_attribute() {
         ("LinkEvent", "crates/libs/rns-transport/src/destination/link_parts/linkhandleresult.rs"),
         ("ResourceEventKind", "crates/libs/rns-transport/src/resource.rs"),
         ("AnnounceEvent", "crates/libs/rns-transport/src/transport/mod.rs"),
+        ("AnnounceInfo", "crates/libs/rns-transport/src/destination_parts/module_core.rs"),
         ("SharedInstanceEndpoint", "crates/libs/rns-transport/src/transport/shared_instance.rs"),
         ("SharedInstanceEvent", "crates/libs/rns-transport/src/transport/shared_instance.rs"),
         ("DialFailureKind", "crates/libs/rns-transport/src/iface/events.rs"),
@@ -501,6 +502,7 @@ fn enums_the_docs_call_non_exhaustive_carry_the_attribute() {
         let definition = source
             .find(&format!("pub enum {item} "))
             .or_else(|| source.find(&format!("pub struct {item} ")))
+            .or_else(|| source.find(&format!("pub struct {item}<")))
             .unwrap_or_else(|| panic!("{file} should define `{item}`"));
         let attributes = attribute_block_above(&source, definition);
         assert!(

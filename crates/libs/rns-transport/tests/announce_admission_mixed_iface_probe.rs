@@ -20,6 +20,7 @@ use rns_transport::hash::AddressHash;
 use rns_transport::identity::PrivateIdentity;
 use rns_transport::iface::tcp_client::TcpClient;
 use rns_transport::rand_core::OsRng;
+use rns_transport::stamp::StampPolicy;
 use rns_transport::transport::{
     SharedInstanceEndpoint, SharedInstanceOptions, Transport, TransportConfig,
 };
@@ -108,17 +109,21 @@ async fn one_transport_limits_its_plain_interface_and_exempts_its_shared_instanc
     let plain_endpoint = SocketAddr::from(([127, 0, 0, 1], plain_port));
     let (plain_listener, _) = tcp_server_on("probe-mixed-plain-listener", plain_port, false).await;
 
-    let mixed =
-        Transport::new(TransportConfig::new(MIXED, &PrivateIdentity::new_from_rand(OsRng), false));
+    let mut mixed_config =
+        TransportConfig::new(MIXED, &PrivateIdentity::new_from_rand(OsRng), false);
+    mixed_config.set_stamp_policy(StampPolicy::disabled());
+    let mixed = Transport::new(mixed_config);
     let mut mixed_announces = mixed.recv_announces().await;
     attach(&mixed, shared_endpoint).await;
     connect_plain(&mixed, plain_endpoint).await;
 
-    let announcer = Transport::new(TransportConfig::new(
+    let mut announcer_config = TransportConfig::new(
         "probe-mixed-announcer",
         &PrivateIdentity::new_from_rand(OsRng),
         false,
-    ));
+    );
+    announcer_config.set_stamp_policy(StampPolicy::disabled());
+    let announcer = Transport::new(announcer_config);
     attach(&announcer, shared_endpoint).await;
 
     // The ordinary interface: three back to back, the third held.

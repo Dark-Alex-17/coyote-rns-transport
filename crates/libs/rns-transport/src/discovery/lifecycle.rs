@@ -1,4 +1,5 @@
 use super::DiscoveredInterface;
+use crate::stamp::{quantize_cost, DESTINATION_VALUE, PR_VALUE};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
@@ -11,6 +12,9 @@ pub const DETACH_THRESHOLD_SECS: f64 = 12.0;
 pub const BLACKHOLE_INITIAL_WAIT_SECS: f64 = 20.0;
 pub const BLACKHOLE_JOB_INTERVAL_SECS: f64 = 60.0;
 pub const BLACKHOLE_UPDATE_INTERVAL_SECS: f64 = 60.0 * 60.0;
+/// Lowest RNS version auto-connected without `allow_unverified`
+/// (`InterfaceDiscovery.AUTOCONNECT_MIN_V`, `RNS/Discovery.py:497`).
+pub const AUTOCONNECT_MIN_VERSION: [u32; 3] = [1, 6, 1];
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct DiscoveryAnnouncementCandidate {
@@ -91,12 +95,29 @@ pub struct AutoconnectPlan {
     pub announces_to_internal: bool,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AutoconnectInterfacePolicy<'a> {
     pub mode: Option<&'a str>,
     pub gravity: i64,
     pub announces_to_internal: bool,
     pub allow_unverified: bool,
+    /// Highest announced destination cost auto-connected, compared after quantizing.
+    pub destination_value: f64,
+    /// Highest announced path request cost auto-connected, compared after quantizing.
+    pub pr_value: f64,
+}
+
+impl Default for AutoconnectInterfacePolicy<'_> {
+    fn default() -> Self {
+        Self {
+            mode: None,
+            gravity: 0,
+            announces_to_internal: false,
+            allow_unverified: false,
+            destination_value: DESTINATION_VALUE,
+            pr_value: PR_VALUE,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -113,7 +134,6 @@ pub struct DiscoveryMonitorPlan {
 #[derive(Debug, Clone, Default)]
 pub struct InterfaceDiscoveryLifecycle {
     running: bool,
-    initial_autoconnect_ran: bool,
     monitored: BTreeSet<String>,
 }
 
@@ -138,42 +158,23 @@ impl InterfaceDiscoveryLifecycle {
         self.monitored.remove(id)
     }
 
-    pub fn initial_autoconnect(
-        &mut self,
-        discovered: &[DiscoveredInterface],
-        existing: &[RuntimeInterfaceState],
-        maximum: usize,
-    ) -> Vec<AutoconnectPlan> {
-        let mut simulated = existing.to_vec();
-        let mut plans = Vec::new();
-        for info in discovered {
-            if autoconnect_count(&simulated) >= maximum {
-                break;
-            }
-            if let Some(plan) = plan_autoconnect(info, &simulated) {
-                simulated.push(RuntimeInterfaceState {
-                    id: info.name.clone(),
-                    autoconnect_hash: Some(plan.endpoint_hash),
-                    autoconnect_source: Some(plan.network_id.clone()),
-                    target_host: Some(plan.target_host.clone()),
-                    target_port: Some(plan.target_port),
-                    i2p_b32: None,
-                    bootstrap_only: false,
-                    online: false,
-                    down_since: None,
-                });
-                plans.push(plan);
-            }
-        }
-        self.initial_autoconnect_ran = true;
-        plans
-    }
-
     pub fn monitor(
         &self,
         now_secs: u64,
         interfaces: &mut [RuntimeInterfaceState],
         maximum: usize,
+    ) -> DiscoveryMonitorPlan {
+        self.monitor_at(now_secs, interfaces, maximum, DETACH_THRESHOLD_SECS as u64)
+    }
+
+    /// [`Self::monitor`] with the detach threshold given; `now`, `detach_after` and every
+    /// `down_since` share one unit, so the discovery worker can run on milliseconds.
+    pub(crate) fn monitor_at(
+        &self,
+        now: u64,
+        interfaces: &mut [RuntimeInterfaceState],
+        maximum: usize,
+        detach_after: u64,
     ) -> DiscoveryMonitorPlan {
         let mut plan = DiscoveryMonitorPlan::default();
         let mut online_autoconnects = 0;
@@ -187,11 +188,11 @@ impl InterfaceDiscoveryLifecycle {
                     plan.recovered.push(interface.id.clone());
                 }
             } else if let Some(down_since) = interface.down_since {
-                if now_secs.saturating_sub(down_since) >= DETACH_THRESHOLD_SECS as u64 {
+                if now.saturating_sub(down_since) >= detach_after {
                     plan.detach.push(interface.id.clone());
                 }
             } else {
-                interface.down_since = Some(now_secs);
+                interface.down_since = Some(now);
                 plan.marked_down.push(interface.id.clone());
             }
         }
@@ -209,10 +210,6 @@ impl InterfaceDiscoveryLifecycle {
         plan.enable_bootstrap =
             online_autoconnects == 0 && bootstrap_interface_count(interfaces) == 0;
         plan
-    }
-
-    pub const fn initial_autoconnect_ran(&self) -> bool {
-        self.initial_autoconnect_ran
     }
 }
 
@@ -256,8 +253,9 @@ pub fn plan_autoconnect_with_policy(
     policy: AutoconnectInterfacePolicy<'_>,
 ) -> Option<AutoconnectPlan> {
     if info.interface_type != "BackboneInterface"
+        || !autoconnect_qualified(info, policy.allow_unverified)
+        || !autoconnect_costs_acceptable(info, policy.destination_value, policy.pr_value)
         || interface_exists(info, existing)
-        || (!policy.allow_unverified && !verified_autoconnect_implementation(info))
     {
         return None;
     }
@@ -276,14 +274,34 @@ pub fn plan_autoconnect_with_policy(
     })
 }
 
-fn verified_autoconnect_implementation(info: &DiscoveredInterface) -> bool {
+/// Whether `info` meets the auto-connect criteria: a transport node, then either
+/// `allow_unverified` or RNS at [`AUTOCONNECT_MIN_VERSION`] or later
+/// (`InterfaceDiscovery.autoconnect_qualified`, `RNS/Discovery.py:793-802`).
+pub fn autoconnect_qualified(info: &DiscoveredInterface, allow_unverified: bool) -> bool {
+    if !info.transport {
+        return false;
+    }
+    if allow_unverified {
+        return true;
+    }
     if info.impl_name.as_deref() != Some("RNS") {
         return false;
     }
     let Some(version) = info.version.as_deref().and_then(version_tuple) else {
         return false;
     };
-    version.as_slice() >= &[1, 5, 2]
+    version.as_slice() >= AUTOCONNECT_MIN_VERSION.as_slice()
+}
+
+/// Whether each announced stamp cost is at most the value this node grinds to, both
+/// quantized and an absent cost counting as 0 (`RNS/Discovery.py:815-826`).
+pub fn autoconnect_costs_acceptable(
+    info: &DiscoveredInterface,
+    destination_value: f64,
+    pr_value: f64,
+) -> bool {
+    quantize_cost(info.dst_cost.unwrap_or(0.0)) <= quantize_cost(destination_value)
+        && quantize_cost(info.pr_cost.unwrap_or(0.0)) <= quantize_cost(pr_value)
 }
 
 fn version_tuple(value: &str) -> Option<Vec<u32>> {

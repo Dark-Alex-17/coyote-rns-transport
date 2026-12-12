@@ -1,3 +1,4 @@
+mod announce;
 mod control;
 mod events;
 mod model;

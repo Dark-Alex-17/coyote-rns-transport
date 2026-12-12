@@ -170,7 +170,7 @@ fn crate_readme_pins_the_consumer_contract() {
 
     assert_eq!(
         crate_version(),
-        "0.18.5",
+        "0.19.0",
         "coyote-rns-transport should declare the published version; bump this pin with the crate"
     );
 
@@ -194,7 +194,7 @@ fn crate_readme_pins_the_consumer_contract() {
 
     for required in [
         "name = \"coyote-rns-transport\"",
-        "version = \"0.18.5\"",
+        "version = \"0.19.0\"",
         "description = \"Coyote's published fork of reticulum-rs-transport",
         "license.workspace = true",
         "rns-core.workspace = true",
@@ -617,7 +617,7 @@ fn check_ledger_rows_name_a_patch_from_the_legend(
     // Every release carries a Python-in-the-loop proof: at least one interop
     // fixture row is attributed to a patch named for it.
     let interop_rows: Vec<&(&str, &str)> =
-        rows.iter().filter(|(file, _)| file.contains("/python_channel_interop_parts/")).collect();
+        rows.iter().filter(|(file, _)| is_python_interop_fixture(file)).collect();
     let found = if interop_rows.is_empty() {
         "the table has no interop rows".to_string()
     } else {
@@ -627,9 +627,9 @@ fn check_ledger_rows_name_a_patch_from_the_legend(
     };
     assert!(
         interop_rows.iter().any(|(_, patch)| patch.contains("Python-in-the-loop")),
-        "the {label} table should attribute at least one `python_channel_interop_parts/` row to a \
-         patch whose legend phrase contains `Python-in-the-loop`: every release section owes a \
-         Python-in-the-loop proof, and the ledger shows it by naming the patch for it; {found}"
+        "the {label} table should attribute a `python_channel_interop_parts/` or \
+         `python_rns_1_6_interop_parts/` row to a patch whose legend phrase contains \
+         `Python-in-the-loop`: every release section owes a Python-in-the-loop proof; {found}"
     );
 }
 
@@ -1195,5 +1195,6 @@ include!("fork_publish_contract_parts/lxmd_smoke_free_ports_probe.rs");
 include!("fork_publish_contract_parts/lxmd_smoke_free_ports_probe2.rs");
 
 include!("fork_publish_contract_parts/lxmd_smoke_free_ports_probe3.rs");
-
 include!("fork_publish_contract_parts/hil_core_case_names_probe.rs");
+include!("fork_publish_contract_parts/ci_stamp_policy_flags_probe.rs");
+include!("fork_publish_contract_parts/hil_exact_lists_probe.rs");

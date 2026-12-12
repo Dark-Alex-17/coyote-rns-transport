@@ -5,10 +5,12 @@ pub(super) const STOP_BUDGET: Duration = Duration::from_secs(5);
 
 impl Transport {
     /// Shuts the transport down: detaches every interface and waits for their
-    /// workers, then cancels the transport and waits for the shared-instance
-    /// tasks and the management task. Interface workers go first because they
-    /// may be blocked handing a packet to the management task, which has to
-    /// stay alive to receive it. The interface wait, the shared-instance task
+    /// workers, then cancels the transport and waits for the interface
+    /// discovery worker, the shared-instance tasks, the announce stamp grinds
+    /// and deferred announces, and the management task. Interface workers go
+    /// first because they may be blocked handing a packet to the management
+    /// task, which has to stay alive to receive it. The interface wait, the
+    /// discovery worker wait, the shared-instance task wait, the announce task
     /// wait, the management wait and the receipt sweep that follows share one
     /// 5 s budget; whatever is still running or still locked when it runs out
     /// is aborted or skipped and logged. On every link it can lock,
@@ -64,7 +66,9 @@ impl Transport {
             }
         }
         self.cancel.cancel();
+        self.join_interface_discovery(deadline).await;
         self.join_shared_instance_tasks(deadline).await;
+        self.announce_emitter.join_tasks(deadline).await;
         let manage_task = {
             let mut slot = self.manage_task.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
             slot.take()

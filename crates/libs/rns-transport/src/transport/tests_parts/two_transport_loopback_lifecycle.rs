@@ -7,13 +7,16 @@
 // disturbing the link. Helpers come from the sibling `tests_parts` files included into
 // this module.
 
-use crate::packet::PACKET_DATA_MAX;
+use crate::destination::link::LEGACY_RETICULUM_MTU;
+use crate::destination::MIN_ANNOUNCE_DATA_LENGTH;
 use crate::resource::RANDOM_HASH_SIZE;
 
 const STOP_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// An announce whose app data cannot fit the packet buffer fails to build.
-const UNBUILDABLE_APP_DATA_LEN: usize = PACKET_DATA_MAX + 1;
+/// The shortest app data that takes an unratcheted, unstamped announce one byte past the
+/// 500-byte rule, counted with a 19-byte header and a 16-byte transport id
+/// (`RNS/Packet.py:240-243`), so the announce fails to build.
+const UNBUILDABLE_APP_DATA_LEN: usize = LEGACY_RETICULUM_MTU - 19 - MIN_ANNOUNCE_DATA_LENGTH - 16 + 1;
 
 /// A link pair that keeps the initiator's `Link` so tests can inspect it and encrypt
 /// packets for it directly, and the responder's destination so tests can register request
@@ -229,7 +232,7 @@ async fn try_send_announce_reports_the_build_error() {
 
     assert!(matches!(
         transport.try_send_announce(&destination, Some(&oversized)).await,
-        Err(RnsError::OutOfMemory)
+        Err(RnsError::AnnounceTooLarge { .. })
     ));
     assert!(transport.try_send_announce(&destination, Some(b"small")).await.is_ok());
 }

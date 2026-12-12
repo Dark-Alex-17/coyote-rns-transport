@@ -25,6 +25,7 @@ use rns_transport::hash::AddressHash;
 use rns_transport::identity::PrivateIdentity;
 use rns_transport::iface::local::{LocalUnixClient, LocalUnixEndpoint, LocalUnixServer};
 use rns_transport::rand_core::OsRng;
+use rns_transport::stamp::StampPolicy;
 use rns_transport::transport::{
     AnnounceEvent, SharedInstanceEndpoint, SharedInstanceOptions, Transport, TransportConfig,
 };
@@ -76,6 +77,7 @@ async fn unix_server(
     shared_instance: bool,
 ) -> (Transport, broadcast::Receiver<AnnounceEvent>) {
     let mut config = TransportConfig::new(name, &PrivateIdentity::new_from_rand(OsRng), false);
+    config.set_stamp_policy(StampPolicy::disabled());
     config.set_transport_enabled(true);
     let transport = Transport::new(config);
     let announces = transport.recv_announces().await;
@@ -101,8 +103,9 @@ async fn unix_local_client(
     name: &str,
     socket: &Path,
 ) -> (Transport, broadcast::Receiver<AnnounceEvent>) {
-    let transport =
-        Transport::new(TransportConfig::new(name, &PrivateIdentity::new_from_rand(OsRng), false));
+    let mut config = TransportConfig::new(name, &PrivateIdentity::new_from_rand(OsRng), false);
+    config.set_stamp_policy(StampPolicy::disabled());
+    let transport = Transport::new(config);
     let announces = transport.recv_announces().await;
     transport
         .attach_shared_instance(
@@ -118,8 +121,9 @@ async fn unix_local_client(
 /// connect event fired.
 #[deny(clippy::await_holding_invalid_type)]
 async fn plain_unix_connector(name: &str, socket: &Path) -> Transport {
-    let transport =
-        Transport::new(TransportConfig::new(name, &PrivateIdentity::new_from_rand(OsRng), false));
+    let mut config = TransportConfig::new(name, &PrivateIdentity::new_from_rand(OsRng), false);
+    config.set_stamp_policy(StampPolicy::disabled());
+    let transport = Transport::new(config);
     let (connect_tx, mut connect_rx) = mpsc::channel(4);
     let client = LocalUnixClient::new_connect(LocalUnixEndpoint::filesystem(socket.to_path_buf()))
         .with_connect_events(connect_tx);

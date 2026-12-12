@@ -19,6 +19,7 @@ use rns_transport::hash::AddressHash;
 use rns_transport::identity::PrivateIdentity;
 use rns_transport::iface::tcp_server::TcpServer;
 use rns_transport::rand_core::OsRng;
+use rns_transport::stamp::StampPolicy;
 use rns_transport::transport::{
     AnnounceEvent, SharedInstanceEndpoint, SharedInstanceEvent, SharedInstanceOptions, Transport,
     TransportConfig,
@@ -56,6 +57,7 @@ async fn shared_instance() -> SharedInstance {
         &PrivateIdentity::new_from_rand(OsRng),
         false,
     );
+    config.set_stamp_policy(StampPolicy::disabled());
     config.set_transport_enabled(true);
     let transport = Transport::new(config);
     let port = free_loopback_port().await;
@@ -153,11 +155,13 @@ async fn readme_attach_and_follow_state_events(
 async fn readme_snippet_attaches_announces_and_detaches() {
     let shared = shared_instance().await;
     let mut announces = shared.transport.recv_announces().await;
-    let transport = Transport::new(TransportConfig::new(
+    let mut config = TransportConfig::new(
         "readme-shared-instance-client",
         &PrivateIdentity::new_from_rand(OsRng),
         false,
-    ));
+    );
+    config.set_stamp_policy(StampPolicy::disabled());
+    let transport = Transport::new(config);
 
     let (iface, destination) =
         readme_attach_and_announce(&transport, shared.endpoint).await.expect("the README snippet");
@@ -191,11 +195,13 @@ async fn readme_snippet_attaches_announces_and_detaches() {
 async fn readme_state_events_snippet_reads_connecting_then_connected_and_ends_on_detach() {
     let shared = shared_instance().await;
     let endpoint = shared.endpoint;
-    let transport = Arc::new(Transport::new(TransportConfig::new(
+    let mut config = TransportConfig::new(
         "readme-shared-instance-state-client",
         &PrivateIdentity::new_from_rand(OsRng),
         false,
-    )));
+    );
+    config.set_stamp_policy(StampPolicy::disabled());
+    let transport = Arc::new(Transport::new(config));
     let (labels_tx, mut labels) = mpsc::unbounded_channel();
     let follower = tokio::spawn({
         let transport = Arc::clone(&transport);

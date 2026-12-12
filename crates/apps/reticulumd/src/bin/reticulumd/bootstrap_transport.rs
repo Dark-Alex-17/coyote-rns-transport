@@ -45,6 +45,7 @@ use rns_rpc::{InterfaceRecord, ProbeReceiptRegistry};
 use rns_transport::destination::SingleInputDestination;
 use rns_transport::hash::AddressHash;
 use rns_transport::iface::tcp_server::TcpServer;
+use rns_transport::stamp::StampPolicy;
 use rns_transport::transport::{
     InboundQueueLimits, RestoredReticulumPathIdentity, Transport, TransportConfig,
 };
@@ -200,6 +201,9 @@ pub(super) async fn start_transport_and_interfaces(
         let transport_identity =
             rns_transport::identity_bridge::to_transport_private_identity(identity);
         let mut config = TransportConfig::new("daemon", &transport_identity, true);
+        // reticulumd reads no stamp settings, so its transport neither emits nor enforces stamps.
+        config.set_stamp_policy(StampPolicy::disabled());
+        config.set_storage_path(reticulum_storage_path.to_path_buf());
         config.set_transport_enabled(reticulum_transport_enabled(daemon_config));
         config.set_local_hops_delta(if local_hops_delta { 1 } else { 0 });
         config

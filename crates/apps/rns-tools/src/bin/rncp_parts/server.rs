@@ -18,6 +18,7 @@ pub(crate) async fn serve(runtime: Runtime) -> io::Result<()> {
     let mut data_events = runtime.transport.received_data_events();
     let mut resource_events = runtime.transport.resource_events();
     let mut announce_timer = interval(Duration::from_secs(5));
+    announce_timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     let mut authorized = HashMap::<AddressHash, bool>::new();
     let mut pending_requests = HashMap::<AddressHash, Vec<ReceivedData>>::new();
 

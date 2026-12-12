@@ -29,6 +29,9 @@ run_target crates/libs/lxmf-sdk/fuzz sdk_json_envelope
 run_target crates/libs/rns-transport/fuzz request_frame_decode
 run_target crates/libs/rns-transport/fuzz response_frame_decode
 run_target crates/libs/rns-transport/fuzz resource_advertisement_decode
+run_target crates/libs/rns-transport/fuzz announce_stamp_ext_decode
+run_target crates/libs/rns-transport/fuzz path_request_stamp_ext_decode
+run_target crates/libs/rns-transport/fuzz resource_request_decode
 
 artifacts="$(find crates/libs/*/fuzz/artifacts -type f 2>/dev/null || true)"
 if [[ -n "$artifacts" ]]; then

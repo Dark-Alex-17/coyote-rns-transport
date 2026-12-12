@@ -1,5 +1,6 @@
 use super::*;
 use crate::discovery::{DiscoveredInterface, DiscoveryStatus};
+use crate::stamp::{DESTINATION_VALUE, PR_VALUE};
 
 fn discovered(name: &str, host: &str, port: u16) -> DiscoveredInterface {
     DiscoveredInterface {
@@ -7,13 +8,15 @@ fn discovered(name: &str, host: &str, port: u16) -> DiscoveredInterface {
         interface_type: "BackboneInterface".to_string(),
         transport: true,
         impl_name: Some("RNS".to_string()),
-        version: Some("1.5.5".to_string()),
+        version: Some("1.6.2".to_string()),
         name: name.to_string(),
         received: 1.0,
         stamp: vec![2; 32],
-        value: 14,
+        value: 14.5,
         transport_id: "11".repeat(16),
         network_id: "22".repeat(16),
+        dst_cost: Some(23.5),
+        pr_cost: Some(15.8),
         hops: 1,
         latitude: None,
         longitude: None,
@@ -33,16 +36,12 @@ fn discovered(name: &str, host: &str, port: u16) -> DiscoveredInterface {
 }
 
 #[test]
-fn initial_autoconnect_obeys_maximum_and_duplicate_endpoint_rules() {
-    let rows = [discovered("one", "one.example", 1), discovered("two", "two.example", 2)];
-    let mut lifecycle = InterfaceDiscoveryLifecycle::default();
-    let plans = lifecycle.initial_autoconnect(&rows, &[], 1);
-    assert_eq!(plans.len(), 1);
-    assert_eq!(plans[0].target_host, "one.example");
-    assert!(lifecycle.initial_autoconnect_ran());
+fn an_endpoint_already_connected_is_not_planned_again() {
+    let info = discovered("one", "one.example", 1);
+    assert!(plan_autoconnect(&info, &[]).is_some());
     let existing = [RuntimeInterfaceState {
         id: "existing".to_string(),
-        autoconnect_hash: Some(endpoint_hash(&rows[0])),
+        autoconnect_hash: Some(endpoint_hash(&info)),
         autoconnect_source: None,
         target_host: None,
         target_port: None,
@@ -51,7 +50,7 @@ fn initial_autoconnect_obeys_maximum_and_duplicate_endpoint_rules() {
         online: true,
         down_since: None,
     }];
-    assert!(plan_autoconnect(&rows[0], &existing).is_none());
+    assert!(plan_autoconnect(&info, &existing).is_none());
 }
 
 #[test]
@@ -64,7 +63,7 @@ fn autoconnect_policy_carries_mode_gravity_and_internal_announce_flag() {
             mode: Some("gateway"),
             gravity: 7,
             announces_to_internal: true,
-            allow_unverified: false,
+            ..AutoconnectInterfacePolicy::default()
         },
     )
     .expect("eligible discovered interface");
@@ -74,7 +73,7 @@ fn autoconnect_policy_carries_mode_gravity_and_internal_announce_flag() {
 }
 
 #[test]
-fn rns_1_5_5_autoconnect_requires_verified_backbone_unless_overridden() {
+fn autoconnect_requires_verified_backbone_unless_overridden() {
     let mut info = discovered("relay", "relay.example", 4242);
     assert!(plan_autoconnect(&info, &[]).is_some());
 
@@ -83,9 +82,9 @@ fn rns_1_5_5_autoconnect_requires_verified_backbone_unless_overridden() {
     info.impl_name = Some("other-stack".to_string());
     assert!(plan_autoconnect(&info, &[]).is_none());
     info.impl_name = Some("RNS".to_string());
-    info.version = Some("1.5.1".to_string());
+    info.version = Some("1.6.0".to_string());
     assert!(plan_autoconnect(&info, &[]).is_none());
-    info.version = Some("1.5.2".to_string());
+    info.version = Some("1.6.1".to_string());
     assert!(plan_autoconnect(&info, &[]).is_some());
 
     info.interface_type = "TCPServerInterface".to_string();
@@ -97,6 +96,68 @@ fn rns_1_5_5_autoconnect_requires_verified_backbone_unless_overridden() {
         ..AutoconnectInterfacePolicy::default()
     };
     assert!(plan_autoconnect_with_policy(&info, &[], override_policy).is_some());
+}
+
+#[test]
+fn autoconnect_qualified_checks_transport_first_then_override_then_implementation() {
+    assert_eq!(AUTOCONNECT_MIN_VERSION, [1, 6, 1]);
+    let mut info = discovered("relay", "relay.example", 4242);
+    assert!(autoconnect_qualified(&info, false));
+
+    info.transport = false;
+    assert!(!autoconnect_qualified(&info, false));
+    assert!(!autoconnect_qualified(&info, true));
+
+    info.transport = true;
+    info.impl_name = None;
+    info.version = None;
+    assert!(!autoconnect_qualified(&info, false));
+    assert!(autoconnect_qualified(&info, true));
+
+    info.impl_name = Some("RNS".to_string());
+    for (version, qualified) in
+        [("1.6.0", false), ("1.6.1", true), ("1.6.1rc1", true), ("1.10", true), ("x", false)]
+    {
+        info.version = Some(version.to_string());
+        assert_eq!(autoconnect_qualified(&info, false), qualified, "{version}");
+    }
+}
+
+#[test]
+fn autoconnect_costs_compare_each_quantized_cost_with_its_value() {
+    let mut info = discovered("relay", "relay.example", 4242);
+    info.dst_cost = Some(25.0);
+    info.pr_cost = Some(15.8);
+    assert!(autoconnect_costs_acceptable(&info, 25.0, 15.8));
+    assert!(!autoconnect_costs_acceptable(&info, 24.99, 15.8));
+    assert!(!autoconnect_costs_acceptable(&info, 25.0, 15.7));
+
+    info.dst_cost = Some(25.001);
+    assert!(autoconnect_costs_acceptable(&info, 25.0, 15.8), "quantizes to 25.0");
+
+    info.dst_cost = None;
+    info.pr_cost = Some(16.0);
+    assert!(!autoconnect_costs_acceptable(&info, 0.0, 15.8), "pr cost is checked on its own");
+    info.pr_cost = None;
+    assert!(autoconnect_costs_acceptable(&info, 0.0, 0.0), "an absent cost counts as 0");
+}
+
+#[test]
+fn autoconnect_policy_defaults_to_python_values_and_gates_on_cost_before_existence() {
+    let policy = AutoconnectInterfacePolicy::default();
+    assert_eq!(policy.destination_value, DESTINATION_VALUE);
+    assert_eq!(policy.pr_value, PR_VALUE);
+    assert_eq!(PR_VALUE, 15.8);
+
+    let mut info = discovered("relay", "relay.example", 4242);
+    info.dst_cost = Some(DESTINATION_VALUE + 1.0);
+    assert!(plan_autoconnect(&info, &[]).is_none());
+    let generous = AutoconnectInterfacePolicy { destination_value: 30.0, ..policy };
+    assert!(plan_autoconnect_with_policy(&info, &[], generous).is_some());
+
+    info.transport = false;
+    let unverified = AutoconnectInterfacePolicy { allow_unverified: true, ..generous };
+    assert!(plan_autoconnect_with_policy(&info, &[], unverified).is_none());
 }
 
 #[test]

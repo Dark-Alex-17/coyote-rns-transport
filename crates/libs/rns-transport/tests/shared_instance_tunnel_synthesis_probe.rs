@@ -26,6 +26,7 @@ use rns_transport::iface::hdlc::Hdlc;
 use rns_transport::iface::local::LocalUnixEndpoint;
 use rns_transport::packet::{Packet, PacketType};
 use rns_transport::rand_core::OsRng;
+use rns_transport::stamp::StampPolicy;
 use rns_transport::transport::{
     SharedInstanceEndpoint, SharedInstanceEvent, SharedInstanceOptions, Transport, TransportConfig,
 };
@@ -58,7 +59,9 @@ const TUNNEL_BODY: usize = PUBLIC_KEY_LENGTH * 2 + HASH_SIZE + ADDRESS_HASH_SIZE
 
 /// A non-broadcasting transport under `identity`.
 fn transport_under(name: &str, identity: &PrivateIdentity) -> Transport {
-    Transport::new(TransportConfig::new(name, identity, false))
+    let mut config = TransportConfig::new(name, identity, false);
+    config.set_stamp_policy(StampPolicy::disabled());
+    Transport::new(config)
 }
 
 /// The full interface hash the transport registered for `iface`, which is what the

@@ -2,14 +2,19 @@
 mod tests {
     use super::*;
 
+    fn non_transport(announce_queue_len: usize, announce_cap: usize, timeout_secs: u64) -> PathRequests {
+        let identity = AddressHash::new_from_rand(OsRng);
+        PathRequests::new("", identity, false, announce_queue_len, announce_cap, timeout_secs)
+    }
+
     #[test]
     fn path_request_roundtrip() {
-        let mut testee = PathRequests::new("", None, 16, 16, 30);
+        let mut testee = non_transport(16, 16, 30);
 
         let dest = AddressHash::new_from_rand(OsRng);
         let iface = AddressHash::new_from_rand(OsRng);
 
-        let encoded = testee.generate(&dest, None);
+        let encoded = testee.generate(&dest, None, None);
         let decoded = testee.decode(encoded.data.as_slice(), iface).unwrap();
 
         assert_eq!(decoded.destination, dest);
@@ -17,7 +22,7 @@ mod tests {
 
     #[test]
     fn recursive_path_request_preserves_supplied_tag() {
-        let mut testee = PathRequests::new("", None, 16, 16, 30);
+        let mut testee = non_transport(16, 16, 30);
         let destination = AddressHash::new_from_rand(OsRng);
         let iface = AddressHash::new_from_rand(OsRng);
         let tag = vec![0xAA; ADDRESS_HASH_SIZE];
@@ -28,15 +33,16 @@ mod tests {
         let decoded = PathRequest::decode(packet.data.as_slice(), "").expect("decode request");
 
         assert_eq!(decoded.tag_bytes, tag);
+        assert_eq!(decoded.stamp_ext, None, "recursive requests are sent unstamped");
     }
 
     #[test]
     fn duplicate_path_request_entries_expire() {
-        let mut testee = PathRequests::new("", None, 16, 16, 1);
+        let mut testee = non_transport(16, 16, 1);
         let destination = AddressHash::new_from_rand(OsRng);
         let iface = AddressHash::new_from_rand(OsRng);
         let tag = vec![0x55; ADDRESS_HASH_SIZE];
-        let packet = testee.generate(&destination, Some(tag));
+        let packet = testee.generate(&destination, Some(tag), None);
         let now = Instant::now();
 
         assert!(testee.decode_at(packet.data.as_slice(), iface, now).is_some());
@@ -49,13 +55,13 @@ mod tests {
 
     #[test]
     fn duplicate_path_requests_use_exact_destination_and_tag_key() {
-        let mut receiver = PathRequests::new("", None, 16, 16, 30);
+        let mut receiver = non_transport(16, 16, 30);
         let requester = AddressHash::new_from_rand(OsRng);
-        let mut sender = PathRequests::new("", Some(requester), 16, 16, 30);
+        let mut sender = PathRequests::new("", requester, true, 16, 16, 30);
         let destination = AddressHash::new_from_rand(OsRng);
         let iface = AddressHash::new_from_rand(OsRng);
         let tag = vec![0x56; ADDRESS_HASH_SIZE];
-        let packet = sender.generate(&destination, Some(tag));
+        let packet = sender.generate(&destination, Some(tag), None);
         let now = Instant::now();
 
         let decoded = receiver
@@ -67,17 +73,17 @@ mod tests {
 
     #[test]
     fn duplicate_path_requests_suppress_replays_across_requesters_and_interfaces() {
-        let mut receiver = PathRequests::new("", None, 16, 16, 30);
+        let mut receiver = non_transport(16, 16, 30);
         let requester_a = AddressHash::new_from_rand(OsRng);
         let requester_b = AddressHash::new_from_rand(OsRng);
-        let mut sender_a = PathRequests::new("", Some(requester_a), 16, 16, 30);
-        let mut sender_b = PathRequests::new("", Some(requester_b), 16, 16, 30);
+        let mut sender_a = PathRequests::new("", requester_a, true, 16, 16, 30);
+        let mut sender_b = PathRequests::new("", requester_b, true, 16, 16, 30);
         let destination = AddressHash::new_from_rand(OsRng);
         let iface_a = AddressHash::new_from_rand(OsRng);
         let iface_b = AddressHash::new_from_rand(OsRng);
         let tag = vec![0x57; ADDRESS_HASH_SIZE];
-        let packet_a = sender_a.generate(&destination, Some(tag.clone()));
-        let packet_b = sender_b.generate(&destination, Some(tag));
+        let packet_a = sender_a.generate(&destination, Some(tag.clone()), None);
+        let packet_b = sender_b.generate(&destination, Some(tag), None);
         let now = Instant::now();
 
         assert!(receiver.decode_at(packet_a.data.as_slice(), iface_a, now).is_some());
@@ -97,7 +103,7 @@ mod tests {
 
     #[test]
     fn rns_1_5_path_request_batch_coalesces_destination_and_retains_interfaces() {
-        let mut testee = PathRequests::new("", None, 16, 16, 30);
+        let mut testee = non_transport(16, 16, 30);
         let destination = AddressHash::new_from_rand(OsRng);
         let iface_a = AddressHash::new_from_rand(OsRng);
         let iface_b = AddressHash::new_from_rand(OsRng);
@@ -111,7 +117,7 @@ mod tests {
 
     #[test]
     fn rns_1_5_discovery_timeout_uses_slow_medium_lower_bound() {
-        let mut testee = PathRequests::new("", None, 16, 16, 15);
+        let mut testee = non_transport(16, 16, 15);
         let destination = AddressHash::new_from_rand(OsRng);
         let iface = AddressHash::new_from_rand(OsRng);
         let now = Instant::now();
@@ -132,7 +138,7 @@ mod tests {
 
     #[test]
     fn rns_1_5_discovery_timeout_tracks_the_current_medium_lower_bound() {
-        let mut testee = PathRequests::new("", None, 16, 16, 15);
+        let mut testee = non_transport(16, 16, 15);
 
         testee.set_request_timeout_lower_bound(Duration::from_secs(90));
         assert_eq!(testee.request_timeout, Duration::from_secs(90));
@@ -146,7 +152,7 @@ mod tests {
 
     #[test]
     fn rns_1_5_prequeue_discovery_expiry_rebases_when_slow_request_engages() {
-        let mut testee = PathRequests::new("", None, 16, 16, 15);
+        let mut testee = non_transport(16, 16, 15);
         let destination = AddressHash::new_from_rand(OsRng);
         let iface = AddressHash::new_from_rand(OsRng);
         assert!(testee.register_discovery_before_queue(&destination, iface));
@@ -167,7 +173,7 @@ mod tests {
 
     #[test]
     fn matching_announce_consumes_waiting_discovery_requesters() {
-        let mut testee = PathRequests::new("", None, 1, 1, 30);
+        let mut testee = non_transport(1, 1, 30);
         let destination = AddressHash::new_from_rand(OsRng);
         let other_destination = AddressHash::new_from_rand(OsRng);
         let iface_a = AddressHash::new_from_rand(OsRng);
@@ -187,7 +193,7 @@ mod tests {
 
     #[test]
     fn local_responses_are_throttled_per_interface() {
-        let mut testee = PathRequests::new("", None, 16, 16, 30);
+        let mut testee = non_transport(16, 16, 30);
         let destination = AddressHash::new_from_rand(OsRng);
         let iface_a = AddressHash::new_from_rand(OsRng);
         let iface_b = AddressHash::new_from_rand(OsRng);
@@ -201,7 +207,7 @@ mod tests {
 
     #[test]
     fn local_response_throttle_expires_after_cooldown() {
-        let mut testee = PathRequests::new("", None, 16, 16, 30);
+        let mut testee = non_transport(16, 16, 30);
         let destination = AddressHash::new_from_rand(OsRng);
         let iface = AddressHash::new_from_rand(OsRng);
         let requester = Some(AddressHash::new_from_rand(OsRng));
@@ -220,7 +226,7 @@ mod tests {
 
     #[test]
     fn local_response_throttle_is_scoped_per_requesting_transport() {
-        let mut testee = PathRequests::new("", None, 16, 16, 30);
+        let mut testee = non_transport(16, 16, 30);
         let destination = AddressHash::new_from_rand(OsRng);
         let requester_a = Some(AddressHash::new_from_rand(OsRng));
         let requester_b = Some(AddressHash::new_from_rand(OsRng));
@@ -234,7 +240,7 @@ mod tests {
 
     #[test]
     fn local_response_throttle_is_scoped_per_request_tag() {
-        let mut testee = PathRequests::new("", None, 16, 16, 30);
+        let mut testee = non_transport(16, 16, 30);
         let destination = AddressHash::new_from_rand(OsRng);
         let requester = Some(AddressHash::new_from_rand(OsRng));
         let iface = AddressHash::new_from_rand(OsRng);
@@ -247,7 +253,7 @@ mod tests {
 
     #[test]
     fn refreshing_an_expired_local_response_does_not_drop_the_new_entry() {
-        let mut testee = PathRequests::new("", None, 16, 16, 30);
+        let mut testee = non_transport(16, 16, 30);
         let destination = AddressHash::new_from_rand(OsRng);
         let requester = Some(AddressHash::new_from_rand(OsRng));
         let iface = AddressHash::new_from_rand(OsRng);
@@ -277,7 +283,7 @@ mod tests {
 
     #[test]
     fn outgoing_path_requests_are_throttled_like_python() {
-        let mut testee = PathRequests::new("", None, 16, 16, 30);
+        let mut testee = non_transport(16, 16, 30);
         let destination = AddressHash::new_from_rand(OsRng);
         let cooldown = Duration::from_secs(20);
         let now = Instant::now();
@@ -298,7 +304,7 @@ mod tests {
 
     #[test]
     fn refreshing_outgoing_path_request_survives_stale_queue_entry() {
-        let mut testee = PathRequests::new("", None, 16, 16, 30);
+        let mut testee = non_transport(16, 16, 30);
         let destination = AddressHash::new_from_rand(OsRng);
         let cooldown = Duration::from_secs(20);
         let now = Instant::now();
@@ -316,7 +322,7 @@ mod tests {
 
     #[test]
     fn recursive_request_caps_are_scoped_per_interface() {
-        let mut testee = PathRequests::new("", None, 16, 1, 30);
+        let mut testee = non_transport(16, 1, 30);
         let destination_a = AddressHash::new_from_rand(OsRng);
         let destination_b = AddressHash::new_from_rand(OsRng);
         let iface_a = AddressHash::new_from_rand(OsRng);
@@ -329,7 +335,7 @@ mod tests {
 
     #[test]
     fn recursive_request_queue_limit_is_scoped_per_interface() {
-        let mut testee = PathRequests::new("", None, 1, 0, 30);
+        let mut testee = non_transport(1, 0, 30);
         let destination_a = AddressHash::new_from_rand(OsRng);
         let destination_b = AddressHash::new_from_rand(OsRng);
         let iface_a = AddressHash::new_from_rand(OsRng);
@@ -342,7 +348,7 @@ mod tests {
 
     #[test]
     fn expired_recursive_requests_release_interface_capacity() {
-        let mut testee = PathRequests::new("", None, 1, 1, 1);
+        let mut testee = non_transport(1, 1, 1);
         let destination_a = AddressHash::new_from_rand(OsRng);
         let destination_b = AddressHash::new_from_rand(OsRng);
         let iface = AddressHash::new_from_rand(OsRng);

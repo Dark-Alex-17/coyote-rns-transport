@@ -36,6 +36,37 @@ where
 {
     let mut header = [0u8; 4];
     read_exact(stream, &mut header).await?;
+    recv_payload(stream, header, max_len).await
+}
+
+/// [`recv_frame`] for a reply, except that a peer closing before the first
+/// header byte reads `Ok(None)` rather than [`RpcError::Io`], which is how
+/// `rpc_loop` answers a request it does not serve (RNS 1.6.2
+/// `RNS/Reticulum.py:1668`). EOF after the first byte is still
+/// `UnexpectedEof`.
+pub(super) async fn recv_reply_frame<S>(
+    stream: &mut S,
+    max_len: usize,
+) -> Result<Option<Vec<u8>>, RpcError>
+where
+    S: AsyncRead + Unpin,
+{
+    let mut header = [0u8; 4];
+    if stream.read(&mut header[..1]).await.map_err(RpcError::Io)? == 0 {
+        return Ok(None);
+    }
+    read_exact(stream, &mut header[1..]).await?;
+    recv_payload(stream, header, max_len).await.map(Some)
+}
+
+async fn recv_payload<S>(
+    stream: &mut S,
+    header: [u8; 4],
+    max_len: usize,
+) -> Result<Vec<u8>, RpcError>
+where
+    S: AsyncRead + Unpin,
+{
     let len = match i32::from_be_bytes(header) {
         -1 => {
             let mut wide = [0u8; 8];

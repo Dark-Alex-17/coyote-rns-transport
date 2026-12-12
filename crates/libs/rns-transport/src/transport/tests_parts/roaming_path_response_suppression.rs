@@ -34,7 +34,7 @@ async fn roaming_suppression_only_applies_to_roaming_mode() {
 
     let path_request = {
         let mut guard = handler.lock().await;
-        guard.path_requests.generate(&destination, Some(vec![0x67; crate::hash::ADDRESS_HASH_SIZE]))
+        guard.path_requests.generate(&destination, Some(vec![0x67; crate::hash::ADDRESS_HASH_SIZE]), None)
     };
 
     {

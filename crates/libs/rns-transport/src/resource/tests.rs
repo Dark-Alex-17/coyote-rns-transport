@@ -750,7 +750,7 @@ mod tests {
         let request = receiver.build_request(Instant::now(), Duration::from_millis(50), TEST_ARRIVAL_INTERVAL, RequestTrigger::Immediate);
 
         assert!(
-            !request.hashmap_exhausted,
+            !request.wants_hashmap(),
             "the first {WINDOW} fragments are mapped by segment zero — nothing to ask the sender for"
         );
         assert_eq!(request.requested_hashes.len(), WINDOW, "the window should be full of real fragment requests");
@@ -769,15 +769,15 @@ mod tests {
         // zero maps only its first two slots — the state a large transfer
         // is in from its very first request.
         let first = receiver.build_request(now, Duration::from_millis(50), TEST_ARRIVAL_INTERVAL, RequestTrigger::Immediate);
-        assert!(first.hashmap_exhausted, "the next fragment is unmapped, so the map has to be asked for");
+        assert!(first.wants_hashmap(), "the next fragment is unmapped, so the map has to be asked for");
         assert_eq!(
-            first.last_map_hash,
-            Some(map_hashes[segment_len - 1]),
+            first.hashmap,
+            HashmapStatus::Exhausted { last_map_hash: map_hashes[segment_len - 1] },
             "the sender matches this against its own parts and cancels the transfer if it is not a segment boundary"
         );
 
         let second = receiver.build_request(now, Duration::from_millis(50), TEST_ARRIVAL_INTERVAL, RequestTrigger::Immediate);
-        assert!(!second.hashmap_exhausted, "asking twice for the same segment is what walks the sender's window off");
+        assert!(!second.wants_hashmap(), "asking twice for the same segment is what walks the sender's window off");
         assert!(second.requested_hashes.is_empty(), "…and there is nothing else to ask for either");
 
         // The update lands: the receiver resumes immediately.
@@ -797,7 +797,7 @@ mod tests {
             map_hashes[segment_len..segment_len * 2].to_vec(),
             "the newly mapped fragments are requested straight away"
         );
-        assert!(!third.hashmap_exhausted, "and the window they fill is mapped again");
+        assert!(!third.wants_hashmap(), "and the window they fill is mapped again");
     }
 
     /// The window opens as rounds succeed, instead of sitting at four for
@@ -937,14 +937,14 @@ mod tests {
         let now = Instant::now();
         let rtt = Duration::from_millis(50);
 
-        assert!(receiver.build_request(now, rtt, TEST_ARRIVAL_INTERVAL, RequestTrigger::Immediate).hashmap_exhausted);
+        assert!(receiver.build_request(now, rtt, TEST_ARRIVAL_INTERVAL, RequestTrigger::Immediate).wants_hashmap());
         receiver.mark_request();
 
         let still_waiting = receiver.build_request(now + Duration::from_millis(10), rtt, TEST_ARRIVAL_INTERVAL, RequestTrigger::Immediate);
-        assert!(!still_waiting.hashmap_exhausted, "a reply is still plausibly in flight");
+        assert!(!still_waiting.wants_hashmap(), "a reply is still plausibly in flight");
 
         let gave_up = receiver.build_request(now + hashmap_update_wait(rtt) + Duration::from_secs(1), rtt, TEST_ARRIVAL_INTERVAL, RequestTrigger::Immediate);
-        assert!(gave_up.hashmap_exhausted, "the update never came — ask again rather than wait forever");
+        assert!(gave_up.wants_hashmap(), "the update never came, so ask again rather than wait forever");
     }
 
     #[test]
@@ -1305,6 +1305,8 @@ mod tests {
     include!("tests_advert_kat.rs");
     include!("tests_outcome.rs");
     include!("tests_confirm_advertised.rs");
+    include!("tests_hmu_less.rs");
+    include!("tests_hashmap_stride.rs");
 
     fn resource_packet(context: PacketContext, payload: &[u8], destination: AddressHash) -> Packet {
         Packet {

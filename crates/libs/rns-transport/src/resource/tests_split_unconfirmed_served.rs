@@ -9,8 +9,7 @@ fn request_part(
     let mut map_hash = [0u8; MAPHASH_LEN];
     map_hash.copy_from_slice(&advert.hashmap[index * MAPHASH_LEN..(index + 1) * MAPHASH_LEN]);
     let request = ResourceRequest {
-        hashmap_exhausted: false,
-        last_map_hash: None,
+        hashmap: HashmapStatus::NotExhausted,
         resource_hash: advert.hash,
         requested_hashes: vec![map_hash],
     };

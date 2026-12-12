@@ -17,12 +17,12 @@ use super::RATCHET_LENGTH;
 use crate::packet::ContextFlag;
 
 #[derive(Clone, Copy)]
-struct FixedRng {
+pub(super) struct FixedRng {
     next: Wrapping<u8>,
 }
 
 impl FixedRng {
-    fn new(seed: u8) -> Self {
+    pub(super) fn new(seed: u8) -> Self {
         Self { next: Wrapping(seed) }
     }
 }
@@ -253,6 +253,28 @@ fn announce_without_ratchet_flag_ignores_ratchet_bytes() {
     let info = DestinationAnnounce::validate(&announce).expect("valid announce");
     assert!(info.ratchet.is_none());
     assert_eq!(info.app_data, app_data.as_slice());
+}
+
+#[test]
+fn a_stamp_block_copied_from_another_destination_is_not_stripped() {
+    let fixture: serde_json::Value =
+        serde_json::from_str(include_str!("../../../test-support/fixtures/rns_1_6_2_stamps.json"))
+            .expect("reference fixture");
+    let python_ext = hex::decode(fixture["announce"]["ext"].as_str().expect("ext")).expect("hex");
+    let mut destination = SingleInputDestination::new(
+        PrivateIdentity::new_from_rand(OsRng),
+        DestinationName::new("example_utilities", "announcesample.fruits"),
+    );
+    let app_data = [b"copied".as_slice(), &python_ext].concat();
+
+    let announce = destination.announce(OsRng, Some(&app_data)).expect("valid announce packet");
+    let required_cost = fixture["announce"]["required_cost"].as_f64().expect("required_cost");
+    let info =
+        DestinationAnnounce::validate_with_cost(&announce, Some(required_cost)).expect("valid");
+
+    assert_eq!(info.app_data, app_data.as_slice(), "the stamp is bound to its destination");
+    assert!(info.stamp_value.is_some());
+    assert_eq!(info.link_cost, None);
 }
 
 #[test]

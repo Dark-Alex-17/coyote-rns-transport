@@ -2,6 +2,7 @@ use std::time::{Duration, Instant};
 
 use rmpv::Value;
 
+use super::asserts::assert_decode;
 use super::*;
 use crate::hash::AddressHash;
 
@@ -11,11 +12,11 @@ const DESTINATION: [u8; 16] = [
 const VIA: [u8; 16] = [0x5a; 16];
 const INTERFACE_NAME: &str = "TCPInterface[A/127.0.0.1:4242]";
 
-fn destination() -> AddressHash {
+pub(super) fn destination() -> AddressHash {
     AddressHash::new(DESTINATION)
 }
 
-fn answering(reply: Value) -> Script {
+pub(super) fn answering(reply: Value) -> Script {
     Script::Exchange {
         form: ServerForm::Modern(Digest::Sha256),
         key: key().as_bytes().to_vec(),
@@ -24,15 +25,15 @@ fn answering(reply: Value) -> Script {
     }
 }
 
-async fn served(reply: Value) -> MockServer {
+pub(super) async fn served(reply: Value) -> MockServer {
     MockServer::spawn(answering(reply)).await
 }
 
-fn endpoint(server: &MockServer) -> RpcEndpoint {
+pub(super) fn endpoint(server: &MockServer) -> RpcEndpoint {
     RpcEndpoint::Tcp(server.addr())
 }
 
-fn request(observed: &mock_server::Observed) -> &[u8] {
+pub(super) fn request(observed: &mock_server::Observed) -> &[u8] {
     observed.request.as_deref().expect("request frame")
 }
 
@@ -49,13 +50,6 @@ const DROP_PATH_REQUEST_HEAD: &[u8] = b"\x82\xa4drop\xa4path\xb0destination_hash
 const DROP_ALL_VIA_REQUEST_HEAD: &[u8] = b"\x82\xa4drop\xa7all_via\xb0destination_hash\xc4\x10";
 const FIRST_HOP_TIMEOUT_REQUEST_HEAD: &[u8] =
     b"\x82\xa3get\xb1first_hop_timeout\xb0destination_hash\xc4\x10";
-
-fn assert_decode<T: std::fmt::Debug>(result: &Result<T, RpcError>, names: &str) {
-    match result {
-        Err(RpcError::Decode(text)) => assert!(text.contains(names), "{text:?} lacks {names:?}"),
-        other => panic!("expected Decode naming {names:?}, got {other:?}"),
-    }
-}
 
 /// A row the way `get_path_table` builds it (`RNS/Reticulum.py:1642-1645`),
 /// with `overrides` replacing or (via `None`) removing keys.
@@ -329,6 +323,7 @@ fn is_transient_follows_the_io_kind_retry_rule() {
         RpcError::Decode("x".into()),
         RpcError::UnsupportedDigest("x".into()),
         RpcError::InvalidKeyMaterial,
+        RpcError::NotServed,
     ] {
         assert!(!err.is_transient(), "{err:?}");
     }
@@ -346,6 +341,7 @@ fn every_rpc_error_variant_is_in_the_census() {
         | RpcError::Decode(_)
         | RpcError::UnsupportedDigest(_)
         | RpcError::InvalidKeyMaterial
-        | RpcError::Timeout => {}
+        | RpcError::Timeout
+        | RpcError::NotServed => {}
     }
 }

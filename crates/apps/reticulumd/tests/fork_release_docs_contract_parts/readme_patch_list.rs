@@ -3,7 +3,8 @@
 // and the Codex bullet whose removal pointer the 0.16.0 release notes
 // resolve, plus the shared-instance paragraph, register bullet and changelog
 // bullet for the AutoInterface peer count and the same three for the rnsd
-// RPC client.
+// RPC client. The 0.19.0 block that opens the list is pinned by
+// `release_0_19_0_probe.rs`, since this file sits at the test line budget.
 
 /// The Codex review workflow was removed after 0.15.1, so the README register
 /// that records 0.15.0 adding it must say so in the same bullet: a reader of
@@ -488,14 +489,34 @@ fn readme_patch_list_keeps_the_0_18_4_block_above_the_0_18_3_paragraph() {
     }
 }
 
-/// The README patch list opens with the 0.18.5 block, which names every item
-/// of the release (the rnsd path calls with `PathRow`, `drop_path_settled`
-/// and `is_transient()`, the path interface, the link establishment timeout
-/// fix, the Python-in-the-loop proofs, the test-only hygiene and the
-/// consumer pin), and runs 0.18.4, then 0.18.3 below it; the demoted
-/// blocks' content is pinned by the tests above.
+/// What the README's 0.18.5 patch-list block says, one needle per item.
+const README_0_18_5_BLOCK_NEEDLES: [&str; 16] = [
+    "path_table",
+    "drop_path_settled",
+    "is_transient",
+    "PathRow",
+    "RNS/Reticulum.py:1274-1334",
+    "path_interface",
+    "PathIface",
+    "interface_events",
+    "RNS/Link.py:282-283",
+    "python_shared_instance_rpc_roaming.rs",
+    "python_shared_instance_rpc_roaming_restart.rs",
+    "shared_instance_rpc_paths_probe.rs",
+    "tests/support/stdlib_rpc_handshake.rs",
+    "coyote-rns-transport = \"0.18.5\"",
+    "request_path",
+    "nothing to opt into",
+];
+
+/// The demoted 0.18.5 block sits above the 0.18.4 and 0.18.3 blocks as
+/// history: it still names every item of the release (the rnsd path calls
+/// with `PathRow`, `drop_path_settled` and `is_transient()`, the path
+/// interface, the link establishment timeout fix, the Python-in-the-loop
+/// proofs, the test-only hygiene and the consumer pin); the demoted 0.18.4
+/// block's content is pinned by the test above.
 #[test]
-fn readme_patch_list_opens_with_the_0_18_5_block_and_keeps_the_0_18_4_paragraph() {
+fn readme_patch_list_keeps_the_0_18_5_block_above_the_0_18_4_paragraph() {
     let readme = read_repo_file("crates/libs/rns-transport/README.md");
     let patch_list = crate_readme_section(&readme, "Patch list")
         .split_whitespace()
@@ -504,14 +525,8 @@ fn readme_patch_list_opens_with_the_0_18_5_block_and_keeps_the_0_18_4_paragraph(
     let marker_0_18_5 = "What `0.18.5` carries on top of `0.18.4`:";
     let marker_0_18_4 = "What `0.18.4` carries on top of `0.18.3`:";
     let marker_0_18_3 = "What `0.18.3` carries on top of `0.18.2`:";
-    let at_0_18_5 = patch_list
-        .find(marker_0_18_5)
-        .expect("the README patch list should open with the 0.18.5 block");
-    assert_eq!(
-        patch_list.find("What `"),
-        Some(at_0_18_5),
-        "the README patch list should open with the 0.18.5 block, not another release's"
-    );
+    let at_0_18_5 =
+        patch_list.find(marker_0_18_5).expect("the README patch list should keep the 0.18.5 block");
     let at_0_18_4 =
         patch_list.find(marker_0_18_4).expect("the README patch list should keep the 0.18.4 block");
     let at_0_18_3 =
@@ -522,27 +537,10 @@ fn readme_patch_list_opens_with_the_0_18_5_block_and_keeps_the_0_18_4_paragraph(
     );
 
     let block_0_18_5 = &patch_list[at_0_18_5..at_0_18_4];
-    for needle in [
-        "path_table",
-        "drop_path_settled",
-        "is_transient",
-        "PathRow",
-        "RNS/Reticulum.py:1274-1334",
-        "path_interface",
-        "PathIface",
-        "interface_events",
-        "RNS/Link.py:282-283",
-        "python_shared_instance_rpc_roaming.rs",
-        "python_shared_instance_rpc_roaming_restart.rs",
-        "shared_instance_rpc_paths_probe.rs",
-        "tests/support/stdlib_rpc_handshake.rs",
-        "coyote-rns-transport = \"0.18.5\"",
-        "request_path",
-        "nothing to opt into",
-    ] {
+    for needle in README_0_18_5_BLOCK_NEEDLES {
         assert!(
             block_0_18_5.contains(needle),
-            "the README 0.18.5 block should say {needle:?}:\n{block_0_18_5}"
+            "the README 0.18.5 block should still say {needle:?}:\n{block_0_18_5}"
         );
     }
 }

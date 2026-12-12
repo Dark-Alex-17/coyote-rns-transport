@@ -16,8 +16,7 @@ fn resource_manager_serves_no_parts_to_a_request_from_another_link() {
     let (mut manager, mut link_a, mut link_b, resource_hash) = outgoing_on_link_a();
     let first_map_hash = manager.outgoing[&resource_hash].map_hashes[0];
     let request = ResourceRequest {
-        hashmap_exhausted: false,
-        last_map_hash: None,
+        hashmap: HashmapStatus::NotExhausted,
         resource_hash,
         requested_hashes: vec![first_map_hash],
     };

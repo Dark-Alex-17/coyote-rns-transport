@@ -1,4 +1,5 @@
 use super::*;
+use crate::announce_send::try_announce_logged;
 use reticulum_daemon::announce_names::{
     encode_delivery_announce_app_data_with_capabilities,
     encode_propagation_node_app_data as encode_python_propagation_node_app_data,
@@ -117,21 +118,19 @@ impl TransportBridge {
                 transport
                     .set_destination_announce_app_data(destination, propagation_app_data.clone())
                     .await;
-                if let Err(error) =
-                    transport.try_send_announce(destination, propagation_app_data.as_deref()).await
-                {
-                    log::warn!("[daemon] propagation announce not sent: {error}");
-                }
+                try_announce_logged(
+                    &transport,
+                    destination,
+                    propagation_app_data.as_deref(),
+                    "propagation announce",
+                )
+                .await;
             }
             if let Some(destination) = control_destination.as_ref() {
-                if let Err(error) = transport.try_send_announce(destination, None).await {
-                    log::warn!("[daemon] control announce not sent: {error}");
-                }
+                try_announce_logged(&transport, destination, None, "control announce").await;
             }
             if let Some(destination) = probe_destination.as_ref() {
-                if let Err(error) = transport.try_send_announce(destination, None).await {
-                    log::warn!("[daemon] probe announce not sent: {error}");
-                }
+                try_announce_logged(&transport, destination, None, "probe announce").await;
             }
         });
         Ok(())
@@ -149,29 +148,25 @@ impl AnnounceBridge for TransportBridge {
         let probe_destination = self.probe_destination.clone();
         tokio::spawn(async move {
             transport.set_destination_announce_app_data(&destination, app_data.clone()).await;
-            if let Err(error) = transport.try_send_announce(&destination, app_data.as_deref()).await
-            {
-                log::warn!("[daemon] delivery announce not sent: {error}");
-            }
+            try_announce_logged(&transport, &destination, app_data.as_deref(), "delivery announce")
+                .await;
             if let Some(destination) = propagation_destination.as_ref() {
                 transport
                     .set_destination_announce_app_data(destination, propagation_app_data.clone())
                     .await;
-                if let Err(error) =
-                    transport.try_send_announce(destination, propagation_app_data.as_deref()).await
-                {
-                    log::warn!("[daemon] propagation announce not sent: {error}");
-                }
+                try_announce_logged(
+                    &transport,
+                    destination,
+                    propagation_app_data.as_deref(),
+                    "propagation announce",
+                )
+                .await;
             }
             if let Some(destination) = control_destination.as_ref() {
-                if let Err(error) = transport.try_send_announce(destination, None).await {
-                    log::warn!("[daemon] control announce not sent: {error}");
-                }
+                try_announce_logged(&transport, destination, None, "control announce").await;
             }
             if let Some(destination) = probe_destination.as_ref() {
-                if let Err(error) = transport.try_send_announce(destination, None).await {
-                    log::warn!("[daemon] probe announce not sent: {error}");
-                }
+                try_announce_logged(&transport, destination, None, "probe announce").await;
             }
         });
         Ok(())

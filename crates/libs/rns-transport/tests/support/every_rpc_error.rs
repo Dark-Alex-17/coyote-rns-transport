@@ -9,7 +9,7 @@ use std::io::{Error, ErrorKind};
 use rns_transport::transport::shared_instance_rpc::RpcError;
 
 /// The four retryable kinds on each of `Io` and `Connect`, a refused `Connect`, an `Io` of
-/// kind `Other`, and the six variants with no io kind: nine of them transient.
+/// kind `Other`, and the seven variants with no io kind: nine of them transient.
 pub fn every_rpc_error() -> Vec<RpcError> {
     let mut errors = Vec::new();
     for kind in [
@@ -30,6 +30,7 @@ pub fn every_rpc_error() -> Vec<RpcError> {
         RpcError::Decode("shape".into()),
         RpcError::UnsupportedDigest("sha1".into()),
         RpcError::InvalidKeyMaterial,
+        RpcError::NotServed,
     ]);
     errors
 }

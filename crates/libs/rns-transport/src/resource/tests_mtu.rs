@@ -65,7 +65,7 @@ fn resource_sender_constrains_parts_and_hash_updates_to_interface_mtu() {
     // Random, not a repeated byte — see the sibling test's identical
     // comment above for why (auto-compression would otherwise defeat the
     // length-based chunk-count assertions below).
-    let mut payload = vec![0u8; PACKET_MDU * 8];
+    let mut payload = vec![0u8; PACKET_MDU * 16];
     OsRng.fill_bytes(&mut payload);
     let mut sender = ResourceSender::new_with_options_mtu(
         &outbound,
@@ -91,8 +91,7 @@ fn resource_sender_constrains_parts_and_hash_updates_to_interface_mtu() {
     }
 
     let request = ResourceRequest {
-        hashmap_exhausted: true,
-        last_map_hash: Some(sender.map_hashes[sender.hashmap_segment_len - 1]),
+        hashmap: HashmapStatus::Exhausted { last_map_hash: sender.map_hashes[sender.hashmap_segment_len - 1] },
         resource_hash: sender.resource_hash,
         requested_hashes: Vec::new(),
     };
@@ -122,8 +121,7 @@ fn resource_sender_serves_only_inside_the_reticulum_collision_guard_window() {
     assert!(sender.parts.len() > COLLISION_GUARD_SIZE);
 
     let outside_window = ResourceRequest {
-        hashmap_exhausted: false,
-        last_map_hash: None,
+        hashmap: HashmapStatus::NotExhausted,
         resource_hash: sender.resource_hash,
         requested_hashes: vec![sender.map_hashes[COLLISION_GUARD_SIZE + 1]],
     };
@@ -173,8 +171,7 @@ fn resource_sender_advances_collision_guard_anchor_at_hashmap_boundary() {
     assert!(sender.parts.len() > segment_boundary + COLLISION_GUARD_SIZE);
 
     let exhausted = ResourceRequest {
-        hashmap_exhausted: true,
-        last_map_hash: Some(sender.map_hashes[segment_boundary - 1]),
+        hashmap: HashmapStatus::Exhausted { last_map_hash: sender.map_hashes[segment_boundary - 1] },
         resource_hash: sender.resource_hash,
         requested_hashes: Vec::new(),
     };
@@ -208,8 +205,7 @@ fn resource_sender_advances_collision_guard_anchor_at_hashmap_boundary() {
         (serving_start + COLLISION_GUARD_SIZE, 0),
     ] {
         let request = ResourceRequest {
-            hashmap_exhausted: false,
-            last_map_hash: None,
+            hashmap: HashmapStatus::NotExhausted,
             resource_hash: sender.resource_hash,
             requested_hashes: vec![sender.map_hashes[index]],
         };

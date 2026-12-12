@@ -190,10 +190,14 @@ async fn two_transport_loopback_stop_returns_within_budget_under_inbound_flood()
 
     let stopped = std::sync::atomic::AtomicBool::new(false);
     let payload = vec![0x5a_u8; 200];
+    // Built and sent directly: `send_announce` would defer or drop all but one announce a
+    // second under the same-second throttle, and this flood needs every one on the wire.
     let flood = async {
         let mut sent = 0_u64;
         while !stopped.load(std::sync::atomic::Ordering::Acquire) {
-            connector.transport.send_announce(&destination, Some(&payload)).await;
+            let packet =
+                destination.lock().await.announce(OsRng, Some(&payload)).expect("flood announce");
+            connector.transport.send_packet(packet).await;
             sent += 1;
             tokio::task::yield_now().await;
         }
@@ -212,10 +216,18 @@ async fn two_transport_loopback_stop_returns_within_budget_under_inbound_flood()
     let state = listener.status.to_json();
     assert_eq!(state["listener_state"].as_str(), Some("closed"), "server worker exited: {state}");
 
-    // The flooding side still answers after its peer vanished mid-stream.
-    timeout(PROBE_STOP_TIMEOUT, connector.transport.send_announce(&destination, Some(b"late")))
+    // The flooding side still answers after its peer vanished mid-stream. Built and sent
+    // directly for the reason the flood is: `send_announce` would defer this one.
+    let late = destination.lock().await.announce(OsRng, Some(b"late")).expect("late announce");
+    timeout(PROBE_STOP_TIMEOUT, connector.transport.send_packet(late))
         .await
-        .expect("send_announce toward a stopped peer returns");
+        .expect("an announce toward a stopped peer is sent");
+    // The public call returns too, sent or deferred behind the late announce's second.
+    let deferred =
+        timeout(PROBE_STOP_TIMEOUT, connector.transport.try_send_announce(&destination, None))
+            .await
+            .expect("try_send_announce toward a stopped peer returns");
+    assert!(deferred.is_ok(), "{deferred:?}");
     timeout(PROBE_STOP_TIMEOUT, connector.transport.stop()).await.expect("connector stop");
 }
 

@@ -27,6 +27,7 @@ use rns_transport::identity::PrivateIdentity;
 use rns_transport::iface::tcp_client::TcpClient;
 use rns_transport::iface::tcp_server::{TcpListenerRuntimeStatusHandle, TcpServer};
 use rns_transport::rand_core::OsRng;
+use rns_transport::stamp::StampPolicy;
 use rns_transport::transport::{AnnounceEvent, PathIface, Transport, TransportConfig};
 use tokio::sync::broadcast;
 use tokio::time::timeout;
@@ -60,6 +61,7 @@ struct Relay {
 #[deny(clippy::await_holding_invalid_type)]
 async fn relay(name: &str) -> Relay {
     let mut config = TransportConfig::new(name, &PrivateIdentity::new_from_rand(OsRng), false);
+    config.set_stamp_policy(StampPolicy::disabled());
     config.set_transport_enabled(true);
     config.set_announce_retry_limit(0);
     let transport = Transport::new(config);
@@ -81,8 +83,9 @@ async fn connector(
     name: &str,
     port: u16,
 ) -> (Transport, AddressHash, broadcast::Receiver<AnnounceEvent>) {
-    let transport =
-        Transport::new(TransportConfig::new(name, &PrivateIdentity::new_from_rand(OsRng), false));
+    let mut config = TransportConfig::new(name, &PrivateIdentity::new_from_rand(OsRng), false);
+    config.set_stamp_policy(StampPolicy::disabled());
+    let transport = Transport::new(config);
     let announces = transport.recv_announces().await;
     let client = TcpClient::new(format!("127.0.0.1:{port}"));
     let status = client.runtime_status_handle();

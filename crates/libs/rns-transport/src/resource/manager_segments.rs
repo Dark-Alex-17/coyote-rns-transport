@@ -11,6 +11,23 @@ pub struct PreparedSend {
     pending: Option<PendingSegments>,
 }
 
+impl PreparedSend {
+    /// Sets or clears the application flag (`0x40`) on this send's
+    /// advertisement and on the advertisement of every later segment
+    /// (`RNS/Resource.py:796`, `:1343`). `link` must be the link the send was
+    /// prepared on, since the advertisement is re-encrypted for it.
+    pub fn set_app_flag(&mut self, link: &Link, on: bool) -> Result<(), RnsError> {
+        if *link.id() != self.first.link_id {
+            return Err(RnsError::InvalidArgument);
+        }
+        self.first.set_app_flag(link, on)?;
+        if let Some(pending) = self.pending.as_mut() {
+            pending.app_flag = on;
+        }
+        Ok(())
+    }
+}
+
 /// The not-yet-built tail of an outbound split resource.
 ///
 /// This used to be a `VecDeque<ResourceSender>` filled by `start_send`, which
@@ -44,6 +61,7 @@ struct PendingSegments {
     interface_mtu: usize,
     original_hash: Hash,
     auto_compress: bool,
+    app_flag: bool,
 }
 
 enum PendingSegmentSource {
@@ -74,6 +92,7 @@ impl std::fmt::Debug for PendingSegments {
             .field("interface_mtu", &self.interface_mtu)
             .field("original_hash", &self.original_hash)
             .field("auto_compress", &self.auto_compress)
+            .field("app_flag", &self.app_flag)
             .finish()
     }
 }
@@ -100,6 +119,7 @@ impl PendingSegments {
                 }
             }
         };
+        let app_flag = self.app_flag;
         let sender = ResourceSender::new_segment_with_options_mtu_and_compression(
             link,
             data,
@@ -112,7 +132,13 @@ impl PendingSegments {
             self.total_segments,
             Some(self.total_size),
             self.auto_compress,
-        );
+        )
+        .and_then(|mut sender| {
+            if app_flag {
+                sender.set_app_flag(link, true)?;
+            }
+            Ok(sender)
+        });
         if sender.is_ok() {
             self.next_segment_index = if segment_index == self.total_segments {
                 None

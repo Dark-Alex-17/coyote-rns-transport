@@ -131,8 +131,7 @@ async fn resource_request_responses_use_bound_link_iface_without_route_lookup() 
         })
         .collect::<Vec<_>>();
     let request = ResourceRequest {
-        hashmap_exhausted: false,
-        last_map_hash: None,
+        hashmap: HashmapStatus::NotExhausted,
         resource_hash: advertisement.hash,
         requested_hashes,
     };
@@ -233,8 +232,7 @@ async fn resource_request_responses_fit_bound_iface_mtu() {
     let requested_count = requested_hashes.len();
     assert!(requested_count > 0, "advertisement must offer at least one resource part");
     let request = ResourceRequest {
-        hashmap_exhausted: false,
-        last_map_hash: None,
+        hashmap: HashmapStatus::NotExhausted,
         resource_hash: advertisement.hash,
         requested_hashes,
     };

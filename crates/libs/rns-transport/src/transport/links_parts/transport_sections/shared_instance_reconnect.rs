@@ -26,6 +26,7 @@ impl Transport {
             cancel: self.cancel.clone(),
             name: self.name.clone(),
             tasks: self.shared_instance_tasks.clone(),
+            stamps: self.announce_emitter.clone(),
             iface,
             reconnect_wait: options.reconnect_wait(),
             disconnect_reasons: options.disconnect_reasons(),
@@ -129,6 +130,8 @@ pub(super) struct SharedInstanceReconnectConsumer {
     pub(super) cancel: CancellationToken,
     pub(super) name: String,
     pub(super) tasks: Arc<std::sync::Mutex<JoinSet<()>>>,
+    /// Sends the re-announces once their stamps are ready.
+    pub(super) stamps: Arc<AnnounceEmitter>,
     pub(super) iface: AddressHash,
     pub(super) reconnect_wait: Duration,
     /// Whether `serve_disconnected` sends `DisconnectedWithReason` in place
@@ -349,7 +352,7 @@ impl SharedInstanceReconnectConsumer {
             );
             return;
         }
-        let announced = announce_all_destinations_as_path_response(&self.handler, &self.name).await;
+        let announced = announce_all_destinations_as_path_response(&self.stamps, &self.name).await;
         log::debug!(
             "tp({}): shared instance iface={} reappeared, {} destination(s) re-announced as path responses",
             self.name,
@@ -431,6 +434,7 @@ impl SharedInstanceReconnectConsumer {
             let events = handler.resource_manager.drain_events();
             super::resource_wire::publish_resource_events(&handler, events);
             let paths = handler.path_table.clear();
+            handler.prune_remote_link_costs();
             let announces = handler.announce_table.clear();
             let links = handler.link_table.clear();
             let tunnels = handler.tunnel_table.clear();

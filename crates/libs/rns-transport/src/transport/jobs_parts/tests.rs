@@ -137,4 +137,31 @@ mod tests {
         .expect("supervision should drain cleanly on normal shutdown");
         assert!(workers.is_empty());
     }
+
+    #[tokio::test]
+    async fn a_stamp_found_after_the_cancel_sends_nothing() {
+        let identity = PrivateIdentity::new_from_rand(OsRng);
+        let mut config = TransportConfig::new("stamped-drain-cancel", &identity, true);
+        config.set_stamp_policy(StampPolicy::python_1_6_2());
+        let transport = Transport::new(config);
+        let drain = StampedDrain::new(transport.get_handler()).await;
+        let destination = AddressHash::new_from_rand(OsRng);
+        let tag = vec![0x5c; 16];
+        let policy = StampPolicy::python_1_6_2().with_pr_value(1.0).expect("a valid path request value");
+        let ext = super::path_requests::ground_path_request_ext(
+            &policy,
+            &CancellationToken::new(),
+            &destination,
+            &tag,
+            "stamped-drain-cancel",
+        )
+        .await
+        .expect("a stamp at a low value");
+        let route = PathRequestRoute::OnIface(None);
+        assert!(drain.stamped_packet(&destination, route, tag.clone(), ext).await.is_some());
+
+        drain.cancel.cancel();
+
+        assert!(drain.stamped_packet(&destination, route, tag, ext).await.is_none());
+    }
 }

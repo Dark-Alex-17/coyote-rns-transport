@@ -14,6 +14,7 @@ use rns_transport::hash::{AddressHash, Hash};
 use rns_transport::iface::{IfaceSource, RxMessage};
 use rns_transport::packet::PacketType;
 use rns_transport::resource::{RejectReason, ResourceEvent, ResourceEventKind};
+use rns_transport::stamp::StampPolicy;
 use rns_transport::transport::{Transport, TransportConfig};
 use serde_json::json;
 use tokio::sync::broadcast;
@@ -36,6 +37,18 @@ fn request() -> SendRequest {
         "ffeeddccbbaa99887766554433221100",
         json!({"content_base64": "aGVsbG8="}),
     )
+}
+
+/// Stamps off explicitly: these transports take unstamped announces and must not
+/// depend on the default the `test-harness-legacy-stamps` feature sets.
+fn unstamped_transport(
+    name: &str,
+    identity: &rns_transport::identity::PrivateIdentity,
+    broadcast: bool,
+) -> Transport {
+    let mut config = TransportConfig::new(name, identity, broadcast);
+    config.set_stamp_policy(StampPolicy::disabled());
+    Transport::new(config)
 }
 
 #[test]
@@ -153,11 +166,7 @@ async fn resource_wait_surfaces_cancellation_failure_with_transfer_error() {
 #[tokio::test]
 async fn missing_destination_identity_requests_path_before_failing() {
     let identity = rns_transport::identity::PrivateIdentity::new_from_rand(OsRng);
-    let transport = Transport::new(TransportConfig::new(
-        "lxmf-runtime-identity-resolution-test",
-        &identity,
-        true,
-    ));
+    let transport = unstamped_transport("lxmf-runtime-identity-resolution-test", &identity, true);
     let mut iface = transport.iface_manager().lock().await.new_channel(4);
     let unknown = AddressHash::new([0x44; rns_transport::hash::ADDRESS_HASH_SIZE]);
 
@@ -297,11 +306,8 @@ async fn rejected_resource_is_reported_and_cleanup_is_attempted() {
 #[tokio::test]
 async fn delivery_updates_drive_status_snapshot_and_events() {
     let identity = rns_transport::identity::PrivateIdentity::new_from_rand(OsRng);
-    let transport = std::sync::Arc::new(Transport::new(TransportConfig::new(
-        "lxmf-runtime-state-test",
-        &identity,
-        true,
-    )));
+    let transport =
+        std::sync::Arc::new(unstamped_transport("lxmf-runtime-state-test", &identity, true));
     let source =
         SingleInputDestination::new(identity.clone(), DestinationName::new("lxmf", "delivery"))
             .desc
@@ -338,11 +344,8 @@ async fn delivery_updates_drive_status_snapshot_and_events() {
 #[tokio::test]
 async fn sdk_client_starts_with_in_process_backend_capability_contract() {
     let identity = rns_transport::identity::PrivateIdentity::new_from_rand(OsRng);
-    let transport = std::sync::Arc::new(Transport::new(TransportConfig::new(
-        "lxmf-runtime-lifecycle-test",
-        &identity,
-        true,
-    )));
+    let transport =
+        std::sync::Arc::new(unstamped_transport("lxmf-runtime-lifecycle-test", &identity, true));
     let source =
         SingleInputDestination::new(identity.clone(), DestinationName::new("lxmf", "delivery"))
             .desc
@@ -371,11 +374,8 @@ async fn sdk_client_starts_with_in_process_backend_capability_contract() {
 #[tokio::test]
 async fn in_process_backend_implements_typed_router_management_contract() {
     let identity = rns_transport::identity::PrivateIdentity::new_from_rand(OsRng);
-    let transport = std::sync::Arc::new(Transport::new(TransportConfig::new(
-        "router-management-test",
-        &identity,
-        true,
-    )));
+    let transport =
+        std::sync::Arc::new(unstamped_transport("router-management-test", &identity, true));
     let source =
         SingleInputDestination::new(identity.clone(), DestinationName::new("lxmf", "delivery"))
             .desc

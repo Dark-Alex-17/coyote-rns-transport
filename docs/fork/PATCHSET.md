@@ -26,20 +26,346 @@ parity rows this file plus the crate README `## Known divergences from
 Python RNS` are the parity ledger; `docs/status/*` matrices are not updated
 per fork task.
 
-## Unreleased (upstream 0.14.0)
+## 0.19.0 (upstream 0.14.0)
 
 Every file changed since the `0.18.5` release and the patch each change
-belongs to. Patch ids: R1 is ci macos runner. The `ci macos runner` patch
-is fork commits `2e1cd507`, `2fd17928` and `6cc8c6e3`.
+belongs to. Patch ids: R1 is ci macos runner, R2 is stamp math,
+R3 is stamp grinder, R4 is stamp policy, R5 is announce receive, R6 is announce emit, R7 is announce emit transport, R8 is connect cancel test, R9 is stamp persistence, R10 is stamped path requests, R11 is stamped link requests, R12 is resource 1.6 deltas, R13 is rpc additive fields, R14 is request timestamp interop, R15 is rpc rate table, R16 is python 1.6 reference pin, R17 is discovery 1.6 format, R18 is discovery receive worker, R19 is discovery auto-connect, R20 is resource hashmap stride, R21 is Python-in-the-loop python 1.6 live interop, R22 is python 1.6 test hardening, R23 is release debt. The `ci macos runner` patch is fork commits
+`2e1cd507`, `2fd17928` and `6cc8c6e3`. The `stamp math` patch is fork
+commits `d4cfa857`, `f3e5e1e1`, `06da6014` and `9287dd1b`. The `stamp
+grinder` patch is fork commits `1243db8f`, `818b4976`, `bcbfd906`,
+`29d2edd4` and `25199e62`. The `stamp policy` patch is fork commits
+`fa7ae9a1`, `f077dfac`, `3a19aec7`, `fb6ac7d3`, `e0830697`, `2be1864d`,
+`0556922b` and `9eb87c99`. The `announce receive` patch is fork commits
+`428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b`, `ee251ad7`,
+`45951ffd`, `da14fdae`, `3b06bd0f`, `ca3fe65c`, `2c205cae`, `ec77a9ba`,
+`b50359f4`, `b57d7f55`, `138f4725`, `12bdefda`, `b250e36a` and `90654660`. The `announce emit` patch is fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`. The `announce emit transport` patch is fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`, `02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`, `9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`, `66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55`, `ef7f5607`, `9f8f007a`, `da148adb`, `7c276d41`, `f1fa97a0`, `12bdefda`, `f83466e4`, `f5e3647e`, `619f39f7`, `4f4680c7`, `ae9bf2c5` and `6ee9406d`. The `connect cancel test` patch is fork commits `ab4cdb12`, `bf10de3b`, `b50359f4`, `138f4725`, `9b2cc7f7` and `6e48b468`. The `stamp persistence` patch is fork commits `35e57326`, `69cd3e33`, `e3cdca48`, `4118adb6`, `7e2f0f40`, `5ef893e5` and `9719b46e`. The `stamped path requests` patch is fork commits `c54dcd81`, `23e555ff`, `cf953902`, `9715e398`, `00c62be7` and `4d765a34`. The `stamped link requests` patch is fork commits `7d2feb8c`, `b7df73fe`, `2b5fa26c` and `10479bc4`. The `resource 1.6 deltas` patch is fork commits `8f6a6e5d`, `5653cbf3` and `14dbb237`. The `rpc additive fields` patch is fork commits `f5ca2193`, `4c9fc454` and `f0df68a5`. The `request timestamp interop` patch is fork commits `210c92bf`, `73dca79a` and `6dbdebb4`. The `rpc rate table` patch is fork commits `91695d86`, `a4cc909e`, `983ac64d` and `015801b2`. The `python 1.6 reference pin` patch is fork commits `b0f995ec` and `8085ef8f`. The `discovery 1.6 format` patch is fork commits `f3aa9f4d` and `b7a5d47b`. The `discovery receive worker` patch is fork commits `76f26119`, `1dcace3d` and `95fdbe49`.
+The `discovery auto-connect` patch is fork commits `95398833` and `4d4545ac`.
+The `resource hashmap stride` patch is fork commits `cb13b50e`, `05978a66`, `bc351958`, `6e2e0f00` and `d6c11b14`.
+The `Python-in-the-loop python 1.6 live interop` patch is fork commit `a5937dd1`.
+The `python 1.6 test hardening` patch is fork commit `03f487b2`.
+The `release debt` patch is fork commits `565bc03b`, `9ab23c0b`, `af87e586`, `f0604ab1`, `5722534e`, `e96d174e`, `3e73a394`, `ed1dbe9d`, `9be93b46`, `c8ea4c94`, `c6e3dc0f`, `33941742`, `5ae3b092`, `83e54d99` and `5c5604b2`.
+The `release 0.19.0` patch carries no other id and is fork commits
+`f0f2df5b`, `2b564170`, `3401e7f3` and `da83424c`.
 
 | File | Patch |
 | --- | --- |
-| `.github/workflows/ci-full.yml` | ci macos runner |
-| `.github/workflows/ci.yml` | ci macos runner |
-| `crates/apps/reticulumd/tests/fork_publish_contract_parts/ledger_contract.rs` | ci macos runner |
-| `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/release_0_18_5_probe.rs` | ci macos runner |
-| `crates/libs/rns-transport/CHANGELOG.md` | ci macos runner |
-| `docs/fork/PATCHSET.md` | ci macos runner |
+| `.github/workflows/ci-full.yml` | ci macos runner, stamp policy |
+| `.github/workflows/ci.yml` | ci macos runner, stamp policy |
+| `.github/workflows/verify.yml` | rpc rate table, python 1.6 reference pin, Python-in-the-loop python 1.6 live interop |
+| `Cargo.lock` | release 0.19.0 |
+| `Cargo.toml` | release 0.19.0 |
+| `crates/apps/reticulumd/Cargo.toml` | stamp policy, announce emit transport, release 0.19.0 |
+| `crates/apps/reticulumd/src/bin/reticulumd/announce_send.rs` | announce emit transport |
+| `crates/apps/reticulumd/src/bin/reticulumd/announce_send_tests.rs` | announce emit transport |
+| `crates/apps/reticulumd/src/bin/reticulumd/announce_worker.rs` | announce emit transport, discovery 1.6 format |
+| `crates/apps/reticulumd/src/bin/reticulumd/bootstrap_interface_startup_parts/shared_instance_attach_probe_tests.rs` | announce emit transport |
+| `crates/apps/reticulumd/src/bin/reticulumd/bootstrap_parts/configure_startup_rpc_token_auth.rs` | announce emit transport |
+| `crates/apps/reticulumd/src/bin/reticulumd/bootstrap_parts/module_core.rs` | announce emit transport, discovery 1.6 format |
+| `crates/apps/reticulumd/src/bin/reticulumd/bootstrap_transport.rs` | stamp policy, stamp persistence, release debt |
+| `crates/apps/reticulumd/src/bin/reticulumd/bridge_announce.rs` | announce emit transport |
+| `crates/apps/reticulumd/src/bin/reticulumd/bridge_service_identity.rs` | announce emit transport |
+| `crates/apps/reticulumd/src/bin/reticulumd/discovery_publish.rs` | discovery 1.6 format, discovery auto-connect, release debt |
+| `crates/apps/reticulumd/src/bin/reticulumd/inbound_control_parts/test_validated_peer_links.rs` | release debt |
+| `crates/apps/reticulumd/src/bin/reticulumd/inbound_control_parts/test_validated_peer_links_sections/control_request_requested_at.rs` | release debt |
+| `crates/apps/reticulumd/src/bin/reticulumd/inbound_control_parts/test_validated_peer_links_sections/core_tests.rs` | release debt |
+| `crates/apps/reticulumd/src/bin/reticulumd/main.rs` | announce emit transport |
+| `crates/apps/reticulumd/src/bin/reticulumd/test_log.rs` | announce emit transport |
+| `crates/apps/reticulumd/tests/fork_publish_contract.rs` | python 1.6 reference pin, python 1.6 test hardening, release 0.19.0 |
+| `crates/apps/reticulumd/tests/fork_publish_contract_parts/ci_stamp_policy_flags_probe.rs` | python 1.6 reference pin |
+| `crates/apps/reticulumd/tests/fork_publish_contract_parts/hil_exact_lists_probe.rs` | python 1.6 test hardening |
+| `crates/apps/reticulumd/tests/fork_publish_contract_parts/ledger_contract.rs` | ci macos runner, release 0.19.0 |
+| `crates/apps/reticulumd/tests/fork_publish_contract_parts/ledger_contract_fixtures.rs` | release 0.19.0 |
+| `crates/apps/reticulumd/tests/fork_release_docs_contract.rs` | release 0.19.0 |
+| `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/readme_patch_list.rs` | release 0.19.0 |
+| `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/release_0_18_5_probe.rs` | ci macos runner, release 0.19.0 |
+| `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/release_0_19_0_probe.rs` | release 0.19.0 |
+| `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/request_layer_api_docs.rs` | announce receive |
+| `crates/apps/reticulumd/tests/fuzz_campaign_contract.rs` | announce receive, stamped path requests, resource 1.6 deltas |
+| `crates/apps/reticulumd/tests/python_rns_1_6_interop.rs` | Python-in-the-loop python 1.6 live interop, python 1.6 test hardening, release debt |
+| `crates/apps/reticulumd/tests/python_rns_1_6_interop_parts/env.rs` | Python-in-the-loop python 1.6 live interop |
+| `crates/apps/reticulumd/tests/python_rns_1_6_interop_parts/harness.rs` | Python-in-the-loop python 1.6 live interop, release debt |
+| `crates/apps/reticulumd/tests/python_rns_1_6_interop_parts/rate_table.rs` | Python-in-the-loop python 1.6 live interop, python 1.6 test hardening |
+| `crates/apps/reticulumd/tests/python_rns_1_6_interop_parts/resources.rs` | Python-in-the-loop python 1.6 live interop, release debt |
+| `crates/apps/reticulumd/tests/python_rns_1_6_interop_parts/scenarios.rs` | Python-in-the-loop python 1.6 live interop, release debt |
+| `crates/apps/reticulumd/tests/stamp_policy_legacy_feature.rs` | stamp policy |
+| `crates/apps/reticulumd/tests/stamp_policy_pins.rs` | stamp policy |
+| `crates/apps/reticulumd/tests/support/python_rns16_peer.py` | Python-in-the-loop python 1.6 live interop |
+| `crates/apps/rns-tools/Cargo.toml` | stamp policy, release 0.19.0 |
+| `crates/apps/rns-tools/src/bin/independent_interop_node/announce.rs` | announce emit transport |
+| `crates/apps/rns-tools/src/bin/independent_interop_node/announce_tests.rs` | announce emit transport |
+| `crates/apps/rns-tools/src/bin/independent_interop_node/events.rs` | stamp policy |
+| `crates/apps/rns-tools/src/bin/independent_interop_node/mod.rs` | announce emit transport |
+| `crates/apps/rns-tools/src/bin/independent_interop_node/model.rs` | stamp policy |
+| `crates/apps/rns-tools/src/bin/independent_interop_node/node.rs` | stamp policy, announce emit transport |
+| `crates/apps/rns-tools/src/bin/rncp_parts/network.rs` | stamp policy, announce emit transport |
+| `crates/apps/rns-tools/src/bin/rncp_parts/server.rs` | announce emit transport |
+| `crates/apps/rns-tools/src/bin/rngit_parts/native_client.rs` | stamp policy |
+| `crates/apps/rns-tools/src/bin/rngit_parts/network.rs` | stamp policy, announce emit transport |
+| `crates/apps/rns-tools/src/bin/rngit_parts/network_identity.rs` | stamp policy |
+| `crates/apps/rns-tools/src/bin/rngit_parts/periodic_cleanup_tests.rs` | stamp policy |
+| `crates/apps/rns-tools/src/bin/rnsh_parts/network.rs` | stamp policy, announce emit transport |
+| `crates/libs/lxmf-runtime/Cargo.toml` | stamp policy |
+| `crates/libs/lxmf-runtime/examples/in_process_sdk_benchmark.rs` | stamp policy |
+| `crates/libs/lxmf-runtime/src/tests.rs` | stamp policy |
+| `crates/libs/lxmf-runtime/src/tests_link_delivery.rs` | stamp policy |
+| `crates/libs/rns-transport/CHANGELOG.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table, python 1.6 reference pin, discovery 1.6 format, discovery receive worker, discovery auto-connect, resource hashmap stride, Python-in-the-loop python 1.6 live interop, python 1.6 test hardening, release debt, release 0.19.0 |
+| `crates/libs/rns-transport/Cargo.toml` | stamp policy, release 0.19.0 |
+| `crates/libs/rns-transport/README.md` | stamp policy, announce receive, announce emit, announce emit transport, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table, discovery 1.6 format, discovery receive worker, discovery auto-connect, resource hashmap stride, release debt, release 0.19.0 |
+| `crates/libs/rns-transport/benches/link_hotpaths.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/fuzz/Cargo.lock` | release debt, release 0.19.0 |
+| `crates/libs/rns-transport/fuzz/Cargo.toml` | announce receive, stamped path requests, resource 1.6 deltas, discovery 1.6 format, release debt |
+| `crates/libs/rns-transport/fuzz/fuzz_targets/announce_stamp_ext_decode.rs` | announce receive |
+| `crates/libs/rns-transport/fuzz/fuzz_targets/discovery_announce_decode.rs` | discovery 1.6 format, discovery receive worker, release debt |
+| `crates/libs/rns-transport/fuzz/fuzz_targets/path_request_stamp_ext_decode.rs` | stamped path requests |
+| `crates/libs/rns-transport/fuzz/fuzz_targets/resource_request_decode.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/destination.rs` | announce receive, announce emit |
+| `crates/libs/rns-transport/src/destination/link_parts/link.rs` | stamped link requests |
+| `crates/libs/rns-transport/src/destination/link_parts/link_sections/link_stamp.rs` | stamped link requests |
+| `crates/libs/rns-transport/src/destination/link_parts/link_sections/new.rs` | stamped link requests |
+| `crates/libs/rns-transport/src/destination/link_parts/link_sections/new_from_request.rs` | stamped link requests |
+| `crates/libs/rns-transport/src/destination/link_parts/link_sections/remove_channel_handler.rs` | stamped link requests |
+| `crates/libs/rns-transport/src/destination/link_parts/linkhandleresult.rs` | stamped link requests |
+| `crates/libs/rns-transport/src/destination/request/frame.rs` | request timestamp interop, release debt |
+| `crates/libs/rns-transport/src/destination/request/tests.rs` | announce receive, request timestamp interop |
+| `crates/libs/rns-transport/src/destination/tests.rs` | announce receive, announce emit |
+| `crates/libs/rns-transport/src/destination_parts/announce_emit.rs` | announce emit, announce emit transport |
+| `crates/libs/rns-transport/src/destination_parts/announce_emit_tests.rs` | announce emit |
+| `crates/libs/rns-transport/src/destination_parts/announce_stamp.rs` | announce receive, announce emit |
+| `crates/libs/rns-transport/src/destination_parts/destination.rs` | announce emit |
+| `crates/libs/rns-transport/src/destination_parts/module_core.rs` | announce receive, announce emit |
+| `crates/libs/rns-transport/src/destination_parts/module_prelude.rs` | announce receive, announce emit |
+| `crates/libs/rns-transport/src/discovery.rs` | discovery 1.6 format, discovery receive worker |
+| `crates/libs/rns-transport/src/discovery/announce.rs` | stamp math, discovery 1.6 format |
+| `crates/libs/rns-transport/src/discovery/announce_parts/fields.rs` | discovery 1.6 format, discovery receive worker |
+| `crates/libs/rns-transport/src/discovery/announce_parts/stamp_check.rs` | discovery 1.6 format |
+| `crates/libs/rns-transport/src/discovery/announce_parts/wire.rs` | discovery 1.6 format, discovery receive worker |
+| `crates/libs/rns-transport/src/discovery/announce_tests.rs` | stamp math, discovery 1.6 format, discovery receive worker |
+| `crates/libs/rns-transport/src/discovery/autoconnect.rs` | discovery auto-connect |
+| `crates/libs/rns-transport/src/discovery/autoconnect_parts/gate.rs` | discovery auto-connect |
+| `crates/libs/rns-transport/src/discovery/autoconnect_parts/spawn.rs` | discovery auto-connect |
+| `crates/libs/rns-transport/src/discovery/autoconnect_parts/tests.rs` | discovery auto-connect |
+| `crates/libs/rns-transport/src/discovery/lifecycle.rs` | discovery 1.6 format, discovery auto-connect, release debt |
+| `crates/libs/rns-transport/src/discovery/lifecycle_tests.rs` | discovery 1.6 format, release debt |
+| `crates/libs/rns-transport/src/discovery/worker.rs` | discovery receive worker, discovery auto-connect |
+| `crates/libs/rns-transport/src/discovery/worker_parts/process.rs` | discovery receive worker, discovery auto-connect |
+| `crates/libs/rns-transport/src/discovery/worker_parts/tests.rs` | discovery receive worker |
+| `crates/libs/rns-transport/src/error.rs` | announce emit, announce emit transport, stamped link requests |
+| `crates/libs/rns-transport/src/iface_parts/interfacemanager_management.rs` | discovery auto-connect |
+| `crates/libs/rns-transport/src/iface_parts/interfacemanager_send.rs` | stamped path requests |
+| `crates/libs/rns-transport/src/lib.rs` | stamp math |
+| `crates/libs/rns-transport/src/resource.rs` | resource 1.6 deltas, resource hashmap stride |
+| `crates/libs/rns-transport/src/resource/manager.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource/manager_parts/hash_update.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource/manager_polling.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource/manager_segments.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource/manager_start.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource/receiver.rs` | resource 1.6 deltas, resource hashmap stride |
+| `crates/libs/rns-transport/src/resource/receiver_parts/hashmap.rs` | resource 1.6 deltas, resource hashmap stride |
+| `crates/libs/rns-transport/src/resource/receiver_request.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource/request_wire.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource/sender.rs` | resource 1.6 deltas, resource hashmap stride |
+| `crates/libs/rns-transport/src/resource/sender_parts/advertisement.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource/sender_parts/hashmap_update.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource/tests.rs` | resource 1.6 deltas, resource hashmap stride |
+| `crates/libs/rns-transport/src/resource/tests_hashmap_stride.rs` | resource hashmap stride |
+| `crates/libs/rns-transport/src/resource/tests_hmu_less.rs` | resource 1.6 deltas, resource hashmap stride |
+| `crates/libs/rns-transport/src/resource/tests_link_scope_outbound.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource/tests_mtu.rs` | resource 1.6 deltas, resource hashmap stride |
+| `crates/libs/rns-transport/src/resource/tests_split_unconfirmed.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource/tests_split_unconfirmed_served.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource/tests_timeouts.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/resource/tests_timeouts_lifecycle.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/stamp.rs` | stamp math, stamp grinder, stamp policy, announce receive, announce emit, stamped path requests, discovery 1.6 format, release debt |
+| `crates/libs/rns-transport/src/stamp_parts/announce_ext.rs` | announce receive, announce emit, discovery 1.6 format |
+| `crates/libs/rns-transport/src/stamp_parts/announce_ext_tests.rs` | announce receive, announce emit |
+| `crates/libs/rns-transport/src/stamp_parts/cost.rs` | stamp math, stamp grinder, announce receive |
+| `crates/libs/rns-transport/src/stamp_parts/grind.rs` | stamp grinder, stamp policy, announce receive |
+| `crates/libs/rns-transport/src/stamp_parts/grind_key.rs` | stamp grinder |
+| `crates/libs/rns-transport/src/stamp_parts/grind_tests.rs` | stamp grinder |
+| `crates/libs/rns-transport/src/stamp_parts/path_request_ext.rs` | stamped path requests |
+| `crates/libs/rns-transport/src/stamp_parts/path_request_ext_tests.rs` | stamped path requests |
+| `crates/libs/rns-transport/src/stamp_parts/policy.rs` | stamp policy, announce receive, announce emit, discovery 1.6 format, release debt |
+| `crates/libs/rns-transport/src/stamp_parts/policy_tests.rs` | stamp policy, release debt |
+| `crates/libs/rns-transport/src/stamp_parts/tab.rs` | stamp math |
+| `crates/libs/rns-transport/src/stamp_parts/target.rs` | stamp math |
+| `crates/libs/rns-transport/src/stamp_parts/tests.rs` | stamp math, stamp grinder, announce receive |
+| `crates/libs/rns-transport/src/stamp_parts/value.rs` | stamp math, stamp grinder, release debt |
+| `crates/libs/rns-transport/src/transport/announce.rs` | announce receive, announce emit transport |
+| `crates/libs/rns-transport/src/transport/announce_emit.rs` | announce emit transport, stamp persistence, stamped path requests |
+| `crates/libs/rns-transport/src/transport/announce_emit_parts/stamp_job.rs` | announce emit transport, stamp persistence, stamped path requests |
+| `crates/libs/rns-transport/src/transport/announce_emit_parts/stamp_store.rs` | stamp persistence |
+| `crates/libs/rns-transport/src/transport/announce_emit_parts/timebase.rs` | announce emit transport |
+| `crates/libs/rns-transport/src/transport/announce_parts/invalid_announces.rs` | announce receive |
+| `crates/libs/rns-transport/src/transport/announce_parts/relay_copies.rs` | announce emit transport |
+| `crates/libs/rns-transport/src/transport/announce_parts/remote_link_costs.rs` | announce receive |
+| `crates/libs/rns-transport/src/transport/announce_parts/retransmit.rs` | announce emit transport |
+| `crates/libs/rns-transport/src/transport/announce_parts/stamp_admission.rs` | announce receive |
+| `crates/libs/rns-transport/src/transport/config.rs` | stamp policy, announce receive, announce emit transport, stamp persistence, stamped path requests, stamped link requests |
+| `crates/libs/rns-transport/src/transport/core.rs` | announce receive, announce emit transport, stamp persistence, stamped path requests, stamped link requests, discovery receive worker, release debt |
+| `crates/libs/rns-transport/src/transport/core_parts/announce_send.rs` | announce emit transport |
+| `crates/libs/rns-transport/src/transport/core_parts/stop_interface.rs` | discovery auto-connect |
+| `crates/libs/rns-transport/src/transport/handler.rs` | stamped path requests, release debt |
+| `crates/libs/rns-transport/src/transport/handler_parts/path_request.rs` | stamped path requests |
+| `crates/libs/rns-transport/src/transport/inbound_processing.rs` | stamped path requests |
+| `crates/libs/rns-transport/src/transport/inbound_processing_tests.rs` | stamped path requests |
+| `crates/libs/rns-transport/src/transport/jobs.rs` | announce receive, stamped path requests |
+| `crates/libs/rns-transport/src/transport/jobs_parts/link_maintenance.rs` | announce receive |
+| `crates/libs/rns-transport/src/transport/jobs_parts/link_table_cleanup.rs` | announce receive |
+| `crates/libs/rns-transport/src/transport/jobs_parts/stamped_path_requests.rs` | stamped path requests |
+| `crates/libs/rns-transport/src/transport/jobs_parts/tests.rs` | stamped path requests |
+| `crates/libs/rns-transport/src/transport/lifecycle.rs` | announce emit transport, discovery receive worker |
+| `crates/libs/rns-transport/src/transport/link_stamp.rs` | stamped link requests |
+| `crates/libs/rns-transport/src/transport/link_stamp_parts/probe.rs` | stamped link requests |
+| `crates/libs/rns-transport/src/transport/link_stamp_parts/tests.rs` | stamped link requests |
+| `crates/libs/rns-transport/src/transport/links_parts/transport.rs` | announce emit transport, stamped link requests |
+| `crates/libs/rns-transport/src/transport/links_parts/transport_sections/await_path.rs` | stamped path requests |
+| `crates/libs/rns-transport/src/transport/links_parts/transport_sections/close_channel.rs` | announce receive, announce emit transport, stamped path requests |
+| `crates/libs/rns-transport/src/transport/links_parts/transport_sections/link_open.rs` | stamped link requests |
+| `crates/libs/rns-transport/src/transport/links_parts/transport_sections/link_stamped.rs` | stamped link requests |
+| `crates/libs/rns-transport/src/transport/links_parts/transport_sections/register_destination.rs` | announce emit transport, stamp persistence |
+| `crates/libs/rns-transport/src/transport/links_parts/transport_sections/shared_instance_announce.rs` | announce emit transport, release debt |
+| `crates/libs/rns-transport/src/transport/links_parts/transport_sections/shared_instance_reconnect.rs` | announce receive, announce emit transport |
+| `crates/libs/rns-transport/src/transport/mod.rs` | stamp policy, announce receive, announce emit transport, stamped path requests, stamped link requests, discovery receive worker, discovery auto-connect |
+| `crates/libs/rns-transport/src/transport/mod_parts/transport.rs` | announce emit transport, stamped link requests, discovery receive worker |
+| `crates/libs/rns-transport/src/transport/path.rs` | announce emit, stamped link requests |
+| `crates/libs/rns-transport/src/transport/path_parts/link_request_stamp.rs` | stamped link requests |
+| `crates/libs/rns-transport/src/transport/path_parts/local_path_response.rs` | announce emit, announce emit transport |
+| `crates/libs/rns-transport/src/transport/path_requests.rs` | stamped path requests |
+| `crates/libs/rns-transport/src/transport/path_requests_parts/emit.rs` | stamped path requests |
+| `crates/libs/rns-transport/src/transport/path_requests_parts/module_prelude.rs` | stamped path requests |
+| `crates/libs/rns-transport/src/transport/path_requests_parts/path_request_roundtrip.rs` | stamped path requests |
+| `crates/libs/rns-transport/src/transport/path_requests_parts/request_decode.rs` | stamped path requests |
+| `crates/libs/rns-transport/src/transport/path_requests_parts/stamp_grind.rs` | stamped path requests |
+| `crates/libs/rns-transport/src/transport/path_requests_parts/stamp_ingress_tests.rs` | stamped path requests |
+| `crates/libs/rns-transport/src/transport/path_requests_parts/stamped_queue.rs` | stamped path requests |
+| `crates/libs/rns-transport/src/transport/reticulum_announce_cache.rs` | announce receive |
+| `crates/libs/rns-transport/src/transport/runtime_management.rs` | discovery receive worker, discovery auto-connect, release debt |
+| `crates/libs/rns-transport/src/transport/shared_instance_rpc.rs` | rpc additive fields, rpc rate table, discovery auto-connect |
+| `crates/libs/rns-transport/src/transport/shared_instance_rpc/decode.rs` | rpc additive fields, rpc rate table |
+| `crates/libs/rns-transport/src/transport/shared_instance_rpc/discovery.rs` | discovery auto-connect |
+| `crates/libs/rns-transport/src/transport/shared_instance_rpc/framing.rs` | rpc rate table |
+| `crates/libs/rns-transport/src/transport/shared_instance_rpc/path_row.rs` | rpc additive fields, rpc rate table |
+| `crates/libs/rns-transport/src/transport/shared_instance_rpc/paths.rs` | rpc rate table, discovery auto-connect |
+| `crates/libs/rns-transport/src/transport/shared_instance_rpc/rate_row.rs` | rpc rate table |
+| `crates/libs/rns-transport/src/transport/shared_instance_rpc/tests/asserts.rs` | rpc additive fields |
+| `crates/libs/rns-transport/src/transport/shared_instance_rpc/tests/captured.rs` | rpc additive fields, rpc rate table |
+| `crates/libs/rns-transport/src/transport/shared_instance_rpc/tests/discovery.rs` | discovery auto-connect, Python-in-the-loop python 1.6 live interop, release debt |
+| `crates/libs/rns-transport/src/transport/shared_instance_rpc/tests/mock_server.rs` | rpc rate table |
+| `crates/libs/rns-transport/src/transport/shared_instance_rpc/tests/mod.rs` | rpc additive fields, rpc rate table, discovery auto-connect |
+| `crates/libs/rns-transport/src/transport/shared_instance_rpc/tests/paths.rs` | rpc additive fields, rpc rate table |
+| `crates/libs/rns-transport/src/transport/shared_instance_rpc/tests/rate_table.rs` | rpc rate table, release debt |
+| `crates/libs/rns-transport/src/transport/tests.rs` | announce receive, announce emit, announce emit transport, stamp persistence, stamped path requests, stamped link requests, rpc additive fields, request timestamp interop, discovery receive worker, discovery auto-connect, python 1.6 test hardening |
+| `crates/libs/rns-transport/src/transport/tests_parts/announce_app_data_budget.rs` | announce emit transport |
+| `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_adversary.rs` | announce emit transport |
+| `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_seam.rs` | announce emit transport |
+| `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_stamp_store.rs` | stamp persistence |
+| `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_stamp_store_discard.rs` | stamp persistence |
+| `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_stamp_store_more.rs` | stamp persistence, release debt |
+| `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_stamp_store_python.rs` | stamp persistence, Python-in-the-loop python 1.6 live interop, release debt |
+| `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_stop.rs` | announce emit transport |
+| `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_throttle.rs` | announce emit transport, stamped path requests |
+| `crates/libs/rns-transport/src/transport/tests_parts/announce_emit_transport.rs` | announce emit transport |
+| `crates/libs/rns-transport/src/transport/tests_parts/announce_stamp_enforcement.rs` | announce receive, announce emit transport, request timestamp interop |
+| `crates/libs/rns-transport/src/transport/tests_parts/interface_discovery_autoconnect.rs` | discovery auto-connect |
+| `crates/libs/rns-transport/src/transport/tests_parts/interface_discovery_shared_instance.rs` | discovery auto-connect |
+| `crates/libs/rns-transport/src/transport/tests_parts/interface_discovery_worker.rs` | discovery receive worker, discovery auto-connect |
+| `crates/libs/rns-transport/src/transport/tests_parts/interface_discovery_worker_lifecycle.rs` | discovery receive worker, discovery auto-connect |
+| `crates/libs/rns-transport/src/transport/tests_parts/link_request_stamp_ingress.rs` | stamped link requests, request timestamp interop |
+| `crates/libs/rns-transport/src/transport/tests_parts/link_request_stamped_emit.rs` | stamped link requests |
+| `crates/libs/rns-transport/src/transport/tests_parts/link_request_stamped_race.rs` | stamped link requests |
+| `crates/libs/rns-transport/src/transport/tests_parts/module_prelude.rs` | stamped path requests, resource 1.6 deltas |
+| `crates/libs/rns-transport/src/transport/tests_parts/path_request_duplicate_scoping.rs` | stamped path requests |
+| `crates/libs/rns-transport/src/transport/tests_parts/path_request_emit_refusal.rs` | announce emit, stamped path requests |
+| `crates/libs/rns-transport/src/transport/tests_parts/path_request_stamped_emit.rs` | stamped path requests |
+| `crates/libs/rns-transport/src/transport/tests_parts/remote_link_cost_retention.rs` | announce receive, announce emit transport |
+| `crates/libs/rns-transport/src/transport/tests_parts/remote_link_cost_retention_sites.rs` | announce receive |
+| `crates/libs/rns-transport/src/transport/tests_parts/rns_1_5_ingress_admission.rs` | stamped path requests |
+| `crates/libs/rns-transport/src/transport/tests_parts/roaming_path_response_suppression.rs` | stamped path requests |
+| `crates/libs/rns-transport/src/transport/tests_parts/send_packet_outcome_and_resource_request_responses.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/src/transport/tests_parts/tcp_connect_cancel.rs` | connect cancel test |
+| `crates/libs/rns-transport/src/transport/tests_parts/test_logger.rs` | rpc additive fields, discovery receive worker, release debt |
+| `crates/libs/rns-transport/src/transport/tests_parts/two_transport_loopback_lifecycle.rs` | announce emit |
+| `crates/libs/rns-transport/src/transport/tests_parts/two_transport_loopback_lifecycle_probe.rs` | announce emit transport |
+| `crates/libs/rns-transport/src/transport/tests_parts/two_transport_loopback_requests_int_requested_at.rs` | request timestamp interop |
+| `crates/libs/rns-transport/src/transport/tests_parts/two_transport_loopback_requests_isolation.rs` | announce receive, announce emit transport, stamp persistence, rpc additive fields |
+| `crates/libs/rns-transport/src/transport/tests_parts/two_transport_loopback_stamped_link.rs` | python 1.6 test hardening |
+| `crates/libs/rns-transport/src/transport/tests_parts/two_transport_shared_instance_probe16.rs` | announce emit transport |
+| `crates/libs/rns-transport/src/transport/tests_parts/two_transport_shared_instance_reconnect.rs` | announce emit transport |
+| `crates/libs/rns-transport/src/transport/tests_parts/two_transport_shared_instance_stamped_announce.rs` | announce emit transport |
+| `crates/libs/rns-transport/src/transport/tests_parts/unknown_path_request_answered_by_announce.rs` | stamped path requests |
+| `crates/libs/rns-transport/tests/announce_admission_mixed_iface_probe.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/announce_admission_reconnect_probe.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/announce_admission_unix_probe.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/announce_admission_usage_probe.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/announce_emitted_api.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/announce_emitted_probe.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/announce_stamp_receive_robustness_probe.rs` | announce receive |
+| `crates/libs/rns-transport/tests/announce_stamp_receive_usage_probe.rs` | announce receive, Python-in-the-loop python 1.6 live interop, release debt |
+| `crates/libs/rns-transport/tests/destination_desc_api.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/dial_failure_reason_contract_probe.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/discovery_receive_usage_probe.rs` | python 1.6 test hardening |
+| `crates/libs/rns-transport/tests/link_activation_max_timeout_probe.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/link_establishment_timeout_shared_instance_probe.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/link_proof_strategy_api.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/outbound_outcome_api.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/path_interface_api.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/path_interface_usage_probe2.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/request_frame_wire.rs` | request timestamp interop |
+| `crates/libs/rns-transport/tests/request_receipt_api.rs` | request timestamp interop |
+| `crates/libs/rns-transport/tests/request_receipt_readme.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/resolve_destination_deadline_api.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/resource_hashmap_stride_python.rs` | resource hashmap stride, Python-in-the-loop python 1.6 live interop, release debt |
+| `crates/libs/rns-transport/tests/resource_hashmap_stride_rust_probe.rs` | resource hashmap stride |
+| `crates/libs/rns-transport/tests/resource_hashmap_stride_usage_probe.rs` | python 1.6 test hardening |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps.rs` | stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, stamped path requests, stamped link requests, resource 1.6 deltas, discovery 1.6 format, release debt |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_python.rs` | announce emit, Python-in-the-loop python 1.6 live interop, release debt |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_python_rebuild.rs` | announce emit, Python-in-the-loop python 1.6 live interop, release debt |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_transport.rs` | announce emit transport, Python-in-the-loop python 1.6 live interop, release debt |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_emit_usage_probe.rs` | announce emit, Python-in-the-loop python 1.6 live interop, release debt |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/announce_receive.rs` | announce receive, announce emit |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/discovery_python_verify.rs` | discovery 1.6 format, discovery receive worker, Python-in-the-loop python 1.6 live interop, release debt |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/grinder.rs` | stamp grinder, Python-in-the-loop python 1.6 live interop, release debt |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/link_request_python_verify.rs` | stamped link requests, Python-in-the-loop python 1.6 live interop, release debt |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/path_request_ingress.rs` | stamped path requests |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/path_request_usage_probe.rs` | stamped path requests |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/policy_default.rs` | stamp policy, release debt |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/policy_invalid_cost.rs` | release debt |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/python_rebuild_announce.py` | announce emit |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/python_verify.rs` | stamp math, stamp grinder, announce emit, stamped path requests, Python-in-the-loop python 1.6 live interop, release debt |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/resource_request_empty.rs` | resource 1.6 deltas |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/usage_probe.rs` | stamp grinder |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_parts/usage_probe_isolation.rs` | stamp grinder |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_probe.rs` | stamp math, stamp grinder, Python-in-the-loop python 1.6 live interop, python 1.6 test hardening, release debt |
+| `crates/libs/rns-transport/tests/rns_1_6_2_stamps_sweep.rs` | stamp math, Python-in-the-loop python 1.6 live interop, release debt |
+| `crates/libs/rns-transport/tests/shared_instance_api.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/shared_instance_first_connect_api.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/shared_instance_one_identity_two_clients_probe.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/shared_instance_rpc_api.rs` | rpc rate table |
+| `crates/libs/rns-transport/tests/shared_instance_rpc_rate_table_probe.rs` | rpc rate table |
+| `crates/libs/rns-transport/tests/shared_instance_tunnel_default_relay_probe.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/shared_instance_tunnel_synthesis_probe.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/support/broadcasting.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/support/client_transport.rs` | stamp policy |
+| `crates/libs/rns-transport/tests/support/every_rpc_error.rs` | rpc rate table |
+| `crates/libs/rns-transport/tests/support/pinned_resource_peer.py` | resource hashmap stride |
+| `crates/libs/rns-transport/tests/support/tcp_server_on.rs` | stamp policy |
+| `crates/libs/test-support/fixtures/rns_1_6_2_stamps.json` | stamp math, announce receive, stamped path requests, request timestamp interop, discovery receive worker, discovery auto-connect, resource hashmap stride |
+| `crates/libs/test-support/fixtures/rnsd_rpc_1_5_2.json` | rpc additive fields, rpc rate table |
+| `crates/libs/test-support/fixtures/rnsd_rpc_1_5_2.msgpack` | rpc additive fields, rpc rate table |
+| `crates/libs/test-support/fixtures/rnsd_rpc_1_6_2.json` | rpc additive fields, rpc rate table |
+| `crates/libs/test-support/fixtures/rnsd_rpc_1_6_2.msgpack` | rpc additive fields, rpc rate table |
+| `docs/fork/PATCHSET.md` | ci macos runner, stamp math, stamp grinder, stamp policy, announce receive, announce emit, announce emit transport, connect cancel test, stamp persistence, stamped path requests, stamped link requests, resource 1.6 deltas, rpc additive fields, request timestamp interop, rpc rate table, python 1.6 reference pin, discovery 1.6 format, discovery receive worker, discovery auto-connect, resource hashmap stride, Python-in-the-loop python 1.6 live interop, python 1.6 test hardening, release debt, release 0.19.0 |
+| `docs/getting-started.md` | release 0.19.0 |
+| `docs/runbooks/fuzzing-campaign.md` | announce receive, stamped path requests, resource 1.6 deltas |
+| `tools/interop/independent-implementations.toml` | python 1.6 reference pin |
+| `tools/scripts/capture_rnsd_rpc_replies.py` | rpc additive fields, rpc rate table |
+| `tools/scripts/check_python_reference_pins.py` | python 1.6 reference pin, python 1.6 test hardening |
+| `tools/scripts/fuzz-campaign.sh` | announce receive, stamped path requests, resource 1.6 deltas |
+| `tools/scripts/generate_rns_1_6_2_stamp_vectors.py` | stamp math, announce receive, announce emit, stamp persistence, stamped path requests, stamped link requests, request timestamp interop, discovery 1.6 format, discovery receive worker, discovery auto-connect, resource hashmap stride |
+| `tools/scripts/python_reference_pins_rns16.py` | python 1.6 reference pin, python 1.6 test hardening |
+| `tools/scripts/test_capture_rnsd_rpc_replies.py` | rpc rate table, release debt |
+| `xtask/src/main_parts/run_key_management_check.rs` | stamped path requests, resource 1.6 deltas |
 
 Fork commits `2e1cd507`, `2fd17928` and `6cc8c6e3`: R1, ci macos runner. CI only, no
 library change.
@@ -64,6 +390,1469 @@ and has `release_0_18_5_probe.rs` close its range pin at the
 slice the 0.18.5 section by its heading in the pins that are not the
 opening one, and drop the two no-`## Unreleased`-stub assertions the reopen
 retires.
+
+Fork commits `d4cfa857`, `f3e5e1e1`, `06da6014` and `9287dd1b`: R2, stamp
+math.
+Python Reticulum 1.6.2 network stamp math in a new `stamp` module
+(`src/stamp.rs` and its `stamp_parts/` children), the base the 1.6.2
+announce, path request, link request and discovery stamps build on.
+Upstream site: none in the library; upstream has only the discovery
+proof-of-work helpers `stamp_workblock`, `stamp_value` and `stamp_valid`
+in `src/discovery/announce.rs` (integer leading-zero cost, 20 expansion
+rounds). The patch ports `RNS/Stamps.py:45`, `:91-273` and `:855-952` at
+Python Reticulum commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`: the
+`TAB` mantissa table copied verbatim with its digest checks, the 8.8
+fixed-point cost codec capped at `STAMP_COST_CAP` (`RNS/Transport.py:198`),
+the 256-bit big-endian target with an `Unbounded` case for cost 0, the
+0-round and legacy workblocks, the fractional and integer stamp values and
+`stamp_valid`, with NaN and infinite costs clamped and an above-cap
+fixed-point cost mapped to no target where Python raises or asserts. The
+three discovery helpers are removed (a breaking change in the crate
+CHANGELOG) and discovery calls `stamp` with its 20 rounds and integer `>=`
+rule unchanged.
+`tools/scripts/generate_rns_1_6_2_stamp_vectors.py` writes the
+`rns_1_6_2_stamps.json` fixture from the pinned 1.6.2 checkout, re-checks
+it byte for byte with `--check`, and runs the 1.6.2 validator on
+Rust-written records with `--verify`; `tests/rns_1_6_2_stamps.rs` holds
+the Rust math to every vector, and its ignored `python_verify.rs` part
+sends Rust stamps through that `--verify` mode.
+`f3e5e1e1` adds `tests/rns_1_6_2_stamps_probe.rs`, which pins cost 0,
+clamping, above-cap peer cost bytes and the workblock rounds from the spec,
+and whose ignored test requires the Rust port and the pinned Python module
+to agree on fresh edge inputs.
+`06da6014` makes `TAB` and its digests crate-private, has the target
+builder clamp its own input, marks the pure functions `#[must_use]` with
+migration rustdoc, and gives discovery's integer acceptance rule one named
+function, pinned on the Python legacy discovery payload. The generator
+records its Python version, bounds its stamp search and slices the announce
+ext payload and random hash from the Python packet; the stamp tests read
+their costs from the fixture, and the probe checks where `RNS` was imported
+from, pins the cap's literal target and adopts the `--verify` dispatcher
+and drifted-fixture `--check` tests.
+`9287dd1b` adds `tests/rns_1_6_2_stamps_sweep.rs`, whose ignored test
+requires the Rust port and the pinned Python module to agree on every
+capped fixed-point target, every two-byte cost encoding, every half step of
+the cost rounding and thousands of drawn stamps.
+
+Fork commits `1243db8f`, `818b4976`, `bcbfd906`, `29d2edd4` and `25199e62`:
+R3, stamp grinder.
+A blocking, bounded and cancellable stamp generator in the `stamp` module
+(`src/stamp_parts/grind.rs` and `src/stamp_parts/grind_key.rs`), which the
+1.6.2 announce, path request, link request and discovery stamps will be
+ground with.
+Upstream site: the private `generate_stamp` in `src/discovery/announce.rs`,
+upstream's single-threaded legacy discovery grind, which this patch does not
+replace; upstream has no other stamp generator. The patch ports
+`generate_stamp` with its `_loop_hash` and `generate_stamped_key` with its
+`_loop_key` (`RNS/Stamps.py:282-326`, `:331-360`, `:394-423`) at Python
+Reticulum commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`: 14-byte
+network and 32-byte discovery stamps checked against the fixed-point target,
+and random X25519 keys whose public key is a stamp over the material.
+Where Python forks processes and polls a shared job flag, the port runs
+`max_workers` scoped threads that stop together once one finds a result,
+check a `CancelToken` and an optional deadline every batch, and return a
+typed outcome or error instead of raising; NaN is an invalid cost as well.
+Where Python draws every candidate stamp from `os.urandom`
+(`RNS/Stamps.py:287`, `:298`), the port draws one random stamp per worker
+and counts a 64-bit counter through its trailing 8 bytes.
+`1243db8f` also makes `cost_to_fp` map NaN to `MAX_COST_FP`, so a NaN
+required cost fails closed instead of admitting every stamp, bounds the
+Rust stamp searches of `python_verify.rs` and `rns_1_6_2_stamps_probe.rs`
+at `1 << (ceil(cost) + 6)` candidates, and drops the `usize::MAX` capacity
+fallback of `stamp_workblock`, whose rustdoc now states the memory and
+HKDF work a caller bounds through `expand_rounds`. `grind_tests.rs` pins
+the cost-16 stamp, the cost-12.5 key, cancel and deadline within 100 ms
+and a responsive `current_thread` Tokio runtime.
+`818b4976` has `generate_stamp` return at once when the options already
+say stop and build its workblock through a per-round helper in
+`value.rs` that checks cancel and deadline before every expansion round,
+with `stamp_workblock` keeping its signature and bytes; clamps
+`with_max_workers` and the default to 256 workers; keeps the counter
+offset from underflowing; has `StampLength::Discovery` reuse the
+discovery `STAMP_SIZE`; pins NaN's cost bytes and quantized cost, a
+cancelled 200,000-round workblock within 100 ms, `usize::MAX` workers, a
+panicking worker and the exact `StampedKey` `Debug`; runs the timing
+tests on two workers; bounds the understamped search of
+`python_verify.rs` at 16 candidates; and adds the black-box part
+`tests/rns_1_6_2_stamps_parts/grinder.rs`, included from
+`rns_1_6_2_stamps.rs`, whose ignored test sends grinder stamps and a
+stamped key through the pinned Python validator.
+The third commit, `bcbfd906`, runs every test grind on at most four workers
+and gives each grind that waits for a cancel a 10 s deadline, so the 100 ms
+stop checks no longer race a sibling grind on every core; has
+`run_workers` log each worker panic with its index and message, log a
+spawn failure after the first worker and grind on, and return
+`GrindError::Spawn` only when no worker started; returns
+`StampLength::bytes` to the literals 14 and 32 with a unit test pinning
+`Discovery` to the discovery `STAMP_SIZE`, so `stamp` does not import
+`crate::discovery`; bounds the probe's counter
+search with `checked_shl`; and adopts the consumer usage part
+`tests/rns_1_6_2_stamps_parts/usage_probe.rs`, included from
+`rns_1_6_2_stamps.rs`.
+The fourth commit, `29d2edd4`, bounds the understamped search of
+`python_verify.rs` at `1 << (ceil(cost) + 6)` candidates like the positive
+one; adds the usage probe's worker clamp, NaN encoding and 200,000-round
+expansion stop tests; serializes the stop-timing tests of
+`rns_1_6_2_stamps.rs` behind one lock and gives every finding or
+cancel-waiting test grind a 30 s deadline; drops `Clone` from `StampedKey`;
+makes `MAX_WORKERS` public; adds the `GrindOptions::deadline` and
+`GrindOptions::cancel` getters; removes the dead counter skip of
+`generate_stamp`; and has the workblock reserve at most 1 MiB before it
+expands.
+The fifth commit, `25199e62`, changes no behaviour: it makes
+`StampLength::bytes` a `const fn` and adds a compile-time assertion that
+every `StampLength` is at least the 8 counter bytes long, so the counter
+offset of `generate_stamp` cannot underflow; serializes the six stop-timing
+tests of `grind_tests.rs` behind their own lock; gives the invalid-cost
+tests a 30 s deadline; states in the rustdoc of `GrindOptions::default`,
+`generate_stamp` and `generate_stamped_key` how a grind is stopped and that
+caller-side workblock expansion is outside its budget; renames the NaN test
+to `non_finite_costs_fail_closed_instead_of_panicking`; and adopts the
+consumer usage part `tests/rns_1_6_2_stamps_parts/usage_probe_isolation.rs`,
+included from `rns_1_6_2_stamps.rs`, which pins that cancelling one token
+leaves an independent grind running and that one `GrindOptions` value serves
+back-to-back grinds.
+
+Fork commits `fa7ae9a1`, `f077dfac`, `3a19aec7`, `fb6ac7d3`, `e0830697`, `2be1864d`, `0556922b` and `9eb87c99`: R4, stamp policy.
+The stamp settings of Python `Transport` at RNS 1.6.2
+(`RNS/Transport.py:192-206`) as a `StampPolicy` value in
+`src/stamp_parts/policy.rs`, stored on `TransportConfig` with an optional
+Reticulum storage root; no announce, path request, link or persistence path
+reads either yet, so traffic is unchanged until R5 makes received announces
+read the policy.
+Upstream site: `TransportConfig` in `src/transport/mod.rs` and its setters in
+`src/transport/config.rs`, which upstream has no stamp field on. The patch
+adds the `stamp_policy` and `storage_path` fields with their setters and
+getters, the `LINK_COST_CAP` constant beside `STAMP_COST_CAP` in
+`src/stamp.rs`, and the `test-harness-legacy-stamps` cargo feature that makes
+`StampPolicy::default()` return `disabled()`; `reticulumd`, `rns-tools` and
+`lxmf-runtime` enable that feature from `[dev-dependencies]` only. Every
+`TransportConfig::new` in the crate's integration tests and every production
+transport in `reticulumd` and `rns-tools` sets `StampPolicy::disabled()`
+explicitly; `rngit_parts/network_identity.rs` and the `link_status` move into
+`independent_interop_node/model.rs` keep the touched `rns-tools` files under
+the module size cap.
+The second commit, `f077dfac`, adds
+`tests/rns_1_6_2_stamps_parts/policy_default.rs`, included from
+`rns_1_6_2_stamps.rs` only without the feature, which pins that
+`StampPolicy::default()`, `TransportConfig::default()` and
+`TransportConfig::new` yield `python_1_6_2()`; states in the README and
+CHANGELOG that a `[dev-dependencies]` feature also reaches example and bench
+builds and is unified across a `cargo test --workspace` run; and comments each
+production `disabled()` pin.
+The third commit, `3a19aec7`, checks the pins: the scanner test
+`crates/apps/reticulumd/tests/stamp_policy_pins.rs` fails when a production
+`TransportConfig::new` in `reticulumd` or `rns-tools`, or any
+`TransportConfig::new` or `TransportConfig::default` under the crate's
+`tests/`, has no `set_stamp_policy` within eight lines, and self-tests its
+test-code heuristics; it holds the production sites to their exact list of
+six, finds item ends with literals and comments removed and fails on a
+`#[cfg(test)]` item that never closes; `stamp_policy_legacy_feature.rs` pins the feature's
+`disabled()` default from `reticulumd`, which enables the feature;
+`policy_default.rs` is now always included and asserts the branch the build
+has; and `rngit_parts/periodic_cleanup_tests.rs` and the `lxmf-runtime`
+example `in_process_sdk_benchmark.rs` set `StampPolicy::disabled()`.
+The fourth commit, `fb6ac7d3`, makes the scanner end a braceless
+`#[cfg(test)]` item only at a `;` or `,` outside brackets and, for a site
+that binds the config, require the pin on that binding; the `lxmf-runtime`
+unit tests that build a transport (`src/tests.rs`,
+`src/tests_link_delivery.rs`) set `StampPolicy::disabled()`.
+The fifth commit, `e0830697`, binds wrapped and path-qualified sites to
+their config variable, reads code only, and gives the rngit periodic
+cleanup pin its reason.
+The sixth commit, `2be1864d`, states the scanner's reach: sites outside the
+scanned roots are not checked and rely on the `test-harness-legacy-stamps`
+default or a pin set by hand.
+The seventh commit, `0556922b`, counts production `TransportConfig::default(` sites with
+the `TransportConfig::new(` ones, requires no identifier byte before a bound
+pin so `other_config.set_stamp_policy(` does not pin `config`, reads test
+attributes from code only, and holds `.github/workflows/ci.yml` to a
+`cargo test -p coyote-rns-transport --tests` step without `--all-features`,
+the only gate of the `python_1_6_2()` default pin.
+The eighth commit, `9eb87c99`, holds every production site to
+`set_stamp_policy(StampPolicy::disabled())`, bare or path-qualified, treats
+the item after a test-only `#[cfg(...)]` (`test`, or an `all(...)` with a
+test-only argument such as `all(test, unix)`) as test code while
+`any(unix, test)` code stays scanned, and no longer counts `<` and `>` as
+brackets when ending a braceless item, so a shift in a `#[cfg(test)] const`
+cannot hide the production site after it. The `Fork publish and
+release-docs contracts` step of `.github/workflows/ci.yml` and
+`.github/workflows/ci-full.yml` runs `stamp_policy_pins` and
+`stamp_policy_legacy_feature`.
+
+Fork commits `428bac07`, `996becef`, `4285db02`, `2be1864d`, `a0a4672b`, `ee251ad7`, `45951ffd`, `da14fdae`, `3b06bd0f`, `ca3fe65c`, `2c205cae`, `ec77a9ba`, `b50359f4`, `b57d7f55`, `138f4725`, `12bdefda`, `b250e36a` and `90654660`: R5, announce receive.
+Received RNS 1.6.2 announce stamps (`RNS/Identity.py:840-897` at Python
+Reticulum commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`): the 18-byte
+block at the end of the app data is decoded, its stamp checked at the
+transport policy's `destination_cost()`, stripped only when valid, and the
+announce dropped when the policy enforces and the stamp is absent or
+insufficient.
+Upstream site: `DestinationAnnounce::validate` and `AnnounceInfo` in
+`src/destination_parts/module_core.rs`, which upstream passes the whole
+signed app data through, and the announce validate calls in
+`src/transport/announce.rs` and `src/transport/reticulum_announce_cache.rs`.
+The patch adds `DestinationAnnounce::validate_with_cost`, which `validate`
+calls at 23.5 and which refuses a NaN, negative or above-cap required cost
+with `RnsError::InvalidArgument`, the `AnnounceInfo` fields `stamp_value` and `link_cost`
+(breaking) with `stamp_status()` and the `#[non_exhaustive]`
+`AnnounceStampStatus` in `src/destination_parts/announce_stamp.rs`, and the
+pure block decoder `stamp::AnnounceStampExt` in
+`src/stamp_parts/announce_ext.rs`, whose `split_app_data` also hands back
+the app data before the block, with its fuzz target
+`announce_stamp_ext_decode` checking `split_app_data` on both outcomes,
+decoded and reported unstamped, with the same oracle in the stable smoke test
+of `src/destination/request/tests.rs`, listed in
+`tools/scripts/fuzz-campaign.sh`, the fuzzing runbook and
+`fuzz_campaign_contract.rs`. The transport validates
+before the queue, on dequeue and on release from the ingress hold through
+`src/transport/announce_parts/stamp_admission.rs`, which drops with a debug
+log naming the destination and the reason; a restored cached path announce
+is checked by `validate` but not dropped for its stamp, as Python restores without
+validating (`RNS/Transport.py:579-600`). `remote_link_costs` on
+`TransportHandler` (`src/transport/announce_parts/remote_link_costs.rs`)
+keeps each destination's announced link cost in memory, set or cleared on
+every accepted announce as `Identity.remember` does
+(`RNS/Identity.py:109-124`), cleared by `deregister_destination`, and read
+through the new `Transport::remote_link_cost`, whose rustdoc states the
+stored cost ranges over `0.0..=100.0` and must be clamped to `LINK_COST_CAP`
+before grinding a link request stamp. One predicate,
+`has_path_or_output_destination` in `remote_link_costs.rs`, is the retention
+rule, and every site that removes a path or sweeps the costs applies it:
+`expire_path`, `expire_paths_via`, `expire_paths_for_identity` (run by
+`set_identity_blackholed`), `handle_link_table_cleanup`, `handle_check_links`,
+the path table clear on a shared-instance disconnect and the periodic
+`handle_cleanup`; a cost is kept while its destination has a path or an output
+destination, and forgotten once it has neither.
+`process_announce` records a cost only after the signature, blackhole and
+identity-drift checks, which already run first, and once its path decision is
+made, through `record_announced_link_cost`: only while the destination has a
+path or an output destination, so a refused announce for an unknown
+destination inserts nothing, while a path response or a refused refresh of a
+known destination still records. An announce whose path is accepted registers
+the output destination.
+`src/transport/tests_parts/remote_link_cost_retention.rs` and
+`src/transport/tests_parts/remote_link_cost_retention_sites.rs` pin the rule
+at each of those sites, the stale path through `handle_cleanup` itself.
+`AnnounceInfo` is `#[non_exhaustive]`, registered in
+`crates/apps/reticulumd/tests/fork_release_docs_contract_parts/request_layer_api_docs.rs`.
+A `RnsError::InvalidArgument` the validator returns for the policy's own
+cost is logged at error as a configuration fault by `is_policy_cost_fault` in
+`stamp_admission.rs`, without a protocol violation against the peer
+interface; the `StampPolicy` builders keep the cost in range, so only that
+function's unit test reaches the branch. That range is one function,
+`stamp::cost_in_range` in `src/stamp_parts/cost.rs`, shared by the policy
+builders, the grinder, `validate_with_cost` and `stamp_admission.rs`.
+A stamp drop before the queue happens ahead of the ingress announce limiter,
+in Python's order (`RNS/Identity.py:891-897`), so it neither counts toward the
+interface's ingress burst nor records a protocol violation;
+`announce_stamp_enforcement.rs` pins that. Python also caches invalid announce
+hashes (`RNS/Identity.py:709-722`); `da14fdae` adds that cache (below). The
+fixture generator adds
+the `understamped`, `extended-flag`, `lxmf-msgpack` and `over-cap` (link
+cost integer byte `0x65`) announce cases with Python's unenforced validation
+result per case, writing `null` for `None` and `""` for empty bytes;
+`tests/rns_1_6_2_stamps_parts/announce_receive.rs` and
+`src/transport/tests_parts/announce_stamp_enforcement.rs` hold the decoder,
+the validator and the transport to them, with the expected status read from
+Python's enforced verdict. The adopted probe
+`tests/announce_stamp_receive_usage_probe.rs` drives the same cases through
+the public API over real TCP, sending the valid stamped announce after each
+dropped one on the same stream, plus two live Python 1.6.2 tests ignored
+without the checkout. The adopted probe
+`tests/announce_stamp_receive_robustness_probe.rs` checks over real TCP that
+a valid stamp is stripped under every policy mode and that hostile frames on
+one stream do not stop the next valid stamped announce being learned. The
+stamp receive lives in this crate only: the
+`rns-core` twin of `AnnounceInfo` and `DestinationAnnounce::validate`
+(`crates/libs/rns-core/src/destination_parts/module_core.rs`), which
+`rns-embedded-mininode` uses, neither decodes nor strips the block, so a
+stamped announce received there keeps the 18 bytes and is never enforced;
+the crate README's divergence register records it.
+Commit `da14fdae` adds `src/transport/announce_parts/invalid_announces.rs`,
+declared from `src/transport/announce.rs`: a 384-entry FIFO on
+`TransportHandler` of announces dropped before the queue for their stamp,
+signature or destination hash (`RNS/Identity.py:709-722`, `:757-778`),
+keyed by the packet hash and the ratchet flag, which Python's key leaves
+out. `admission_context` in `stamp_admission.rs` looks the key up under the
+handler lock it already takes, `validate_admitted_announce` returns a
+private `Admitted` that tells a stamp drop apart, and
+`admit_announce_before_queue` refuses a cached repeat at debug, records a
+protocol violation again for a cached invalid signature, caches a drop and
+forgets the key of an accepted announce; an insufficient stamp is
+validated again once its value meets the policy cost. Policy cost faults
+and blackholed identities are not cached. The new file's unit tests and
+`announce_stamp_enforcement.rs` pin it, and the README divergence entry now
+names the flag in the key.
+Commit `3b06bd0f` has the fixture generator add the `ratcheted-stamped`
+announce case, built with a fixed ratchet and stamping on, and a `ratchet`
+field per case; `tests/rns_1_6_2_stamps_parts/announce_receive.rs` parses
+the ratchet before the stamp block, and the comment of the Rust-built
+ratchet test in `announce_stamp_enforcement.rs` points at the case.
+Commit `ca3fe65c` reaches the link cost forget branch through
+`deregister_destination` and a refused replay in
+`remote_link_cost_retention.rs`, labels the helper of
+`remote_link_cost_retention_sites.rs` synthetic, adds a test that 64
+announced costs stay bounded by the known destinations through
+`handle_cleanup`, and states in the `Transport::remote_link_cost` rustdoc,
+the `remote_link_costs` field doc in `src/transport/mod.rs` and the README
+that a cost lasts until `deregister_destination`.
+Commit `2c205cae` moves the fixture generator's `_remember_ratchet` no-op
+into the `ratchets_not_stored` context manager, which generation and
+`validate_received` share, as `--verify` does through the latter. Verifying
+a ratcheted announce therefore no longer writes `/ratchets`
+(`RNS/Identity.py:563-578`), and `--check` output is unchanged.
+Commit `ec77a9ba` has `InvalidAnnounceCache::rejection` leave an
+insufficient-stamp entry whose value meets the cost in place, so the
+`forget` after validation drops it (`RNS/Identity.py:700`) and a re-check
+that fails again keeps the entry's eviction position. Its rustdoc notes
+that with the policy cost fixed per transport the re-check happens only if
+the required cost drops, and `announce_stamp_enforcement.rs` runs the case
+through `admit_announce_before_queue`.
+Commit `b50359f4` rewraps `remote_link_cost_retention.rs` and
+`announce_stamp_enforcement.rs` to 100 columns; its other files are under
+R7 and R8.
+Commit `b57d7f55` restores in the README divergence register and the
+`remote_link_costs` field doc that a cost lasts until
+`deregister_destination` unless a later announce clears it, bounds the
+costs in the `Transport::remote_link_cost` rustdoc by the destinations with
+a path or an output destination, and adds `ratcheted-stamped` to the
+zero-cost check of `announce_receive.rs`; its stamper cite is under R7.
+Commit `138f4725` decodes each case's `ratchet` in `announce_receive.rs`
+strictly, null as none and a string as hex, panicking on anything else;
+its connect-cancel change is under R8.
+Commit `12bdefda` has the cleanup test of `remote_link_cost_retention.rs`
+check that every announced destination lost its path, not only the first,
+cites the generator's ratchet storage write as `RNS/Identity.py:563-578`
+and notes beside its `or None` that Python records an absent ratchet as
+`b""` (`RNS/Identity.py:817`); its other files are under R7.
+Commit `b250e36a` has `admit_announce_before_queue` drop a replay of a
+cached invalid signature without recording a protocol violation again, as
+Python's cache hit returns with no penalty (`RNS/Identity.py:757-778`), so a
+flood of one bad packet counts against its interface once;
+`announce_stamp_enforcement.rs` pins it.
+Commit `90654660` states in the `Transport::remote_link_cost` rustdoc and
+the README that the costs are bounded only relative to the path table and
+the output destinations, which have no cap of their own.
+
+Fork commits `419c7450`, `7def95b6`, `f29c119a`, `38d6d72a`, `883df6b7` and `c6e602ec`: R6, announce emit.
+RNS 1.6.2 announce stamps on the sending destination
+(`RNS/Destination.py:348-435` at Python Reticulum commit
+`88bbf939a8e2a3b61f2504d011cfd685c9de290c`): with `emit_stamp` on, the
+destination appends `0xC1 | 0x00 | stamp | link cost fraction | link cost
+integer` to its app data before signing, so the signature covers it.
+Upstream site: `build_announce` in `src/destination_parts/destination.rs`,
+which upstream signs and writes the app data as given; the patch moves it
+to `src/destination_parts/announce_emit.rs` behind a private
+`build_announce_at` that takes the clock. `SingleInputDestination` gains
+`emit_stamp`/`set_emit_stamp` (off by default, so every announce keeps its
+0.18.5 bytes), `stamp`/`set_stamp` (refused with the new
+`RnsError::InvalidStamp` unless valid at the target value),
+`stamp_material`, `target_value`/`set_target_value` (clamped to
+`25.0..=100.0`, dropping a held stamp the new value outgrows) and
+`link_cost`/`set_link_cost` (default 12.5, clamped to `0..=40`), where NaN
+is refused with `RnsError::InvalidArgument` instead of Python's
+order-dependent clamp; a set link cost is stored on the fixed-point grid the
+block carries. The stamp material is one function shared with the
+receive check. `stamp::AnnounceStampExt` gains the `new` and `to_bytes`
+encoder, and `stamp` exports `DESTINATION_VALUE` and `DEFAULT_LINK_COST`.
+With `emit_stamp` on and no stamp, `announce`, `announce_with_context`,
+`path_response` and a `path_response_with_tag` not answered from its tag
+cache return the new `RnsError::StampUnavailable`; nothing grinds or emits
+stamps in this patch, the
+transport keeps `emit_stamp` off; R7 adds the transport's grind. Every
+announce is held to the HEADER_1
+size check of `RNS/Packet.py:240-243` before drawing randomness or rotating
+a ratchet, refused with the new
+`RnsError::AnnounceTooLarge` above Python's 500-byte MTU with a transport
+id, emit on or off: above 317 bytes of app data, 285 with a ratchet, 299
+with a stamp and 267 with both. Only app data over the 262,144-byte packet
+buffer failed before, with `RnsError::OutOfMemory`, so
+`Transport::try_send_announce` and `send_announce` now meet the size
+refusal far sooner and
+`transport/tests_parts/two_transport_loopback_lifecycle.rs` expects
+`AnnounceTooLarge` from `try_send_announce` one byte past the 317;
+`destination/tests.rs` shares its `FixedRng` with the new tests. The local
+path response in `handle_decoded_path_request`
+(`src/transport/path.rs`), which upstream builds with
+`.expect("valid path response")`, now goes through
+`send_local_path_response` in `src/transport/path_parts/local_path_response.rs`,
+which logs the build error (at debug for `StampUnavailable`, at warn for any
+other) and sends nothing, so a peer's path
+request for a stampless emitting destination or one whose app data from
+`set_destination_announce_app_data` is oversize no longer panics the
+transport; `transport/tests_parts/path_request_emit_refusal.rs` pins both
+and the largest answered app data.
+`announce_emit_tests.rs` pins the emit-off bytes the 0.18.5 code produced,
+the stamped bytes equal to the fixture's Python announces, the round trip
+through `validate_with_cost`, the clamps and an oversize ratchet announce
+refused before rotating; the generator's `--verify`
+mode gains the `announce` kind, enforcing `Identity.validate_announce` and
+comparing Python's stripped app data and link cost, which the ignored
+`tests/rns_1_6_2_stamps_parts/announce_emit_python.rs` feeds with Rust
+announces from the fixture destination and from a freshly ground one.
+`tests/rns_1_6_2_stamps_parts/announce_receive.rs` holds `DESTINATION_VALUE`
+and `DEFAULT_LINK_COST` to the fixture's `emit_value` and `lr_cost`, which
+`StampPolicy::python_1_6_2` in `src/stamp_parts/policy.rs` now names. The
+adopted probe `tests/rns_1_6_2_stamps_parts/announce_emit_usage_probe.rs`
+drives the emit surface from outside the crate against the wire layout:
+defaults, `StampUnavailable` on every constructor, the stamp material read
+back from the announce, the block bytes, the clamps and the size boundary
+unstamped, stamped and with a ratchet, plus an ignored pinned Python test of
+path responses, ratchet announces, clamped link costs and the largest
+stamped announce. The ignored
+`tests/rns_1_6_2_stamps_parts/announce_emit_python_rebuild.rs` has the pinned
+Python 1.6.2 `Destination._announce`, driven by
+`tests/rns_1_6_2_stamps_parts/python_rebuild_announce.py`, rebuild live Rust
+announces from the same identity, random bytes and timebase and requires
+them byte for byte, emit off and on, path responses included.
+The emit lives in this crate only: the `rns-core` twin
+builder of `announce` (`crates/libs/rns-core/src/destination_parts/module_core.rs`),
+which `rns-embedded-mininode` uses, has neither the stamp block nor the size
+check, so an announce built there is never stamped and an oversize one is
+built as before; the crate README's divergence register records it.
+
+Fork commits `d32b35b1`, `c0b623d6`, `124e93e7`, `a3b8a09f`, `32462e7c`,
+`02dd2e27`, `62acfa52`, `b22ac55b`, `5d5dff88`, `aeabc7c4`, `6029860c`,
+`9e68211b`, `5b4d83ca`, `810d3146`, `aab75964`, `6fdba46b`, `dfdf367c`,
+`66740fc6`, `bf10de3b`, `b50359f4`, `b57d7f55`, `ef7f5607`, `9f8f007a`,
+`da148adb`, `7c276d41`, `f1fa97a0`, `12bdefda`, `f83466e4`, `f5e3647e`,
+`619f39f7`, `4f4680c7`, `ae9bf2c5` and `6ee9406d`:
+R7, announce emit transport. The transport grinds and sends the announce
+stamps of R6
+(`RNS/Destination.py:268-321`, `RNS/Transport.py:107-117`, `:1520-1563` at
+Python Reticulum commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`). First,
+with no behaviour change, `src/transport/announce.rs` is split: the relayed
+copies for local clients and waiting discovery requesters move to
+`src/transport/announce_parts/relay_copies.rs`, built by one helper, and the
+retransmit tick to `src/transport/announce_parts/retransmit.rs`. The new
+`AnnounceEmitter` in `src/transport/announce_emit.rs`, with
+`announce_emit_parts/stamp_job.rs` and `announce_emit_parts/timebase.rs`, is
+a `Transport` field built in `Transport::new`, which now delegates to a
+crate-private `with_announce_grind` so tests inject a grind function. When
+the transport's `StampPolicy::emits()`, `register_destination` and
+`add_destination` (moved from `close_channel.rs` to
+`links_parts/transport_sections/register_destination.rs`), `send_announce`
+(moved to `core_parts/announce_send.rs`) and `try_send_announce` turn
+`emit_stamp` on and raise the target value to the policy's; registration
+starts the grind in the background. One grind runs at a time, on the
+blocking pool, and `Transport::stop` or dropping the transport cancels it;
+`stop` joins the emitter's tasks within its budget. `send_announce`,
+`try_send_announce`, the shared-instance client's 250 ms registration
+announce and `announce_destinations_to_shared_instance` wait for the stamp;
+a dropped caller future leaves the announce with the grind, which still
+sets the stamp and sends it, and only the latest of several waiting
+announces is sent. `announce_destination_as_path_response` and
+`announce_all_destinations_as_path_response` take the emitter instead of
+the handler, and `SharedInstanceReconnectConsumer` carries it; their
+`StampUnavailable` failures log at debug instead of warn. The same-second
+throttle of `RNS/Destination.py:299-311` defers an announce built in the
+second of the destination's last one by 2.5 s and drops another while one
+is deferred with the new `RnsError::AnnounceThrottled`; path responses are
+exempt but `SingleInputDestination` records their timebase too. Upstream
+sites: `send_announce` and `try_send_announce` in `src/transport/core.rs`,
+which upstream build and send at once. Tests:
+`transport/tests_parts/announce_emit_transport.rs`, its throttle tests in
+`transport/tests_parts/announce_emit_throttle.rs`, and
+`transport/tests_parts/two_transport_shared_instance_stamped_announce.rs`
+use an injected grind returning the fixture stamp, and
+`tests/rns_1_6_2_stamps_parts/announce_emit_transport.rs` runs the one real
+grind between two transports on the Python 1.6.2 policy over TCP loopback.
+`announce_stamp_enforcement.rs` turns emission off for the test that sends
+a hand-built stamp block, the inbound flood of
+`two_transport_loopback_lifecycle_probe.rs` sends built announces directly
+since the throttle would drop most of them, and three reconnect fixtures
+fill the consumer's new field. Commit `a3b8a09f` returns `try_send_announce`
+to `src/transport/core.rs`, where the fork lint discipline contract looks
+for its guard-lint denial. Commit `32462e7c` grinds only when the policy
+emits, so under `StampPolicy::disabled()` a destination set to stamp without
+a stamp fails with `StampUnavailable` at once; clears a deferred announce's
+mark even when its task is dropped before it runs; holds the real grind of
+`tests/rns_1_6_2_stamps_parts/announce_emit_transport.rs` under the timing
+lock of `tests/rns_1_6_2_stamps.rs`; and adds tests of the single grind
+permit across destinations and of the disabled policy grinding nothing.
+Commit `02dd2e27` documents in the README and CHANGELOG how a grind ends
+without a stamp: it is not retried, deregistering does not cancel it, and a
+raised target value can drop a stamp the caller set.
+Commit `62acfa52` moves the throttle tests into
+`transport/tests_parts/announce_emit_throttle.rs`.
+Commit `b22ac55b` makes the remover of a stamp job's entry before the job is
+spawned, so a job aborted before it runs leaves nothing for a later announce
+to join, and lets a waiting announce return `StampUnavailable` at a stop;
+`announce_all_destinations_as_path_response` skips a destination
+deregistered during its stamp wait and stops at a transport stop. The
+aborted-job and stop tests are in
+`transport/tests_parts/announce_emit_stop.rs`, the stop during a
+shared-instance stamp wait in `transport/tests_parts/announce_emit_seam.rs`
+and the deregistration skip, whose check the registration announce shares
+since `810d3146`, in
+`transport/tests_parts/two_transport_shared_instance_stamped_announce.rs`.
+Commit `5d5dff88` ignores the real grind of
+`tests/rns_1_6_2_stamps_parts/announce_emit_transport.rs` by default, since
+its random duration can run to minutes; it runs only with `--ignored`, no
+CI tier runs it today, and the injected-grind tests stay the default
+coverage.
+Commit `aeabc7c4` has a waiting `try_send_announce` that a stop overtakes
+report an announce already sent instead of `StampUnavailable`, logs a
+refused target value raise at warn, has `send_announce` log through the
+emitter's `log_unsent`, and says grinds run one at a time in no guaranteed
+order. Its comment in `path_parts/local_path_response.rs` and the CHANGELOG
+say a local path request during a grind goes unanswered. The emit tests poll
+for the grind instead of sleeping a fixed time;
+`transport/tests_parts/announce_emit_adversary.rs` adds a dropped
+`send_announce` that alone starts the grind and two Python 1.6.2 transports
+exchanging an announce stamped only by the injected grind, and
+`transport/tests_parts/announce_emit_seam.rs` a grind returning a stamp of
+the wrong length, whose warn the test logger of
+`two_transport_loopback_requests_isolation.rs` now records, and a stop
+during a shared-instance stamp wait. The lifecycle probe calls
+`try_send_announce` toward the stopped peer again, and the real grind waits
+up to 600 s on `FIND_WORKERS` workers.
+Commit `6029860c` names `send_announce` and `try_send_announce` as where the
+throttle applies, records in the README divergence register that an announce
+built with `SingleInputDestination::announce` is not throttled though Python
+throttles inside `Destination.announce`, and documents
+`RnsError::AnnounceThrottled` as benign. The emit tests deny holding a guard
+across an await, except the path request test, whose `handle_path_request`
+takes the handler guard; the gated grind returns the fixture's stamp value;
+and `transport/tests_parts/announce_emit_throttle.rs` tests that a stop with
+an announce deferred returns promptly, sends nothing more and logs the drop,
+through a throttle store in the test logger of
+`two_transport_loopback_requests_isolation.rs`.
+Commit `9e68211b` documents on `set_destination_announce_app_data` in
+`src/transport/core.rs` that app data is stored as given, as Python's
+`Destination.set_default_app_data` does (`RNS/Destination.py:794-802`),
+and checked against the size budget when the announce is built, and pins
+that in `transport/tests_parts/announce_app_data_budget.rs`, included from
+`transport/tests.rs`.
+Commit `5b4d83ca` has `log_unsent` in `announce_emit_parts/timebase.rs`
+log `AnnounceThrottled` at debug beside `StampUnavailable`, which covers
+the deferred re-announce and `send_announce` in
+`core_parts/announce_send.rs`; `announce_emit_throttle.rs` checks the
+levels through an unsent-announce store in the test logger of
+`two_transport_loopback_requests_isolation.rs`.
+Commit `810d3146` has `announce_all_destinations_as_path_response` in
+`links_parts/transport_sections/shared_instance_announce.rs` send the
+destinations that need no grind first and wait on the others in a
+`JoinSet`, each sent as its wait ends, and moves the registration check to
+`registered_app_data`, which the registration announce now also runs after
+its stamp wait, skipping a destination deregistered meanwhile at debug;
+`two_transport_shared_instance_stamped_announce.rs` pins both and the
+README divergence register records them (`RNS/Transport.py:3403-3407` at
+RNS 1.6.2).
+Commit `aab75964` bounds a grind's wait for the grind permit with
+`ANNOUNCE_GRIND_PERMIT_WAIT` (300 s) in `announce_emit_parts/stamp_job.rs`,
+passed to `AnnounceEmitter::new` from `src/transport/core.rs` through the
+crate-private `with_announce_grind_and_permit_wait`, so a grind that never
+ends cannot hold every other destination's first announce: past the wait
+the grind is not started, a warning is logged, the waiting announce fails
+with `StampUnavailable` and the next announce starts a new grind. The
+unreachable `GrindOutcome::DeadlineExpired` arm joins the cancelled one,
+since announce grinds set no deadline (`RNS/Destination.py:268-286`). The
+rustdoc of `try_send_announce` and of `register_destination` in
+`links_parts/transport_sections/register_destination.rs`, and the README,
+state the bound, and `announce_emit_seam.rs` pins it and that a failed
+grind releases the permit.
+Commit `6fdba46b` has the apps handle the throttle and bound their waits:
+`crates/apps/reticulumd/src/bin/reticulumd/announce_send.rs` adds
+`try_announce_logged`, which waits at most 5 s for `try_send_announce`,
+treats a deferred `Ok(())` as queued and logs `AnnounceThrottled` and a
+pending stamp at debug, and every reticulumd announce site in
+`bridge_announce.rs`, `bridge_service_identity.rs`, `announce_worker.rs`,
+`bootstrap_parts/module_core.rs` and
+`bootstrap_parts/configure_startup_rpc_token_auth.rs` calls it; the
+rns-tools interop node's `announce` call moves from
+`independent_interop_node/node.rs` to `independent_interop_node/announce.rs`,
+waits at most 5 s and replies with a `queued`, `throttled` or `pending`
+status beside `announced`.
+Commit `dfdf367c` has `AnnounceEmitter::announce` send an announce that
+needs no grind from a task in the emitter's task set with a oneshot reply,
+as the grind path does, so a caller that drops the future, such as one of
+those bounded waits, no longer cancels an announce whose timebase has
+already advanced; `announce_emit_transport.rs` pins it. The
+`try_send_announce` rustdoc, the README and both app waits say so, the
+pending outcome is logged and replied as not known yet, the interop wait
+drops to 3 s under the 5 s socket timeout of `RustProbe` in
+`tools/scripts/independent_interop_support.py`, and the README migration
+advice names `StampPolicy::python_1_6_2().with_emit(false)` beside
+`StampPolicy::disabled()`.
+Commit `66740fc6` has the announce timers of
+`crates/apps/rns-tools/src/bin/rncp_parts/network.rs`,
+`rngit_parts/network.rs` and `rnsh_parts/network.rs` log
+`AnnounceThrottled` at debug instead of reporting the announce as not sent.
+Commit `bf10de3b` has the permit-wait test of `announce_emit_seam.rs` wait
+for the held grind's job to end before it announces again, and the
+deregistration test of `two_transport_shared_instance_stamped_announce.rs`
+poll for the stamp-wait record instead of sleeping and bound its stop; its
+connect-cancel change is under R8.
+Commit `b50359f4` gives `log_shared_instance_announce_unsent` in
+`shared_instance_announce.rs` an `AnnounceThrottled` debug arm, and
+rewraps that file, `announce_app_data_budget.rs`, `announce_emit_seam.rs`
+and `two_transport_shared_instance_stamped_announce.rs` to 100 columns.
+Commit `b57d7f55` cites Python's stamper as `RNS/Transport.py:1551-1563`,
+its definition at RNS 1.6.2, in `announce_emit.rs`,
+`announce_emit_parts/stamp_job.rs` and the README.
+Commit `ef7f5607` drops the guard-across-await deny from
+`dropped_try_send_announce_future_without_a_grind_still_sends` in
+`announce_emit_transport.rs`, which holds the handler guard on purpose, as
+the path request test of `announce_emit_throttle.rs` does.
+Commit `9f8f007a` drops that `AnnounceThrottled` arm again: shared-instance
+announces go through `announce_with_context`, which never reaches the
+throttle, so only `StampUnavailable` is logged at debug. It also drops
+`packet build failed` from both log lines and splits the `Ok(())` sentence
+of the `announce_destination_as_path_response` rustdoc.
+Commit `da148adb` has `AnnounceEmitter::announce` return `StampUnavailable`
+on a stopped transport before it spawns an announce that needs no grind,
+as `start_or_join` does for one that does, and wait for that announce's
+reply on the same biased select on the cancel as the grind path, so a stop
+reports the send only if its result had already arrived. A `Defer` gate
+reached after the stop drops its mark at debug in
+`announce_emit_parts/timebase.rs`
+instead of spawning into a task set `join_tasks` never joins.
+`announce_emit_stop.rs` pins that an announce of a destination under
+`StampPolicy::disabled()` after a stop returns at once, with the handler
+held, and sends nothing.
+Commit `7c276d41` sets `MissedTickBehavior::Delay` on the three scheduled
+announce loops of `bootstrap_parts/configure_startup_rpc_token_auth.rs`,
+whose body can wait up to 5 s. The announce schedulers of `rns-rpc`'s
+`rpc/daemon/events.rs` are not changed and still burst to catch up.
+Commit `f1fa97a0` says in the `announce_all_destinations_as_path_response`
+rustdoc, the README and the CHANGELOG that a grind no longer holds back
+destinations that are already stamped while the grinds still run one at a
+time, and that both shared-instance announces skip a destination no longer
+registered when the announce is built, after any stamp wait and the
+registration announce's 0.25 s delay, citing Python's registration thread
+as `RNS/Transport.py:3403-3407` at RNS 1.6.2. The stop rustdoc of
+`AnnounceEmitter::announce` and the `try_send_announce` `# Errors` in
+`src/transport/core.rs` say a stop reports an announce as sent only if its
+result had already arrived, and the README notes that
+`StampPolicy::disabled()` still strips a valid stamp block from received
+app data.
+Commit `12bdefda` has the daemon's `announce_send` log `StampUnavailable`
+at debug beside `AnnounceThrottled`, as the transport does, so a shutdown
+does not warn once per announce, and sets `MissedTickBehavior::Delay` on
+the announce timers of `rngit_parts/network.rs`, `rnsh_parts/network.rs`
+and `rncp_parts/server.rs`; its other files are under R5.
+Commit `f83466e4` cites Python's registration announce as
+`RNS/Transport.py:3403-3407` in the README divergence register and its
+shared-instance re-announce as `:4419-4423` in the
+`announce_destinations_to_shared_instance` rustdoc, both at RNS 1.6.2.
+Commit `f5e3647e` splits the stop case of the `try_send_announce` `# Errors`
+in `src/transport/core.rs`: a stop that lands after the announce was handed
+over may leave it sent, and an announce issued after the stop is refused
+with nothing spawned or sent.
+Commit `619f39f7` splits the daemon's `try_announce_logged` into `bounded`,
+the wait, and `level_of`, the log level of an outcome, and tests both, the
+throttle on a real transport through the helper and the logged levels
+through a capture logger in the new `test_log.rs`, which the
+shared-instance attach probe tests now share; reticulumd's dev
+dependencies gain tokio's `test-util` for the paused-clock tests.
+Commit `4f4680c7` does the same for the interop node's `announce` call,
+whose log line now names the destination, in
+`independent_interop_node/announce_tests.rs`.
+Commit `ae9bf2c5` logs a grind that returns `DeadlineExpired`, which only
+an injected grind does, at warn in `announce_emit_parts/stamp_job.rs`, and
+keeps a cancelled one at debug; `announce_emit_seam.rs` pins both.
+Commit `6ee9406d` names the destination in the warning of a re-announce
+stamp wait whose task failed, and pins in
+`two_transport_shared_instance_stamped_announce.rs` that the re-announce
+skips a destination deregistered during its stamp wait.
+
+Fork commits `ab4cdb12`, `bf10de3b`, `b50359f4`, `138f4725`, `9b2cc7f7` and `6e48b468`: R8, connect cancel
+test. Test only, no library
+change. `transport_stop_cancels_a_client_connect_still_in_flight` in
+`crates/libs/rns-transport/src/transport/tests_parts/tcp_connect_cancel.rs`
+no longer depends on `192.0.2.1` staying unroutable, which a sandbox may
+route: it connects to a loopback listener whose accept queue it fills, or,
+where the kernel resets a connect to a full queue as macOS does, to
+`127.0.0.2`, and probes the endpoint to leave a connect unanswered before
+the test uses it.
+Commit `bf10de3b` also falls back on `127.0.0.2` when a filler connect is
+refused, as Windows and the BSDs may do for a full queue, and documents
+that the fallback covers a queue that never fills; `b50359f4` rewraps the
+file.
+Commit `138f4725` says in the doc and the probe's assert message that Linux
+takes the full-queue branch, since it refuses a connect to `127.0.0.2` at
+once, and macOS the `127.0.0.2` branch, where the SYN gets no answer.
+Commit `9b2cc7f7` records which filler exit reached the `127.0.0.2`
+fallback, a reset or refused filler or a queue that never filled after 64
+fillers, and names it, the address and the likely host condition, such as
+Linux with `net.ipv4.tcp_abort_on_overflow=1`, in the probe's assert
+message.
+Commit `6e48b468` treats the accept queue as full only after two filler
+connects in a row time out, so one filler a stalled host times out does
+not end the filling early.
+
+Fork commits `35e57326`, `69cd3e33`, `e3cdca48`, `4118adb6`, `7e2f0f40`, `5ef893e5` and `9719b46e`: R9, stamp
+persistence. Under a `TransportConfig::set_storage_path` root the announce
+emitter loads `<root>/stamps/<hex>.dstamp` before a grind and adopts its
+stamp when the destination accepts it, and writes a ground stamp there in
+Python 1.6.2's msgpack layout through `atomic_write_private`
+(`announce_emit_parts/stamp_store.rs`, hooked into
+`announce_emit_parts/stamp_job.rs`). An unreadable, wrong-version,
+wrong-length or below-target file is named in a warning and overwritten;
+without a root no file is touched. Commit `69cd3e33` adds the `dstamp` kind
+to `tools/scripts/generate_rns_1_6_2_stamp_vectors.py --verify` and an
+ignored test in which pinned Python 1.6.2 loads a file the transport
+wrote; `e3cdca48` passes reticulumd's storage root to its transport, inert
+while the daemon's stamp policy emits nothing; `4118adb6` documents the
+storage root, its independence from the `persist_data` root and the
+ratchet store, and the stamp file divergences in the README.
+Commit `7e2f0f40` caps the stamp file read at 1024 bytes, accepts only a
+msgpack map, as Python's `entry.get` does, pins the remaining malformed
+files (no version, no stamp, an array, an empty and an oversize file) and
+documents the owner-only stamp file.
+Commit `5ef893e5` says in the README and the `set_stamp_policy` rustdoc
+that the registration grind repeats on every start only without a usable
+stamp file under the storage root.
+Commit `9719b46e` decodes the stamp file as exactly one msgpack map whose
+`stamp` must be msgpack bin and whose `v` equals 1 as an integer or a
+float, refuses a path that is not a regular file before opening it, pins
+the 0600 file and 0700 directory, a ground stamp the destination refuses
+left unstored and the new malformed files in
+`announce_emit_stamp_store_more.rs` and `announce_emit_stamp_store_discard.rs`,
+passes the verify records to Python by absolute path, and states both
+branches of Python's ratchet persistence in the README.
+
+Fork commits `c54dcd81`, `23e555ff`, `cf953902`, `9715e398`, `00c62be7` and `4d765a34`: R10, stamped path requests. RNS 1.6.2 path
+request stamps (`RNS/Transport.py:2172-2232`, `:3919-3945`, `:4191-4265` at
+Python Reticulum commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`).
+Upstream site: `PathRequests::generate` and `decode` in
+`src/transport/path_requests.rs`, which wrote and read the 48-byte request
+only, `TransportHandler::request_path` in `src/transport/handler.rs` and
+`Transport::request_path` in
+`src/transport/links_parts/transport_sections/close_channel.rs`.
+The public `stamp::PathRequestStampExt` (`stamp_parts/path_request_ext.rs`)
+encodes, splits and validates the 16-byte `0xC1 | flags | stamp` block.
+Ingress accepts only the 32, 48 and 64-byte forms under every policy, where
+any request longer than a destination hash used to be taken with its tag cut
+to 16 bytes, and an enforcing policy drops a request whose stamp misses
+`pr_cost`
+(`path_requests_parts/request_decode.rs`, `inbound_processing.rs`). Every
+generated request body carries the instance's identity hash, and the
+request stays HEADER_1, which serializes no transport id
+(`path_requests_parts/emit.rs`), so an instance that is not a transport
+sends 48 bytes where it sent 32 (`RNS/Transport.py:3919-3922`). When the
+policy emits, the public
+`request_path` no longer grinds inline: like the expired-path and
+closed-link re-requests the handler makes under its guard, it queues the
+request with its caller's tag under a short handler guard and returns at
+once with a trace counting only the interfaces it matched
+(`InterfaceManager::path_request_matched_ifaces` in
+`src/iface_parts/interfacemanager_send.rs`), and `await_path` takes its deadline before the
+request (`links_parts/transport_sections/await_path.rs`); a request that
+matches no interface is not queued. A request starts
+its cooldown only when the queue accepts it, as Python records it before
+queueing (`RNS/Transport.py:3933-3934`), and the worker's send does not
+record it again. Requests are queued on a
+64-entry queue deduplicated on destination and scope, where every unscoped
+request for a destination shares one key and one scoped to an interface
+has its own, as Python keys it (`RNS/Transport.py:1542`)
+(`path_requests_parts/stamped_queue.rs`), that the
+`stamped-path-requests` worker (`jobs_parts/stamped_path_requests.rs`),
+Python's single stamper (`RNS/Transport.py:1550-1561`), grinds at
+`pr_value` on the blocking pool with no guard held and sends, along the
+route its sender would have used. A grind that passes `pr_stamp_timeout` or fails sends
+nothing and logs a warning naming the destination
+(`path_requests_parts/stamp_grind.rs`), as Python cancels the emission
+(`RNS/Transport.py:4254-4258`); one cancelled by `Transport::stop` sends
+nothing and logs at debug, and the worker checks the cancel again after a
+grind, so a stamp found after the stop is not sent. `generate_recursive`
+relays are generated anew unstamped, dropping a valid stamp the received
+request carried where Python relays its `ext_payload` verbatim
+(`RNS/Transport.py:4095`, `:4163`, `:4177`), and no stamp cache is kept;
+the README lists both divergences.
+`tools/scripts/generate_rns_1_6_2_stamp_vectors.py` records Python's 32, 48
+and 64-byte requests in the fixture and gains a `path_request` verify kind,
+through which an ignored test has pinned Python 1.6.2 validate a request
+the transport emitted; the fuzz target `path_request_stamp_ext_decode`
+covers the split, and `tools/scripts/fuzz-campaign.sh`,
+`docs/runbooks/fuzzing-campaign.md` and the `sdk-fuzz-check` xtask, through
+a stable smoke test running the same oracle, list it.
+The second commit, `23e555ff`, proves that the answer to Python's stamped
+request is the path response for that request's tag, carries a caller's
+tag through the stamp queue, registers the fuzz target in the campaign and
+its contract test, and adds the usage probe
+`rns_1_6_2_stamps_parts/path_request_usage_probe.rs`.
+The third commit, `cf953902`, is test-only: the path request stamp tests
+return as soon as the expected packet arrives and check the requests that
+must be dropped together in one quiet window instead of one fixed window
+per request.
+The fourth commit, `9715e398`, says in the `TransportConfig::set_stamp_policy`
+rustdoc (`src/transport/config.rs`) that path requests now read the policy,
+and counts five transport targets in the fuzz campaign contract message.
+The fifth commit, `00c62be7`, queues the public `request_path` for the
+stamp worker instead of grinding inline, so `await_path`,
+`resolve_destination` and `Transport::link` keep their deadlines; it
+records the cooldown only when the queue accepts the request, sends
+without recording it again, and pins a caller-chosen tag and the Python
+verifier's rejection message.
+The sixth commit, `4d765a34`, dedups queued requests per destination and
+interface scope, queues nothing when the public request matches no
+interface, sends nothing when the transport stops while a stamp is ground,
+and states in the README that a relayed request drops a received stamp.
+
+Fork commits `7d2feb8c`, `b7df73fe`, `2b5fa26c` and `10479bc4`: R11, stamped link requests. RNS 1.6.2 link request
+stamps (`RNS/Link.py:189-198`, `:319-325`, `:346-390` at Python Reticulum
+commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`), where the request's
+X25519 key is itself a stamp over `destination hash || Ed25519 key` and the
+request bytes are unchanged.
+Upstream site: `Transport::link` in
+`src/transport/links_parts/transport_sections/link_open.rs`, which sent a
+random key, `Link::refresh_local_identity` in
+`src/destination/link_parts/link_sections/remove_channel_handler.rs`, and
+`handle_link_request_as_destination` in `src/transport/path.rs`, which
+proved every well-formed request.
+Under a policy that emits, `Transport::link` grinds the key at the link
+cost the destination announced, else `default_link_cost()`, clamped to
+`LINK_COST_CAP` (`transport/link_stamp.rs`), which keeps it within the
+highest cost a Python destination sets (`RNS/Destination.py:423`); a
+destination announcing a cost that high still ends in
+`RnsError::StampUnavailable` at the link stamp timeout. The grind runs on
+the blocking pool with no
+lock held; calls for one destination share one grind and one link through
+a watch-channel claim per destination, and a grind that times out, fails
+or is cancelled returns `RnsError::StampUnavailable` and sends nothing
+(`links_parts/transport_sections/link_stamped.rs`), as does a key found
+after the transport stops; the error now displays as `stamp unavailable`.
+The new
+`Transport::restart_link` grinds a fresh key over the link's Ed25519 key
+so the new request has a new packet hash, and leaves a link that became
+active during the grind as it is; a restart that finds another open link
+stored for the destination sends nothing and keeps that link, and stores
+its own only over an absent, closed or unchanged entry.
+`Link::new_with_identity`, which trusts its stamp cost and treats one that
+is not finite or not above 0 as none, and
+`Link::stamp_cost` are new (`link_sections/link_stamp.rs`), and the sync
+`Link::restart` keeps a stamped link's key with a warning. An enforcing
+responder drops a request whose key misses the destination's
+`link_cost()` with a debug log and sends no proof
+(`path_parts/link_request_stamp.rs`). The generator gains a `link_request`
+verify kind that runs `Link.validate_request` with `LR_STAMPS_ENFORCED`,
+through which an ignored test has pinned Python 1.6.2 accept a request the
+transport emitted and the valid fixture case, and refuse the understamped
+one framed the same way; the README
+lists the cost clamp, the kept key on a sync restart and the request
+length rule as divergences. The grind timeout tests give their cost 2 legs a
+10 s timeout so only the cost 40 leg runs at `MIN_STAMP_TIMEOUT`, and the
+README states that every call waiting on a failed grind gets
+`StampUnavailable` and that a failed restart leaves its link untouched.
+Both `link` and `restart_link` grind through one private
+`Transport::grind_link_key`, where a test-only probe on `LinkGrinds`
+(`link_stamp_parts/probe.rs`) records each cost and can park a grind once
+it ends, which pins the clamp to 40 for both. A restart stores its link
+over an absent, closed or unchanged entry before it touches the link, so a
+link that replaced it is kept and the old one is left as it was. Both
+re-read the route after the claim and after the grind and return `NoPath`
+with nothing sent when the path went, keeping the key ground at the cost
+read first. A failed restart drops its claim unfinished, so a `link`
+waiting on it grinds its own key, while the waiters on a failed `link`
+share its `StampUnavailable`
+(`transport/tests_parts/link_request_stamped_race.rs`). The generator's
+`link_request` kind checks the unpack, the packet type, the destination
+hash, the data length and the stamp before `Link.validate_request`, each
+failure with its own reason, and the ignored test pins the understamped
+fixture case to `insufficient link request stamp`.
+
+Fork commits `8f6a6e5d`, `5653cbf3` and `14dbb237`: R12, resource 1.6 deltas. RNS 1.6.2 resource
+transfers whose advertisement carries no hashmap (`RNS/Resource.py:140-142`,
+`:500-516`, `:947-991`, `:1009-1093`, `:1355-1381` at Python Reticulum
+commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`), and the application
+flag (`RNS/Resource.py:186`, `:796`, `:1343`, `:1353`).
+Upstream site: `ResourceRequest` in `src/resource.rs`, which knew only the
+`0x00` and `0xFF` request forms,
+`ResourceSender::new_segment_with_options_mtu_and_compression` and
+`ResourceSender::handle_request_into` in `src/resource/sender.rs`, which
+always packed hashmap segment zero into the advertisement and dropped a
+hashmap update that failed to encode, `ResourceReceiver::build_request` in
+`src/resource/receiver_request.rs`, and
+`ResourceReceiver::handle_hash_update` in `src/resource/receiver.rs`, which
+applied any update.
+`ResourceRequest` now carries a `HashmapStatus` of `NotExhausted`,
+`Exhausted { last_map_hash }` or `Empty` (`src/resource/request_wire.rs`)
+and decodes as Python does, any first byte other than `0xFF` and `0xFE`
+being not exhausted. A sender whose packed advertisement exceeds the link
+MDU (`RNS/Link.py:626`) drops its hashmap, and fails when the advertisement
+is still too large (`src/resource/sender_parts/advertisement.rs`); it
+answers `0xFE` with the hashmap update for segment zero and fails on a
+requested segment with no hashes
+(`src/resource/sender_parts/hashmap_update.rs`). A receiver holding no
+hashmap sends `0xFE` and the resource hash, takes its stride from the first
+segment zero update, asks again after an empty segment zero update, and
+fails the transfer with `InboundFailed` and a receiver cancel on an empty
+update for any later segment (`src/resource/receiver_parts/hashmap.rs`,
+`src/resource/manager_parts/hash_update.rs`). An exhausted request with no
+last map hash is sent as not exhausted with a warning rather than as `0xFF`
+and zeros. `ResourceAdvertisement::app_flag` reads bit `0x40` and
+`PreparedSend::set_app_flag` sets it on a send and every later segment of a
+split send; the README lists the flag's absence from `Complete` as a
+divergence. The fuzz target `resource_request_decode` joins the campaign.
+The second commit, `5653cbf3`, logs a hashmap update that matches no
+receiver on its link at debug with the resource hash, names Python
+Reticulum 1.5.2 as the receiver that cancels an advertisement without its
+hashmap (`RNS/Resource.py:506-508` at that release), and pins an
+advertisement too large without its hashmap, one exactly the link MDU, an
+exhausted request past the last segment failing the sender, and an empty
+later segment update failing a split resource's whole assembly.
+The third commit, `14dbb237`, pins a receiver without a hashmap sending
+`0xFE` once, sending nothing until its hashmap update wait expires and then
+sending `0xFE` again, and notes in the CHANGELOG that an exhausted request
+with no last map hash has no `HashmapStatus` equivalent.
+
+Fork commits `f5ca2193`, `4c9fc454` and `f0df68a5`: R13, rpc additive fields. The keys RNS 1.6.2 adds to
+the shared instance's `path_table` reply (`RNS/Reticulum.py:2051-2057`,
+`RNS/Transport.py:220-222`, `:3884-3885`) and `interface_stats` reply
+(`RNS/Reticulum.py:1933-1947`, `RNS/Transport.py:3255-3292`) at Python
+Reticulum commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`.
+Upstream site: the fork-only shared instance RPC client in
+`src/transport/shared_instance_rpc.rs`, `shared_instance_rpc/path_row.rs`
+and `shared_instance_rpc/decode.rs`, which read only the keys RNS 1.5.2
+sends. `PathRow` gains `value`, `used`, `lr_cost`, `interface_hash` and
+`state`, the last a new `#[non_exhaustive]` `PathState`; `InterfaceStat`
+gains `tunnel_id`, `remote_transport_id`, `rem_impl`, `rem_vers`,
+`rem_is_tn`, `rem_dst_cost` and `rem_pr_cost`. Every new field is an
+`Option`, `None` for an absent or nil key; a wrong type is
+`RpcError::Decode`, and a state number Python does not define reads `None`
+with a warning. `tools/scripts/capture_rnsd_rpc_replies.py` runs a captured
+rnsd and a peer rnsd tunnelled to it over TCP and records the reply bytes as
+`crates/libs/test-support/fixtures/rnsd_rpc_1_6_2.msgpack` and
+`rnsd_rpc_1_5_2.msgpack`, each with a JSON sidecar naming its reference.
+The second commit, `4c9fc454`, stops both rnsd children and removes the
+temporary directory when the capture script gets SIGINT or SIGTERM, which
+`RNS.Reticulum` otherwise answers with `os._exit(0)` (`RNS/Reticulum.py:418-419`,
+`RNS/__init__.py:358-363`), records the command line with the checkout as a
+placeholder and a topology true to each version in the sidecars, moves the
+shared decode-error assertion into its own test module, and re-captures
+both replies with the fixed script.
+The third commit, `f0df68a5`, moves the lib test binary's one logger into
+its own test file and gives it a store for the unrecognized path state
+warning, so a test pins that the warning names the destination hash and
+the state number and that the three Python states log nothing.
+
+Fork commits `210c92bf`, `73dca79a` and `6dbdebb4`: R14, request timestamp interop. The request
+`requested_at` Python hands its handler as whatever value
+`umsgpack.unpackb` yields (`RNS/Link.py:919`, `:942`) and the request id
+it derives from the received bytes, the packet's truncated hash
+(`RNS/Link.py:1118`) or `truncated_hash` over the assembled request
+Resource (`RNS/Link.py:1002`), at Python Reticulum commit
+`88bbf939a8e2a3b61f2504d011cfd685c9de290c`; Reticulum-Go stamps a request
+with an int64 (`pkg/link/request_receipt.go:36`).
+Upstream site: the fork-only request frame decoder in
+`src/destination/request/frame.rs`, which refused every `requested_at`
+but a `float64`. `RequestFrame::decode` now reads any msgpack integer or
+float as `f64` seconds and refuses anything else with the new
+`FrameDecodeError::RequestedAtNotNumeric`; `RequestedAtNotF64` is kept,
+deprecated and never returned, until the release debt patch removes it. No
+request-age window is added, as Python
+has none. `tools/scripts/generate_rns_1_6_2_stamp_vectors.py` gains a
+`request_interop` group in
+`crates/libs/test-support/fixtures/rns_1_6_2_stamps.json`: an int-stamped
+request packed by RNS 1.6.2 with the id Python gives it, and its
+float-stamped re-encoding with that one's different id. Loopback tests
+answer the int-stamped request in packet and Resource form under the id
+derived from the received bytes, and a link request whose key is a valid
+Python stamp is pinned as proven when stamps are not required.
+The second commit, `73dca79a`, marks the deprecated `RequestedAtNotF64`
+fork-only in its rustdoc, as the request layer docs contract requires of
+every public request-layer item.
+The third commit, `6dbdebb4`, pins that a valid Python 1.6.2 announce stamp
+is stripped back to the signed app data under a policy that does not
+enforce announce stamps, through
+`src/transport/announce_parts/stamp_admission.rs`.
+
+Fork commits `91695d86`, `a4cc909e`, `983ac64d` and `015801b2`: R15, rpc rate table. The shared instance's
+`rate_table` request (RNS 1.6.2 `RNS/Reticulum.py:1599`, `:2062-2080`,
+`RNS/Storage.py:157-165`; 1.5.2 `RNS/Reticulum.py:1288`, `:1650-1669`) at
+Python Reticulum commits `88bbf939a8e2a3b61f2504d011cfd685c9de290c` and
+`ea98db4f53dcf0defc0e71a16e60d28b1229c4e6`.
+Upstream site: the fork-only shared instance RPC client in
+`src/transport/shared_instance_rpc.rs`, `shared_instance_rpc/paths.rs`,
+`shared_instance_rpc/framing.rs` and the new
+`shared_instance_rpc/rate_row.rs`. `rate_table` returns the
+`#[non_exhaustive]` `RateEntry` rows and `blocked_until` reads one
+destination against the local clock. The new `RpcError::NotServed` is what
+these two calls return for a server that closes before a single reply byte
+(RNS 1.6.2 `RNS/Reticulum.py:1668`, 1.5.2 `:1331`) or replies with
+anything but an array; every other call keeps `Io` and `Decode` for those.
+`PathRow::state` documents `None` apart from `Some(PathState::Unknown)`.
+`tools/scripts/capture_rnsd_rpc_replies.py` adds an announcer that gets
+one destination blocked under an `announce_rate_target` of 3600 with no
+grace, a `--merge` mode that splices the `rate_table` reply into
+`crates/libs/test-support/fixtures/rnsd_rpc_1_6_2.msgpack` and
+`rnsd_rpc_1_5_2.msgpack` with the other replies' bytes unchanged, writes
+the fixture and sidecar through temp files, and treats a reply of an
+unexpected shape as not ready.
+The second commit, `a4cc909e`, gives the captured server its announce rate
+limits only when `rate_table` is among the captured calls, so a merge of
+any other call records the topology the server really ran with.
+The third commit, `983ac64d`, pins the length and SHA-256 of the captured
+`path_table` and `interface_stats` reply bytes of both fixtures through
+`src/transport/shared_instance_rpc/tests/captured.rs`, adds a stdlib
+unittest, `tools/scripts/test_capture_rnsd_rpc_replies.py`, that drives
+the capture script's paired write, shape checks and polling loop with fake
+rnsd instances and runs in `.github/workflows/verify.yml`, and makes a
+`--merge` refuse a sidecar part that lacks its capture metadata.
+The fourth commit, `015801b2`, adds
+`tests/shared_instance_rpc_rate_table_probe.rs`, which pins the public
+`rate_table`, `blocked_until` and `NotServed` contract from outside the
+crate against loopback servers and the captured rnsd bytes, and labels
+the RNS version of the `get_rate_table` and `rate_table` line cites in
+`src/transport/shared_instance_rpc.rs` and `shared_instance_rpc/paths.rs`,
+and documents that only the temp-file phase of the capture script's paired
+write is all-or-nothing.
+
+Fork commits `b0f995ec` and `8085ef8f`: R16, python 1.6 reference pin. Test tooling and CI
+only, no library change.
+Upstream site: none; upstream pins no Python Reticulum reference. The
+Python Reticulum 1.6.2 client-compat target is pinned as
+`[rns_1_6_target]` in `tools/interop/independent-implementations.toml`
+at commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`, and
+`.github/workflows/verify.yml` mirrors it as `PYTHON_RETICULUM_RNS16_REF`,
+checks it out at `Reticulum-1.6`, asserts the checked-out revision, and
+excludes the checkout from the candidate status check.
+`tools/scripts/check_python_reference_pins.py` reads the table and runs
+the new `tools/scripts/python_reference_pins_rns16.py`, which takes its
+candidates from `git ls-files` and finds every pin of that target by
+shape: the `PINNED_RETICULUM` and `PINNED` constants, the generator
+`REFERENCE` and the fixture `"reference"` in files whose path names 1.6
+or whose text names a 1.6 release and no 1.5 release (in a file naming
+both, only where the nearest version within two lines is 1.6), the
+`"1.6.x"` revision entries, `PYTHON_RETICULUM_RNS16_REF`, and any commit
+whose nearest version within two lines is an RNS 1.6 version. A full
+40-character commit counts whatever its digits; a shorter one needs a hex
+letter, since an all-digit run reads as a date or an id, unless it is a
+prefix of the pinned revision. Each must match the manifest; the
+manifest, the workflow and the stamps fixture must each carry one. Any
+other tracked file carrying the pinned revision, in full or as its
+8-character prefix, is reported as carrying it with no recognised pin
+site. A tracked file that is missing, unreadable or not UTF-8 text is an
+error; a file with a NUL byte is skipped as binary unless it carries the
+revision. Exempt by full path: `crates/libs/rns-transport/CHANGELOG.md`
+and this ledger, which record what was verified at the time, and
+`tools/scripts/python_reference_pins_rns16.py`, whose self-test pins are
+stale on purpose. The script's self-test covers a stale stamps test pin,
+a stale README cite, an all-digit full commit, a stale workflow pin, a
+deleted fixture reference, a newly added pin site, a stale pin whose 1.6
+cue is more than two lines away, files naming both 1.5 and 1.6, the
+pinned revision in full and as a prefix outside any pin site, a
+`CHANGELOG.md` outside the exempt paths, and non-UTF-8, binary and
+missing files. `tests/fork_publish_contract_parts/ci_stamp_policy_flags_probe.rs`
+holds the `contracts` jobs of `ci.yml` and `ci-full.yml` to running the
+`stamp_policy_pins` and `stamp_policy_legacy_feature` targets.
+
+Fork commit `f3aa9f4d`: R17, discovery 1.6 format. RNS 1.6.2 interface
+discovery announces (`RNS/Discovery.py:77-82`, `:168-173`, `:239-257`,
+`:328-338`, `:356-357`, `:494-497`, `:793-826` at Python Reticulum commit
+`88bbf939a8e2a3b61f2504d011cfd685c9de290c`), whose 32-byte stamp is ground
+at a fractional cost over the unexpanded info hash and which carry the
+announcing transport's destination and path request stamp costs.
+Upstream site: `encode_announce` and `decode_announce` in
+`src/discovery/announce.rs`, which ground and checked the stamp over a
+20-round workblock with an integer leading-zero rule, `InterfaceDiscoveryStore`
+in `src/discovery.rs`, and `plan_autoconnect_with_policy` in
+`src/discovery/lifecycle.rs`, which auto-connected RNS 1.5.2 or later.
+`encode_announce` now takes an `f64` cost and `GrindOptions`, grinds through
+`stamp::generate_stamp` with `WORKBLOCK_EXPAND_ROUNDS` 0 and returns a
+`GrindOutcome`; `DiscoverableInterface` gains `destination_cost` and
+`pr_cost`, packed quantized under keys `0xFB` and `0xFA`. The packing moves
+to `src/discovery/announce_parts/wire.rs` and `announce_parts/fields.rs`.
+`decode_announce` takes an `f64` required value and accepts a stamp valid
+over the unexpanded workblock, else over the 20-round one
+(`WORKBLOCK_EXPAND_ROUNDS_LEGACY`), taking the fractional value from the
+one that matched (`announce_parts/stamp_check.rs`);
+`DiscoveredInterface.value` is an `f64`, a stored integer value still
+loads, and the record gains `dst_cost` and `pr_cost`.
+`DiscoveryAnnounceError` is `#[non_exhaustive]`, drops `Copy` and `Eq`,
+wraps `GrindError` as `Grind`, reports a failed encryption as
+`EncryptionFailed` and no longer has `StampGenerationExhausted`. The store
+no longer keeps `TCPClientInterface` records, as `DISCOVERABLE_TYPES` at
+`RNS/Discovery.py:494` does not. Auto-connect requires a transport node and,
+unless unverified implementations are allowed, RNS
+`AUTOCONNECT_MIN_VERSION` 1.6.1 or later (`autoconnect_qualified`), and
+announced costs no higher than the policy's `destination_value` and
+`pr_value` (`autoconnect_costs_acceptable`), the latter defaulting to the
+new `stamp::PR_VALUE`. reticulumd announces its configured interfaces with
+the Python 1.6.2 default costs, 23.5 and 15.8, reads a fractional
+`discovery_stamp_value`, and grinds each announce on the blocking pool with
+a cancel token its publisher task cancels when dropped. The new fuzz target
+`discovery_announce_decode` decodes arbitrary payloads plain and through a
+pass-through decryptor at required values 0 and 16. The generator gains a
+`discovery` verify kind that runs `InterfaceAnnounceHandler.received_announce`
+at the record's required value and requires the stamp to be valid over the
+unexpanded workblock, through which an ignored test has pinned Python 1.6.2
+accept Rust Backbone, TCP server and RNode announces at the default cost 16
+and refuse the same announce stamped over the 20-round workblock. The
+README lists the `TCPClientInterface` announce and the absent stamp cache
+as divergences.
+
+Fork commit `b7a5d47b`: R17, discovery 1.6 format. The generator's
+`discovery` verify kind drops a check that the handler's record is not
+`None`, as `InterfaceAnnounceHandler` only calls its callback with the
+record dict (`RNS/Discovery.py:476` at Python Reticulum commit
+`88bbf939a8e2a3b61f2504d011cfd685c9de290c`).
+
+Fork commit `76f26119`: R18, discovery receive worker. The receive side of
+RNS 1.6.2 interface discovery (`InterfaceAnnounceHandler`,
+`RNS/Discovery.py:259-479`, and `Transport.discover_interfaces`,
+`RNS/Transport.py:755-757`, at Python Reticulum commit
+`88bbf939a8e2a3b61f2504d011cfd685c9de290c`). Upstream had no library worker;
+only reticulumd's announce loop stored discovery announces. New
+`Transport::start_interface_discovery(DiscoveryClientOptions)` and
+`Transport::stop_interface_discovery` in `src/transport/runtime_management.rs`
+run the worker in `src/discovery/worker.rs` and
+`src/discovery/worker_parts/process.rs`: it reads `recv_announces`, keeps
+`rnstransport.discovery.interface` announces that are not path responses and
+are at most `PATHFINDER_M - 1` hops away, decrypts an encrypted one with the
+network identity set when it arrives, checks the source and the stamp value
+through `decode_announce` and stores the record with
+`InterfaceDiscoveryStore::observe` under `<root>/discovery/interfaces`, all on
+the blocking pool, one announce at a time. A second start returns
+`DiscoveryStartError::AlreadyRunning`; `Transport::stop` joins the worker and
+dropping the transport ends it. `decode_announce` now refuses a port above
+65535 instead of wrapping it and logs a wrong-length operator LXMF address
+before dropping it, as `RNS/Discovery.py:471-474` does. The generator emits
+full Python 1.6.2 discovery announces, plain and encrypted for the network
+identity, which `tests_parts/interface_discovery_worker.rs` feeds through an
+interface into the store, and its `discovery` verify kind also compares the
+stamp value. `announce_tests.rs` pins the unexpanded fixture stamp as
+invalid over the 20-round workblock, and the `discovery_announce_decode`
+fuzz target also mutates both Python fixture payloads, runs a failing
+decryptor and allowed-network lists, and requires an accepted value to be
+finite and at least the required value.
+
+Fork commit `1dcace3d`: R18, discovery receive worker. A worker whose
+announce stream closed or whose task panicked leaves the transport running:
+the panic is logged at warn by the next start or stop, which replaces the
+dead worker, and the re-check under the guard that installs a new worker
+now also replaces a finished one. A wrong network identity drops an
+encrypted announce with a debug log. The worker logs a peer's interface
+name and type escaped, and the wrong-length operator address log names
+only the first 8 hex digits of the network id. The new lifecycle tests are
+in `tests_parts/interface_discovery_worker_lifecycle.rs`.
+
+Fork commit `95fdbe49`: R18, discovery receive worker.
+`announce_tests.rs` captures the debug line a wrong-length operator LXMF
+address produces and requires it to name the length and only the short
+network id; the lib test module is `pub(crate)` so the discovery tests can
+reach the shared test logger. The README states that a record the store
+refuses as invalid is logged at debug and any other store failure at warn.
+
+Fork commit `95398833`: R19, discovery auto-connect. The auto-connect half
+of RNS 1.6.2 interface discovery (`InterfaceDiscovery.autoconnect`,
+`connect_discovered` and the monitor, `RNS/Discovery.py:671-904`, with the
+caps of `RNS/Reticulum.py:292-296` and `:743-768`, at Python Reticulum commit
+`88bbf939a8e2a3b61f2504d011cfd685c9de290c`). Upstream had no auto-connect.
+`DiscoveryClientOptions::with_autoconnect_discovered_interfaces` (0, the
+default, keeps it off) and `with_caps_disabled` turn it on; the driver in
+`src/discovery/autoconnect.rs` and `src/discovery/autoconnect_parts/` runs in
+the discovery worker: one pass over the stored records at start, one attempt
+per stored record and a 5 s monitor. It spawns a backbone-tuned `TcpClient`
+with the record's IFAC, renames on a name collision, never dials Yggdrasil,
+onion, `127.0.0.1` or `0.0.0.0` endpoints, caps the maximum at 12 with a
+warning above 6, and stops an interface offline for 12 s through
+`stop_interface_on`, the body `Transport::stop_interface` now shares.
+Stopping the worker stops what it auto-connected.
+`DiscoveryClientOptions::with_shared_instance_rpc` and the new
+`shared_instance_rpc::wants_destination_type` send the
+`wants_destination_type` registration of `RNS/Discovery.py:524` and
+`RNS/Reticulum.py:2409-2422`. reticulumd replaces a negative or above-cap
+`discovery_stamp_value` with the default and a warning. The generator emits
+Python 1.6.2 auto-connect cases on loopback ports 29162 and 29163, which
+`tests_parts/interface_discovery_autoconnect.rs` feeds through an interface;
+`tests_parts/interface_discovery_shared_instance.rs` stores a discovery
+announce relayed by a shared instance on its client.
+
+Fork commit `4d4545ac`: R19, discovery auto-connect. A test now captures
+both warnings on the auto-connect maximum: above 12 the cap and the warning
+above 6, above 6 only that warning, and none at 6 or with caps disabled. A
+stop during the initial auto-connect pass cuts it short and still stops what
+it had spawned. The README states that only `127.0.0.1` and `0.0.0.0` are
+refused, so a record can point at other loopback or LAN addresses.
+
+Fork commit `cb13b50e`: R20, resource hashmap stride. Python places every
+hashmap update at `segment * HASHMAP_MAX_LEN` with the fixed 74
+(`RNS/Resource.py:500-507`, `:1074-1081`, `:1279-1280` at Python Reticulum
+commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`), and refuses to pack a
+packet larger than the link MTU (`RNS/Packet.py:245`).
+Upstream site: `resource_hashmap_segment_len_for_mtu` in `src/resource.rs`,
+which `ResourceSender` in `src/resource/sender.rs` and `ResourceReceiver` in
+`src/resource/receiver.rs` used as the stride on every link, 54 at a 420-byte
+MTU, so a Python receiver indexed past its hashmap on the second segment.
+`resource_hashmap_segment_len` now gives 74 on any link whose MTU carries a
+full 74-hash update, 403 bytes on the wire, and keeps the MTU-derived stride
+below that, where Python cannot send such an update either. A receiver
+still takes a stride from an advertisement holding fewer hashes than the
+resource has parts and from a short first segment zero update, so 0.18.x
+senders keep working, and an update reaching past the hashmap is dropped
+with a debug log (`src/resource/receiver_parts/hashmap.rs`). The generator
+records Python's fixed stride and the smallest MTU that carries a full
+update; `src/resource/tests_hashmap_stride.rs` pins both, the update sizes
+and the transfers at 220, 300, 403 and 420 bytes and the default MTU. The
+ignored `tests/resource_hashmap_stride_python.rs`, with its peer
+`tests/support/pinned_resource_peer.py`, trades a 107-part resource each
+way with pinned Python 1.6.2 over a 420-byte link. The README documents
+the stride and lists the receiver's stride inference and the small-link
+sender stride as divergences.
+
+Fork commit `05978a66`: R20, resource hashmap stride. The fixed stride now
+holds whenever every stride-74 update for the resource fits the link: the
+largest, `min(parts, 74)` hashes under its last segment index, which
+`largest_fixed_stride_update_packet_len` in `src/resource.rs` sizes for both
+`ResourceSender` and `ResourceReceiver`. A 32-part resource on a 300-byte
+link, which still fell back to 22 and made a Python receiver index past its
+hashmap, now takes its whole hashmap in one update; 46 parts is the most a
+300-byte link keeps at 74. `src/resource/tests_hashmap_stride.rs` pins that
+boundary and the transfer, `src/resource/tests_mtu.rs` and
+`src/resource/tests_hmu_less.rs` send larger resources so they stay on the
+MTU-derived stride, and the ignored
+`tests/resource_hashmap_stride_python.rs` trades an 8 KB resource each way
+with pinned Python 1.6.2 over a 300-byte link, with
+`tests/support/pinned_resource_peer.py` reporting the advertised hashmap
+length. The CHANGELOG and README state the corrected rule.
+
+Fork commit `bc351958`: R20, resource hashmap stride.
+`tests/support/pinned_resource_peer.py` reports the part count of the
+resource it sends, and the ignored `tests/resource_hashmap_stride_python.rs`
+checks it on the Python to Rust leg: over 74 at 420 bytes, at most 46 at
+300. Its shared trade helper now returns Python's received and sent reports,
+and further ignored cases trade with pinned Python 1.6.2 at the stride
+boundaries: 112 parts over 403 bytes, exactly 74 and 75 parts at 420, 46
+parts at 300, and 89 parts at 500 with a full first segment advertised. The
+new `tests/resource_hashmap_stride_rust_probe.rs` moves multi-segment
+resources between two Rust transports over 300, 256 and 500-byte loopback
+TCP links, the two small ones on the MTU-derived stride. The README's
+small-link sender divergence names the Python receiver's failure at
+`RNS/Resource.py:506`, and the CHANGELOG lists the new tests.
+
+Fork commit `6e2e0f00`: R20, resource hashmap stride.
+`tests/resource_hashmap_stride_rust_probe.rs` moves resources between two
+Rust transports over a 300-byte loopback TCP link at 12,000 and 12,300
+bytes, about 46 and 47 parts, either side of the most parts that keep the
+fixed stride on that link. The CHANGELOG lists the new case.
+
+Fork commit `d6c11b14`: R20, resource hashmap stride.
+`tests/resource_hashmap_stride_rust_probe.rs` checks the exact part count
+the receiver reports for every resource it moves, 46 and 47 at the 300-byte
+boundary, and moves a 176-part resource over a 1200-byte link.
+`src/resource/tests_hashmap_stride.rs` runs the old-stride sender case at 420
+and 300 bytes, where the MTU-derived stride differs from 74, instead of at the
+default MTU, where it does not. The ignored
+`tests/resource_hashmap_stride_python.rs` trades a four-segment resource each
+way with pinned Python 1.6.2 over a 420-byte link and a multi-segment one over
+a 1200-byte link with a full first segment advertised. The CHANGELOG states
+how a 0.18.5 receiver's exhausted request fails against the new sender,
+gives the interface MTU beside the link MDU threshold, and moves the test
+list into a test-only Changed bullet.
+
+Fork commit `a5937dd1`: R21, Python-in-the-loop python 1.6 live interop.
+`crates/apps/reticulumd/tests/python_rns_1_6_interop.rs` and its parts run a
+transport on the Python 1.6.2 stamp policy against a pinned Python 1.6.2
+`rnsd`, as a shared-instance local client and as a TCP client, with a second
+Python client of the same `rnsd` from `tests/support/python_rns16_peer.py`:
+announces with LXMF-sized app data both ways, a path request answered from
+the `rnsd` path table, links both ways and `Transport::restart_link`, 64 KiB
+resources both ways, an empty-`m` advertisement each way at a 300-byte link
+MTU, the `path_table` `state` column and a `rate_table` `blocked_until` in
+the future after repeated announces over a rate-limited TCP server
+interface. The `hil-pr` job of `verify.yml` runs that target and every
+ignored pinned Python 1.6.2 test by exact name against the `Reticulum-1.6`
+checkout; the ignore reasons of those tests now say so.
+
+Fork commit `03f487b2`: R22, python 1.6 test hardening. `.dstamp` load and
+refuse cases for the pinned Python verifier, a stamped link between two Rust
+transports over loopback TCP, the discovery receive and hashmap stride usage
+targets, a contract holding the `hil-pr` step's `--exact` lists to the tests
+whose ignore reasons name it, a one-row `rate_table` read and the 300-byte
+resource case over the TCP client in the live interop target, and, in the
+Python reference pin check, a rule that resolves a pin site equally near 1.5
+and 1.6 to 1.6 and a separate `git ls-files` error.
+
+Fork commits `565bc03b`, `9ab23c0b`, `af87e586`, `f0604ab1`, `5722534e`,
+`e96d174e`, `3e73a394`, `ed1dbe9d`, `9be93b46`, `c8ea4c94`, `c6e3dc0f`,
+`33941742`, `5ae3b092`, `83e54d99` and `5c5604b2`: R23, release debt. Two dead public items removed, the stamp
+policy cost error naming its setting, one accessor moved, test and fuzz
+hygiene, the stamp persistence docs brought in line with the code, and the
+README divergence register completed. `83e54d99` is comment and test-pin
+hygiene only: the hil-pr `#[ignore]` reasons lose their trailing owner
+comments, the 0.19.0 probe matches the publish contract's two hand pins by
+their exact lines and holds its range test to a non-empty cite list, and
+four comments state the present behaviour.
+`5c5604b2` fixes an ordering race in the live interop target: the link and
+resource scenarios wait until `rnsd` lists the Python peer before the Rust
+node attaches and asks for its path, as the announce scenario already did.
+A TCP path request that reaches `rnsd` first is forwarded to its local
+clients without the requester being kept, so the peer's answer never left
+`rnsd` and the TCP link case failed in CI.
+
+R21, Python-in-the-loop python 1.6 live interop. Test tooling and CI only,
+no library change.
+Upstream site: none; upstream has no test against a live Python 1.6.2 node.
+The new `reticulumd` test target `tests/python_rns_1_6_interop.rs`, with its
+`python_rns_1_6_interop_parts/` children and the peer program
+`tests/support/python_rns16_peer.py`, starts a pinned Python Reticulum 1.6.2
+`rnsd` per test and attaches a Rust transport on the Python 1.6.2 stamp
+policy to it, as a shared-instance local client and as a TCP client, with a
+second Python program as another local client. Announces, path requests,
+links dialled both ways and a Rust link re-requested by
+`Transport::restart_link`, resources at the default and a small MTU, and
+the `rnsd` RPC path and rate tables are checked across that pair. Every
+process carries an announce stamp cost of 8 instead
+of Python's 25 (`RNS/Transport.py:201`), and the Rust destination announces a
+link request cost of 8 instead of 12.5, since a Python peer on its
+pure-Python crypto backend can miss the 15 s `LINK_STAMP_TIMEOUT`
+(`RNS/Link.py:358-362`, `RNS/Transport.py:205`) at the default cost.
+`rnsd` and the Python peer share one explicit `rpc_key`
+(`RNS/Reticulum.py:616-622`), so the peer's RPC calls are not refused under
+a key derived from its own transport identity (`RNS/Reticulum.py:399-400`).
+The `hil-pr` job of `.github/workflows/verify.yml` gains one step that checks
+the `Reticulum-1.6` checkout against `PYTHON_RETICULUM_RNS16_REF` and runs
+that target and, by exact name, every ignored `coyote-rns-transport` test
+that needs the pinned 1.6.2 checkout; the `#[ignore]` reasons of those tests
+now name that step, and the crate CHANGELOG records the CI change.
+
+R22, python 1.6 test hardening. Tests and test tooling only, no library
+change. Upstream site: none; upstream has none of these tests.
+`tests/rns_1_6_2_stamps_probe.rs` feeds `.dstamp` records to the pinned
+Python verifier: the fixture's stamp file loads at the destination cost,
+and a cost above its value, other stamp material, another file version, a
+13-byte stamp and bytes that are not msgpack are each refused
+(`RNS/Stamps.py:999-1022`). The new
+`transport/tests_parts/two_transport_loopback_stamped_link.rs` links two
+Rust transports over loopback TCP with the initiator grinding its link
+request key at cost 8: a responder enforcing link request stamps at that
+cost activates the link, and one at the 40-bit cap never proves it. The new
+targets `tests/discovery_receive_usage_probe.rs` and
+`tests/resource_hashmap_stride_usage_probe.rs` exercise the discovery receive
+worker with the Python 1.6.2 discovery announces of the stamp fixture over a
+TCP listener, and the per-resource hashmap stride between Rust peers either
+side of the 403-byte link a full stride-74 update needs.
+`tools/scripts/python_reference_pins_rns16.py` resolves a pin site equally
+near 1.5 and 1.6 to 1.6, and
+`tools/scripts/check_python_reference_pins.py` reports a failing
+`git ls-files` as a tracked-file listing error rather than an unreadable
+canonical pin; its self-test covers both and checks that the `PINNED`
+constant of `python_rns_1_6_interop.rs` is a current 1.6 pin site.
+`tests/fork_publish_contract_parts/hil_exact_lists_probe.rs` fails when a
+test whose ignore reason names the `verify.yml` `hil-pr` step is not run by
+it, or when a name the step passes to `--exact` matches no such test.
+`python_rns_1_6_interop.rs` gains `empty_advert_hashmap_small_mtu_tcp`, the
+300-byte single-segment resources both ways over the TCP client, and the
+`rate_table` case reads the violations, `last` and `blocked_until` from one
+row, so a concurrent violation cannot make it compare two reads.
+
+R23, release debt. Upstream site: none; every change is to fork-only code,
+tests or docs. `src/discovery/lifecycle.rs` loses
+`InterfaceDiscoveryLifecycle::initial_autoconnect` and
+`initial_autoconnect_ran`, which nothing called once the discovery worker
+ran Python's initial auto-connect pass (`RNS/Discovery.py:745-753`);
+`lifecycle_tests.rs` keeps the duplicate-endpoint rule on
+`plan_autoconnect`. `src/destination/request/frame.rs` loses the deprecated
+`FrameDecodeError::RequestedAtNotF64`, and the `reticulumd` control request
+tests in `test_validated_peer_links_sections/control_request_requested_at.rs`
+pin an int `requested_at` answered and a nil one refused with `0xF4`,
+through a `control_request_at` helper beside `control_request` in
+`core_tests.rs`.
+`StampPolicyError::InvalidCost` becomes `{ setting, value }`, `setting` the
+new `#[non_exhaustive]` `StampCostSetting` that names the builder
+(`src/stamp_parts/policy.rs`, re-exported from `src/stamp.rs`), each
+variant documented by its builder; the `InvalidCost` variant is itself
+`#[non_exhaustive]`. The new part
+`tests/rns_1_6_2_stamps_parts/policy_invalid_cost.rs`, included from
+`rns_1_6_2_stamps.rs`, pins from outside the crate that every cost setter
+names its own setting and the value for NaN, infinite, negative and
+above-cap input, that 0, 1, 99.9 and 100 are accepted, and that a chained
+builder reports the first setter that failed.
+`TransportHandler::network_identity` moves from
+`transport/runtime_management.rs` to `transport/handler.rs`. The lib test
+logger's doc lists the records it keeps per target. The
+`discovery_announce_decode` fuzz target reads its seeds with `serde_json`,
+a new direct dependency of the fuzz crate at the version its lock already
+held. A zero-length `rate_table` reply frame is pinned as
+`RpcError::Decode`. `tools/scripts/test_capture_rnsd_rpc_replies.py` covers
+`merge_base` and the fixture map split and splice, with a stand-in
+`umsgpack` that packs and reads the msgpack kinds those cases use.
+`reticulumd`'s `discovery_stamp_value` tests keep a value of exactly
+`STAMP_COST_CAP` and read the fallback warning from the daemon's log
+capture. The `Transport::try_send_announce` rustdoc, the README and the
+CHANGELOG describe stamp persistence under
+`TransportConfig::set_storage_path`, and
+`announce_emit_stamp_store_more.rs` pins that a directory at the stamp
+path is not replaced by a ground stamp. The CHANGELOG gains Breaking
+entries for the two removals and for the stamp-stripped
+`AnnounceEvent::app_data`.
+The crate README's Known divergences register names its second cite tier,
+RNS 1.6.2 at commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`, beside the
+1.5.2 one, and gains entries for
+a link request key grind that fails (`Transport::link` returns
+`RnsError::StampUnavailable` where Python closes the `Link` with
+`STAMP_FAILURE`), for the stamp cost clamps of `stamp::cost_to_fp` and
+`stamp::target_from_fp`, and for stamps kept in memory without a storage
+root. A `Not implemented (transport-node features outside the client
+scope):` group lists tunnel synthesis extensions and reverse synthesis, the
+`[filter]` type lists, the configurable hop limiter, rebroadcast
+deduplication, path pool culling, the known destinations store, identity
+value grinding, the `[stamps]` config section, and the rnpath and rnstatus
+stamp columns. Docs only, no library change.
+
+Fork commits `f0f2df5b`, `2b564170`, `3401e7f3` and `da83424c`: release 0.19.0.
+The first bumps the crate version to 0.19.0 at every manifest and
+consumer-snippet site (`Cargo.toml`, `crates/libs/rns-transport/Cargo.toml`,
+`crates/apps/reticulumd/Cargo.toml`, `crates/apps/rns-tools/Cargo.toml`, the
+snippet in `crates/libs/rns-transport/README.md` and
+`docs/getting-started.md`) and in `Cargo.lock` and
+`crates/libs/rns-transport/fuzz/Cargo.lock`, where the fuzz lock changes
+only its version line, and retargets the two hand pins in
+`crates/apps/reticulumd/tests/fork_publish_contract.rs` to `0.19.0`; the
+root `VERSION` file stays. In the same commit, so no tree between the bump
+and the notes fails the minor-bump release-notes rule, it promotes
+`## Unreleased` to `## 0.19.0 - 2026-12-11` in the crate `CHANGELOG.md`
+with `### Breaking` first, gives the hashmap stride bullet its
+`Migration:` clause, has the `DiscoveryAnnounceError` bullet name the lost
+`Clone`, `PartialEq` and unwind-safety the semver run reports, puts the
+macOS-runner ledger-pin wording in the past tense, and opens `### Changed`
+on the version bullet (10 major semver findings against `v0.18.5`, the ten
+lints by name) and the restated include-set bullet naming fifteen parts. It
+renames this section from `## Unreleased` to `## 0.19.0`, adds the
+`release 0.19.0` legend and rows, and adds the 0.19.0 block to the
+`## Patch list` of the crate README, folded into the intro sentence with
+the 0.18.5 block left as a standalone paragraph; its bullets are the
+stamps, the resource 1.6.2 changes, the rnsd RPC additions, interface
+discovery, the Python-in-the-loop proofs, and the consumer note (pin
+0.19.0, read `### Breaking`, stamps enforced by default with
+`enforce(false)` and `disabled()` as the escape hatches, resource receivers
+upgraded first). The label pins in `ledger_contract.rs` read `0.19.0`
+first with no `Unreleased` label; `readme_patch_list.rs` keeps the 0.18.5
+block as a relative-order twin with its needles in a const; the
+`release_0_18_5_probe.rs` date pin keeps only its `contains` check, its
+ledger pin slices the 0.18.5 section by heading, its consumer-note pin
+drops the dependency snippet, and its hand-pins test moves to the new
+`release_0_19_0_probe.rs`, included from `fork_release_docs_contract.rs`.
+The second has `release_0_19_0_probe.rs` read `f0f2df5b` in the release
+legend and its paragraph header, and adds the range pin copied from the
+0.18.5 probe: every short hash this section cites lies in
+`coyote-rns-transport-v0.18.5` up to the `coyote-rns-transport-v0.19.0`
+tag once that is reachable and `HEAD` before, every commit of that range
+that touches more than the two ledgers is cited, and the release patch
+cites no ledger-only commit. The ledger commits that cite the two commits
+above are omitted from the patch headers like every commit whose changes
+touch only this file.
+The third lets the release's Python-in-the-loop proof row sit under
+`crates/apps/reticulumd/tests/python_rns_1_6_interop_parts/`, where this
+release's live Python target keeps its children, as well as under
+`python_channel_interop_parts/`: `patch_set_ledger_rows_name_a_patch_from_the_legend`
+in `fork_publish_contract.rs` reads both directories through
+`is_python_interop_fixture` in
+`fork_publish_contract_parts/ledger_contract.rs`, and
+`fork_publish_contract_parts/ledger_contract_fixtures.rs` pins that helper
+to those two directories. R21 is renamed to carry `Python-in-the-loop` in
+its phrase, as the 0.18.5 `Python-in-the-loop rnsd path rpc interop` patch
+did. The fourth rewords the hop limit entry of the crate README's Known
+divergences register: decoding refuses a received count of 128 on every
+carrier (`packet.rs:201`), so the hop the crate takes back off for a local
+client or the shared instance before its `PATHFINDER_M` check
+(`transport/inbound_processing.rs:184-186`, `:197`) lets nothing through
+that Python drops (`RNS/Transport.py:2108-2109`, `:2114`), and the local
+hops delta (`transport/inbound_processing.rs:156-159`) is the one
+difference at the default of 128. Docs only, no library change.
 
 ## 0.18.5 (upstream 0.14.0)
 

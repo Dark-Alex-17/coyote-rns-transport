@@ -102,3 +102,12 @@ fn ledger_section_does_not_let_a_label_prefix_match_a_longer_version() {
     assert_eq!(ledger_section(ledger, "0.15.1"), Some("## 0.15.1 (upstream 0.14.0)\n\none\n"));
     assert_eq!(ledger_section(ledger, "0.15.10"), Some("## 0.15.10 (upstream 0.14.0)\n\nten\n"));
 }
+
+#[test]
+fn python_interop_fixture_admits_both_interop_part_directories_only() {
+    let tests = "`crates/apps/reticulumd/tests";
+    assert!(is_python_interop_fixture(&format!("{tests}/python_channel_interop_parts/a.rs`")));
+    assert!(is_python_interop_fixture(&format!("{tests}/python_rns_1_6_interop_parts/a.rs`")));
+    assert!(!is_python_interop_fixture(&format!("{tests}/python_rns_1_6_interop.rs`")));
+    assert!(!is_python_interop_fixture(&format!("{tests}/fork_publish_contract_parts/a.rs`")));
+}

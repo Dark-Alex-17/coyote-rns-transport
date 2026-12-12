@@ -1,6 +1,6 @@
 [package]
 name = "coyote-rns-transport"
-version = "0.18.5"
+version = "0.19.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -65,6 +65,7 @@ storage = ["dep:rusqlite"]
 fernet-aes128 = []
 rnode-ble = ["dep:btleplug", "btleplug/serde", "dep:futures", "dep:uuid"]
 vrn76-kiss-ble = ["rnode-ble"]
+test-harness-legacy-stamps = []
 
 [dev-dependencies]
 criterion.workspace = true

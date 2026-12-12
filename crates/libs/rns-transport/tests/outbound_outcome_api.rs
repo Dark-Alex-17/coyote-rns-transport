@@ -22,6 +22,7 @@ use rns_transport::hash::{AddressHash, Hash};
 use rns_transport::identity::PrivateIdentity;
 use rns_transport::rand_core::OsRng;
 use rns_transport::resource::{OutboundFailure, OutboundResult, RejectReason, ResourceEventKind};
+use rns_transport::stamp::StampPolicy;
 use rns_transport::transport::{ResourceAcceptHook, Transport, TransportConfig};
 
 #[path = "support/unknown_destination.rs"]
@@ -146,7 +147,9 @@ fn random_link_id() -> AddressHash {
 #[deny(clippy::await_holding_invalid_type)]
 async fn readme_snippet_on_a_link_the_transport_does_not_hold_is_an_invalid_argument() {
     let identity = PrivateIdentity::new_from_rand(OsRng);
-    let transport = Transport::new(TransportConfig::new("outcome-api", &identity, false));
+    let mut config = TransportConfig::new("outcome-api", &identity, false);
+    config.set_stamp_policy(StampPolicy::disabled());
+    let transport = Transport::new(config);
 
     let result = readme_outcome_snippet(&transport, random_link_id(), vec![0x5a; 512]).await;
     assert!(
@@ -183,7 +186,9 @@ async fn readme_snippet_on_a_link_the_transport_does_not_hold_is_an_invalid_argu
 #[deny(clippy::await_holding_invalid_type)]
 async fn plain_send_resource_signatures_are_unchanged() {
     let identity = PrivateIdentity::new_from_rand(OsRng);
-    let transport = Transport::new(TransportConfig::new("outcome-api-plain", &identity, false));
+    let mut config = TransportConfig::new("outcome-api-plain", &identity, false);
+    config.set_stamp_policy(StampPolicy::disabled());
+    let transport = Transport::new(config);
     let link_id = random_link_id();
 
     let plain: Result<Hash, RnsError> = transport.send_resource(&link_id, vec![1; 64], None).await;
@@ -203,7 +208,9 @@ async fn plain_send_resource_signatures_are_unchanged() {
 #[deny(clippy::await_holding_invalid_type)]
 async fn link_without_a_path_fails_fast_and_repeatably_when_broadcast_is_off() {
     let identity = PrivateIdentity::new_from_rand(OsRng);
-    let transport = Transport::new(TransportConfig::new("outcome-api-link", &identity, false));
+    let mut config = TransportConfig::new("outcome-api-link", &identity, false);
+    config.set_stamp_policy(StampPolicy::disabled());
+    let transport = Transport::new(config);
     let destination = unknown_destination();
 
     for attempt in 0..2 {
@@ -225,7 +232,9 @@ async fn link_without_a_path_fails_fast_and_repeatably_when_broadcast_is_off() {
 #[deny(clippy::await_holding_invalid_type)]
 async fn link_without_a_path_is_pending_when_broadcast_is_on() {
     let identity = PrivateIdentity::new_from_rand(OsRng);
-    let transport = Transport::new(TransportConfig::new("outcome-api-bcast", &identity, true));
+    let mut config = TransportConfig::new("outcome-api-bcast", &identity, true);
+    config.set_stamp_policy(StampPolicy::disabled());
+    let transport = Transport::new(config);
 
     let link = transport.link(unknown_destination()).await.expect("link request sent");
     assert_eq!(link.lock().await.status(), LinkStatus::Pending);
@@ -238,7 +247,9 @@ async fn link_without_a_path_is_pending_when_broadcast_is_on() {
 #[deny(clippy::await_holding_invalid_type)]
 async fn resource_accept_hook_alias_is_exported_and_installable() {
     let identity = PrivateIdentity::new_from_rand(OsRng);
-    let transport = Transport::new(TransportConfig::new("outcome-api-hook", &identity, false));
+    let mut config = TransportConfig::new("outcome-api-hook", &identity, false);
+    config.set_stamp_policy(StampPolicy::disabled());
+    let transport = Transport::new(config);
 
     let hook: ResourceAcceptHook =
         Arc::new(|_advertisement, _link_id, identity| identity.is_some());

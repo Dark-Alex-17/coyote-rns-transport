@@ -188,5 +188,6 @@ pub struct Link {
     channel_window_flexibility: u8,
     channel_fast_rate_rounds: u8,
     channel_medium_rate_rounds: u8,
+    stamp: LinkStampState,
     event_tx: tokio::sync::broadcast::Sender<LinkEventData>,
 }

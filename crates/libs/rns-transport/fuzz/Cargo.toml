@@ -10,6 +10,7 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4"
 rns-transport = { package = "coyote-rns-transport", path = ".." }
+serde_json = "1.0.154"
 
 [[bin]]
 name = "request_frame_decode"
@@ -28,6 +29,34 @@ bench = false
 [[bin]]
 name = "resource_advertisement_decode"
 path = "fuzz_targets/resource_advertisement_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "announce_stamp_ext_decode"
+path = "fuzz_targets/announce_stamp_ext_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "discovery_announce_decode"
+path = "fuzz_targets/discovery_announce_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "path_request_stamp_ext_decode"
+path = "fuzz_targets/path_request_stamp_ext_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "resource_request_decode"
+path = "fuzz_targets/resource_request_decode.rs"
 test = false
 doc = false
 bench = false

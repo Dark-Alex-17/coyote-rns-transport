@@ -87,6 +87,7 @@ async fn shared_instance_probe16_reconnect_without_its_disconnect_keeps_the_tabl
         cancel: tokio_util::sync::CancellationToken::new(),
         name: name.to_string(),
         tasks: client.transport.shared_instance_tasks.clone(),
+        stamps: client.transport.announce_emitter.clone(),
         iface: client.iface,
         reconnect_wait: Duration::ZERO,
         disconnect_reasons: false,

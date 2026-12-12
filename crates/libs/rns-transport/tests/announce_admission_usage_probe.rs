@@ -36,6 +36,7 @@ use rns_transport::identity::PrivateIdentity;
 use rns_transport::iface::tcp_client::TcpClient;
 use rns_transport::iface::InterfaceSharedConfig;
 use rns_transport::rand_core::OsRng;
+use rns_transport::stamp::StampPolicy;
 use rns_transport::transport::{
     AnnounceEvent, SharedInstanceEndpoint, SharedInstanceOptions, Transport, TransportConfig,
 };
@@ -137,8 +138,9 @@ async fn local_client(
     name: &str,
     endpoint: SocketAddr,
 ) -> (Transport, broadcast::Receiver<AnnounceEvent>, AddressHash) {
-    let transport =
-        Transport::new(TransportConfig::new(name, &PrivateIdentity::new_from_rand(OsRng), false));
+    let mut config = TransportConfig::new(name, &PrivateIdentity::new_from_rand(OsRng), false);
+    config.set_stamp_policy(StampPolicy::disabled());
+    let transport = Transport::new(config);
     let announces = transport.recv_announces().await;
     let iface = transport
         .attach_shared_instance(
@@ -159,8 +161,9 @@ async fn plain_connector(
     endpoint: SocketAddr,
     shared: Option<InterfaceSharedConfig>,
 ) -> (Transport, broadcast::Receiver<AnnounceEvent>) {
-    let transport =
-        Transport::new(TransportConfig::new(name, &PrivateIdentity::new_from_rand(OsRng), false));
+    let mut config = TransportConfig::new(name, &PrivateIdentity::new_from_rand(OsRng), false);
+    config.set_stamp_policy(StampPolicy::disabled());
+    let transport = Transport::new(config);
     let announces = transport.recv_announces().await;
     let client = TcpClient::new(endpoint.to_string());
     let status = client.runtime_status_handle();

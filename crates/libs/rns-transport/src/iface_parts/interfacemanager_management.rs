@@ -63,6 +63,14 @@ impl InterfaceManager {
             .min()
     }
 
+    /// The carrier state of `address`; `None` once it is gone or stopped.
+    pub(crate) fn is_online(&self, address: &AddressHash) -> Option<bool> {
+        self.ifaces
+            .iter()
+            .find(|iface| iface.address == *address && !iface.stop.is_cancelled())
+            .map(|iface| iface.online.load(Ordering::Acquire))
+    }
+
     /// Drops every pending announce and returns the number removed.
     pub fn drop_announce_queues(&mut self) -> usize {
         self.ifaces

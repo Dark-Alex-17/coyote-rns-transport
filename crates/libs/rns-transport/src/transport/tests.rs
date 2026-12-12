@@ -20,6 +20,8 @@ include!("tests_parts/blackholed_path_restore.rs");
 include!("tests_parts/expired_route_restart_recovery.rs");
 
 include!("tests_parts/path_request_duplicate_scoping.rs");
+include!("tests_parts/path_request_emit_refusal.rs");
+include!("tests_parts/path_request_stamped_emit.rs");
 
 include!("tests_parts/unknown_path_request_answered_by_announce.rs");
 
@@ -36,6 +38,23 @@ include!("tests_parts/send_packet_outcome_and_resource_request_responses.rs");
 include!("tests_parts/roaming_path_response_suppression.rs");
 
 include!("tests_parts/announce_identity_drift.rs");
+include!("tests_parts/announce_stamp_enforcement.rs");
+include!("tests_parts/interface_discovery_worker.rs");
+include!("tests_parts/interface_discovery_worker_lifecycle.rs");
+include!("tests_parts/interface_discovery_autoconnect.rs");
+include!("tests_parts/interface_discovery_shared_instance.rs");
+include!("tests_parts/announce_app_data_budget.rs");
+include!("tests_parts/announce_emit_transport.rs");
+include!("tests_parts/announce_emit_throttle.rs");
+include!("tests_parts/announce_emit_stop.rs");
+include!("tests_parts/announce_emit_adversary.rs");
+include!("tests_parts/announce_emit_seam.rs");
+include!("tests_parts/announce_emit_stamp_store.rs");
+include!("tests_parts/announce_emit_stamp_store_discard.rs");
+include!("tests_parts/announce_emit_stamp_store_more.rs");
+include!("tests_parts/announce_emit_stamp_store_python.rs");
+include!("tests_parts/remote_link_cost_retention.rs");
+include!("tests_parts/remote_link_cost_retention_sites.rs");
 
 include!("tests_parts/announce_broadcast_policy.rs");
 include!("tests_parts/announce_table_retransmission_gate.rs");
@@ -113,6 +132,8 @@ include!("tests_parts/tcp_connect_cancel.rs");
 
 include!("tests_parts/two_transport_loopback_requests.rs");
 
+include!("tests_parts/test_logger.rs");
+
 include!("tests_parts/two_transport_loopback_requests_isolation.rs");
 
 include!("tests_parts/request_dispatch_closed_link.rs");
@@ -142,6 +163,8 @@ include!("tests_parts/two_transport_loopback_requests_resource_form_probe.rs");
 include!("tests_parts/two_transport_loopback_requests_resource_form_probe2.rs");
 
 include!("tests_parts/two_transport_loopback_requests_resource_form_probe3.rs");
+
+include!("tests_parts/two_transport_loopback_requests_int_requested_at.rs");
 
 include!("tests_parts/two_transport_loopback_requests_receipt.rs");
 
@@ -222,6 +245,10 @@ include!("tests_parts/two_transport_loopback_link_proof_strategy_probe.rs");
 include!("tests_parts/two_transport_loopback_resources_outcome.rs");
 
 include!("tests_parts/link_no_path_fast_fail.rs");
+include!("tests_parts/link_request_stamp_ingress.rs");
+include!("tests_parts/link_request_stamped_emit.rs");
+include!("tests_parts/link_request_stamped_race.rs");
+include!("tests_parts/two_transport_loopback_stamped_link.rs");
 
 include!("tests_parts/two_transport_loopback_announce_path_response.rs");
 include!("tests_parts/two_transport_loopback_announce_emitted.rs");
@@ -294,6 +321,7 @@ include!("tests_parts/two_transport_shared_instance_options.rs");
 include!("tests_parts/two_transport_shared_instance_probe15.rs");
 
 include!("tests_parts/two_transport_shared_instance_probe16.rs");
+include!("tests_parts/two_transport_shared_instance_stamped_announce.rs");
 
 include!("tests_parts/two_transport_shared_instance_probe17.rs");
 

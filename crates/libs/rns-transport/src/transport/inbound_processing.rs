@@ -254,16 +254,20 @@ pub(super) async fn preprocess_inbound_message(
                 .record_protocol_violation(message.address, "tagless path request");
             return None;
         }
-        let tag_start = if data_len > crate::hash::ADDRESS_HASH_SIZE * 2 {
-            crate::hash::ADDRESS_HASH_SIZE * 2
+        // Dropped before the duplicate cache sees the tag, as Python drops them
+        // (`RNS/Transport.py:2175`, `:2186-2187`).
+        let size_violation = if data_len > crate::stamp::PATH_REQUEST_STAMPED_LENGTH {
+            Some("excessive path request size")
+        } else if crate::stamp::PathRequestStampExt::split_request(message.packet.data.as_slice())
+            .is_none()
+        {
+            Some("invalid path request size")
         } else {
-            crate::hash::ADDRESS_HASH_SIZE
+            None
         };
-        if data_len.saturating_sub(tag_start) > crate::hash::ADDRESS_HASH_SIZE {
-            iface_manager
-                .lock()
-                .await
-                .record_protocol_violation(message.address, "excessive path request tag size");
+        if let Some(violation) = size_violation {
+            iface_manager.lock().await.record_protocol_violation(message.address, violation);
+            return None;
         }
         let request = {
             let mut handler = handler_arc.lock().await;

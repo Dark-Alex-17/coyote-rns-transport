@@ -395,13 +395,6 @@ impl Link {
         }
     }
 
-    fn refresh_local_identity(&mut self) {
-        self.priv_identity = PrivateIdentity::new(
-            StaticSecret::random_from_rng(OsRng),
-            self.priv_identity.sign_key().clone(),
-        );
-    }
-
     fn handshake(&mut self, peer_identity: Identity) {
         log::debug!("link({}): handshake", self.id);
 

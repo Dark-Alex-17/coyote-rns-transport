@@ -139,7 +139,7 @@ fn frame_decode_error_name(error: &FrameDecodeError) -> &'static str {
         FrameDecodeError::Malformed => "malformed",
         FrameDecodeError::NotAnArray => "not an array",
         FrameDecodeError::WrongArity { .. } => "wrong arity",
-        FrameDecodeError::RequestedAtNotF64 => "requested_at not f64",
+        FrameDecodeError::RequestedAtNotNumeric => "requested_at not numeric",
         FrameDecodeError::HashNotBin16 => "hash not bin16",
         _ => "a decode error this match predates",
     }

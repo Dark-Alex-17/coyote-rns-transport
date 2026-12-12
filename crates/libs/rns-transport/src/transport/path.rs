@@ -200,16 +200,8 @@ pub(super) async fn handle_decoded_path_request<'a>(
             return;
         }
 
-        let response = dest
-            .lock()
-            .await
-            .path_response_with_tag(OsRng, app_data.as_deref(), Some(request.tag_bytes.as_slice()))
-            .expect("valid path response");
-
-        handler.send(TxMessage { tx_type: TxMessageType::Direct(iface), packet: response }).await;
-
-        log::trace!("tp({}): send direct path response over {}", handler.config.name, iface);
-
+        send_local_path_response(&dest, app_data.as_deref(), &request.tag_bytes, handler, iface)
+            .await;
         return;
     }
 
@@ -347,6 +339,9 @@ pub(super) async fn handle_link_request_as_destination<'a>(
         DestinationHandleStatus::LinkProof => {
             let link_id = LinkId::from(packet);
             if !handler.in_links.contains_key(&link_id) {
+                if !link_request_stamp_admits(&handler, &destination, packet) {
+                    return;
+                }
                 log::trace!("tp({}): send proof to {}", handler.config.name, packet.destination);
 
                 let link = Link::new_from_request(
@@ -493,4 +488,6 @@ pub(super) async fn handle_link_request<'a>(
 }
 
 include!("path_parts/unknown_owner_local_link_request.rs");
+include!("path_parts/link_request_stamp.rs");
+include!("path_parts/local_path_response.rs");
 include!("path_tests.rs");

@@ -76,6 +76,18 @@ impl Transport {
         self.handler.lock().await.in_links.get(link_id).cloned()
     }
 
+    /// Broadcasts a path request for `destination`, on `on_iface` alone when given.
+    ///
+    /// When the stamp policy emits, nothing is sent here: the request is queued with `tag`
+    /// for the stamped path request worker, which grinds and sends it later, or drops it
+    /// when no stamp is found in time, as Python hands it to its single stamper
+    /// (`RNS/Transport.py:1550-1561`, `:3928-3936`, `:4234-4265`). The call returns at once
+    /// with a trace whose only count is `matched_ifaces`, the interfaces the request would
+    /// go out on; the caller observes the request through the path it brings, as
+    /// [`Self::await_path`] does. With no matched interface nothing is queued and the
+    /// cooldown is not started. When the queue refuses the request, because the same
+    /// request already waits or the queue is full, the trace still reports
+    /// `matched_ifaces`, nothing is sent for this call and the cooldown is not started.
     #[allow(clippy::await_holding_invalid_type)] // TASK-026: iface_manager guard spans the path request send, see TransportHandler lock discipline
     pub async fn request_path(
         &self,
@@ -83,10 +95,20 @@ impl Transport {
         on_iface: Option<AddressHash>,
         tag: Option<TagBytes>,
     ) -> TxDispatchTrace {
-        let packet = {
-            let mut handler = self.handler.lock().await;
-            handler.path_requests.generate(destination, tag)
-        };
+        let emits = self.handler.lock().await.config.stamp_policy().emits();
+        if emits {
+            let matched_ifaces =
+                self.iface_manager.lock().await.path_request_matched_ifaces(on_iface);
+            if matched_ifaces > 0 {
+                self.handler.lock().await.queue_stamped_path_request(
+                    destination,
+                    PathRequestRoute::OnIface(on_iface),
+                    tag,
+                );
+            }
+            return TxDispatchTrace { matched_ifaces, ..TxDispatchTrace::default() };
+        }
+        let packet = self.handler.lock().await.path_requests.generate(destination, tag, None);
         log::debug!(
             "[tp-diag] path_request_broadcast dst={} on_iface={}",
             destination,
@@ -133,42 +155,14 @@ impl Transport {
         self.received_data_tx.subscribe()
     }
 
-    pub async fn add_destination(
-        &self,
-        identity: PrivateIdentity,
-        name: DestinationName,
-    ) -> Arc<Mutex<SingleInputDestination>> {
-        let destination = SingleInputDestination::new(identity, name);
-        self.register_destination(destination).await
-    }
-
-    pub async fn register_destination(
-        &self,
-        destination: SingleInputDestination,
-    ) -> Arc<Mutex<SingleInputDestination>> {
-        let address_hash = destination.desc.address_hash;
-
-        log::debug!("tp({}): add destination {}", self.name, address_hash);
-
-        let destination = Arc::new(Mutex::new(destination));
-
-        let connected_to_shared_instance = {
-            let mut handler = self.handler.lock().await;
-            handler.single_in_destinations.insert(address_hash, destination.clone());
-            handler.config.connected_to_shared_instance
-        };
-        if connected_to_shared_instance {
-            self.spawn_shared_instance_registration_announce(destination.clone(), address_hash);
-        }
-
-        destination
-    }
-
+    /// Removes `address` as an input and output destination and forgets the link
+    /// cost it announced, even while a path to it remains.
     pub async fn deregister_destination(&self, address: &AddressHash) -> bool {
         let mut handler = self.handler.lock().await;
         let removed_input = handler.single_in_destinations.remove(address).is_some();
         handler.single_in_destination_app_data.remove(address);
         let removed_output = handler.single_out_destinations.remove(address).is_some();
+        handler.forget_remote_link_cost(address);
         removed_input || removed_output
     }
 
@@ -320,12 +314,26 @@ impl Transport {
         }
     }
 
+    /// Removes the path to `destination`. The link cost it announced is forgotten too
+    /// unless it is a registered output destination.
     pub async fn expire_path(&self, destination: &AddressHash) -> bool {
-        self.handler.lock().await.path_table.expire_path(destination)
+        let mut handler = self.handler.lock().await;
+        let expired = handler.path_table.expire_path(destination);
+        if expired {
+            handler.forget_remote_link_cost_if_unknown(destination);
+        }
+        expired
     }
 
+    /// Removes every path received from `transport`, then forgets the link cost of
+    /// every destination left with neither a path nor a registered output destination.
     pub async fn expire_paths_via(&self, transport: &AddressHash) -> usize {
-        self.handler.lock().await.path_table.expire_paths_via(transport)
+        let mut handler = self.handler.lock().await;
+        let expired = handler.path_table.expire_paths_via(transport);
+        if expired > 0 {
+            handler.prune_remote_link_costs();
+        }
+        expired
     }
 
     pub async fn drop_announce_queues(&self) -> usize {
@@ -357,6 +365,9 @@ impl Transport {
             .map(|(_, signal)| *signal)
     }
 
+    /// Removes the paths to the registered output destinations of `identity`. Their
+    /// link costs stay while they remain output destinations; one deregistered while
+    /// this call waits for the handler lock loses its cost with its path.
     pub async fn expire_paths_for_identity(&self, identity: &AddressHash) -> usize {
         let destinations = {
             let handler = self.handler.lock().await;
@@ -373,10 +384,14 @@ impl Transport {
             }
         }
         let mut handler = self.handler.lock().await;
-        matching_destinations
-            .into_iter()
-            .filter(|destination| handler.path_table.expire_path(destination))
-            .count()
+        let mut expired = 0;
+        for destination in matching_destinations {
+            if handler.path_table.expire_path(&destination) {
+                handler.forget_remote_link_cost_if_unknown(&destination);
+                expired += 1;
+            }
+        }
+        expired
     }
 
     /// Updates the transport-level announce filter for an identity.

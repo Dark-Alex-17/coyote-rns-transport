@@ -5,7 +5,9 @@ use link_table::LinkTable;
 use packet_cache::PacketCache;
 use path_requests::create_path_request_destination;
 use path_requests::PathRequest;
+use path_requests::PathRequestRoute;
 use path_requests::PathRequests;
+use path_requests::PendingStampedPathRequests;
 use path_requests::TagBytes;
 use path_table::PathTable;
 use rand_core::OsRng;
@@ -60,6 +62,7 @@ use crate::packet::PacketDataBuffer;
 use crate::packet::PacketType;
 use crate::ratchets::{encrypt_for_public_key, now_secs, RatchetStore};
 use crate::resource::{build_resource_request_packet, ResourceEvent, ResourceManager};
+use crate::stamp::StampPolicy;
 
 mod announce_limits;
 mod announce_table;
@@ -151,6 +154,8 @@ pub struct TransportConfig {
     resource_retry_interval_secs: u64,
     resource_retry_limit: u8,
     ratchet_store_path: Option<PathBuf>,
+    stamp_policy: StampPolicy,
+    storage_path: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -268,10 +273,15 @@ pub(crate) struct TransportHandler {
     single_in_destinations: HashMap<AddressHash, Arc<Mutex<SingleInputDestination>>>,
     single_in_destination_app_data: HashMap<AddressHash, Vec<u8>>,
     single_out_destinations: HashMap<AddressHash, Arc<Mutex<SingleOutputDestination>>>,
+    /// Announced link stamp costs, kept while the destination has a path or an output
+    /// destination, so an announced one lasts until `deregister_destination` unless a
+    /// later announce clears it.
+    remote_link_costs: HashMap<AddressHash, f64>,
     blackholed_identities: HashMap<AddressHash, Option<f64>>,
 
     announce_limits: AnnounceLimits,
     packet_signal_cache: VecDeque<(Hash, PacketSignal)>,
+    invalid_announces: announce::InvalidAnnounceCache,
     network_identity: Option<PrivateIdentity>,
     discovery_enabled: bool,
 
@@ -282,6 +292,7 @@ pub(crate) struct TransportHandler {
     inbound_queues: Arc<InboundQueues<QueuedInbound>>,
 
     path_requests: PathRequests,
+    pending_stamped_path_requests: Arc<PendingStampedPathRequests>,
 
     link_in_event_tx: broadcast::Sender<LinkEventData>,
     received_data_tx: broadcast::Sender<ReceivedData>,
@@ -432,15 +443,21 @@ pub use path_table::TransportPathTableEntry;
 // Transport internals are decomposed by concern for testability and bounded change sets.
 // announce: announce handling and retransmit scheduling primitives.
 mod announce;
+// announce_emit: stamping, the background stamp grind and the same-second throttle for
+// this transport's own announces.
+mod announce_emit;
 // config: transport configuration builders and defaults.
 mod config;
 // core: construction and minimal high-level transport API methods.
 mod core;
+pub(crate) use self::core::stop_interface_on;
 // handler: packet send pipeline and routing/encryption outcomes.
 mod handler;
 mod ifac;
 // jobs: background maintenance loops and periodic work.
 mod jobs;
+// link_stamp: the grinds of stamped link request keys, one per destination at a time.
+mod link_stamp;
 // links: link lifecycle and link-scoped data/resource operations.
 mod links;
 // path: path request/response forwarding and intermediate handling.
@@ -474,4 +491,4 @@ pub use ifac::{IfacContext, IFAC_MIN_SIZE, IFAC_SALT};
 pub use profiling::{Profiler, ProfilerGuard};
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

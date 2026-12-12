@@ -15,6 +15,10 @@ struct ResourceSender {
     map_hashes: Vec<[u8; MAPHASH_LEN]>,
     hashmap_segment_len: usize,
     expected_proof: Hash,
+    /// Kept with its full first hashmap segment so the packet can be
+    /// rebuilt when a flag changes.
+    advertisement: ResourceAdvertisement,
+    link_mdu: usize,
     advertisement_packet: Packet,
     last_activity: Instant,
     adv_sent: Instant,
@@ -83,7 +87,7 @@ impl ResourceSender {
         auto_compress: bool,
     ) -> Result<Self, RnsError> {
         let resource_mdu = resource_packet_mdu_for_mtu(interface_mtu)?;
-        let hashmap_segment_len = resource_hashmap_segment_len_for_mtu(interface_mtu)?;
+        let link_mdu = link_mdu_for_mtu(interface_mtu)?;
         let has_metadata = metadata.is_some();
         let has_request_id = request_id.is_some();
         let metadata_prefix = if let Some(payload) = metadata.as_ref() {
@@ -160,6 +164,7 @@ impl ResourceSender {
         for chunk in cipher_text.chunks(resource_mdu) {
             parts.push(chunk.to_vec());
         }
+        let hashmap_segment_len = resource_hashmap_segment_len(interface_mtu, parts.len())?;
 
         // Reticulum's four-byte map hashes are only unique within a moving
         // collision-guard window. If a collision is found in that window, it
@@ -201,12 +206,7 @@ impl ResourceSender {
             },
             hashmap: slice_hashmap_segment(&map_hashes, 0, hashmap_segment_len),
         };
-        let advertisement_packet = build_link_packet(
-            link,
-            PacketType::Data,
-            PacketContext::ResourceAdvrtisement,
-            &advertisement.pack()?,
-        )?;
+        let advertisement_packet = build_advertisement_packet(link, &advertisement, link_mdu)?;
         let now = Instant::now();
 
         Ok(Self {
@@ -220,6 +220,8 @@ impl ResourceSender {
             map_hashes,
             hashmap_segment_len,
             expected_proof,
+            advertisement,
+            link_mdu,
             advertisement_packet,
             last_activity: now,
             adv_sent: now,
@@ -368,11 +370,12 @@ impl ResourceSender {
             sent_any
         );
 
-        if request.hashmap_exhausted {
-            if let Some(last_hash) = request.last_map_hash {
+        match request.hashmap {
+            HashmapStatus::NotExhausted => {}
+            HashmapStatus::Exhausted { last_map_hash } => {
                 let part_index = self.map_hashes[search_start..search_end]
                     .iter()
-                    .position(|entry| *entry == last_hash)
+                    .position(|entry| *entry == last_map_hash)
                     .map(|index| search_start + index + 1)
                     .unwrap_or(search_end);
                 self.receiver_min_consecutive_height =
@@ -387,31 +390,13 @@ impl ResourceSender {
                     self.status = ResourceStatus::Failed;
                     return;
                 }
-                let next_segment = part_index / self.hashmap_segment_len;
-                if next_segment * self.hashmap_segment_len < self.map_hashes.len() {
-                        let update = ResourceHashUpdate {
-                            resource_hash: self.resource_hash,
-                            segment: next_segment as u32,
-                            hashmap: slice_hashmap_segment(
-                                &self.map_hashes,
-                                next_segment,
-                                self.hashmap_segment_len,
-                            ),
-                        };
-                        if let Ok(payload) = update.encode() {
-                            if let Ok(packet) = build_link_packet(
-                                link,
-                                PacketType::Data,
-                                PacketContext::ResourceHashUpdate,
-                                &payload,
-                            ) {
-                                packets.push(packet);
-                            } else {
-                                self.status = ResourceStatus::Failed;
-                            }
-                        }
-                }
+                self.push_hashmap_update(link, part_index / self.hashmap_segment_len, packets);
             }
+            // The reference serves `receiver_min_consecutive_height //
+            // HASHMAP_MAX_LEN` here (`RNS/Resource.py:1065-1078`), which is
+            // segment zero: a receiver only sends `0xFE` before it holds any
+            // hash, so it has never moved the sender's serving window.
+            HashmapStatus::Empty => self.push_hashmap_update(link, 0, packets),
         }
 
         // An unconfirmed sender records when it served so a late confirm can
@@ -442,3 +427,5 @@ impl ResourceSender {
 
 include!("sender_parts/builders.rs");
 include!("sender_parts/collision_free_hash.rs");
+include!("sender_parts/advertisement.rs");
+include!("sender_parts/hashmap_update.rs");

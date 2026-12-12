@@ -10,41 +10,12 @@
 
 use super::*;
 
-/// Store for the daemon's log lines. `log::set_logger` takes one logger per process, so
-/// the first test to need it installs the capture and every later caller reuses it; tests
-/// filter by their entry's unique label, so parallel tests cannot see each other's lines.
-static PROBE_LOG_RECORDS: std::sync::Mutex<Vec<(log::Level, String)>> =
-    std::sync::Mutex::new(Vec::new());
-
-struct ProbeLogCapture;
-
-impl log::Log for ProbeLogCapture {
-    fn enabled(&self, _metadata: &log::Metadata) -> bool {
-        true
-    }
-
-    fn log(&self, record: &log::Record) {
-        let mut records = PROBE_LOG_RECORDS.lock().expect("probe log store");
-        records.push((record.level(), format!("{}", record.args())));
-    }
-
-    fn flush(&self) {}
-}
-
-fn install_probe_log_capture() {
-    static CAPTURE: ProbeLogCapture = ProbeLogCapture;
-    // A second install reports `SetLoggerError`; the first install's store is the shared one.
-    let _ = log::set_logger(&CAPTURE);
-    log::set_max_level(log::LevelFilter::Debug);
-}
-
+/// The captured warnings containing `needle`, which each test keys to its entry's label.
 fn probe_warnings_containing(needle: &str) -> Vec<String> {
-    PROBE_LOG_RECORDS
-        .lock()
-        .expect("probe log store")
-        .iter()
-        .filter(|(level, message)| *level == log::Level::Warn && message.contains(needle))
-        .map(|(_, message)| message.clone())
+    crate::test_log::records_containing(needle)
+        .into_iter()
+        .filter(|(level, _)| *level == log::Level::Warn)
+        .map(|(_, message)| message)
         .collect()
 }
 
@@ -178,7 +149,7 @@ interfaces = [
 /// no such line, and an entry without the knobs draws none at all.
 #[tokio::test]
 async fn local_client_timeout_and_retry_keys_parse_and_each_draws_one_startup_warning() {
-    install_probe_log_capture();
+    crate::test_log::install();
     let shared_listener =
         std::net::TcpListener::bind("127.0.0.1:0").expect("bind shared local instance");
     let port = shared_listener.local_addr().expect("shared local addr").port();
@@ -223,7 +194,7 @@ interfaces = [
 /// knobs present in the entry, not to the posture.
 #[tokio::test]
 async fn client_posture_entries_without_the_knobs_draw_no_ignores_warning() {
-    install_probe_log_capture();
+    crate::test_log::install();
     let shared_listener =
         std::net::TcpListener::bind("127.0.0.1:0").expect("bind shared local instance");
     let port = shared_listener.local_addr().expect("shared local addr").port();
@@ -252,7 +223,7 @@ interfaces = [
 /// carrying `connect_timeout` is warned about under the `local` posture label too.
 #[tokio::test]
 async fn busy_port_local_entry_with_connect_timeout_is_warned_about_under_the_local_posture() {
-    install_probe_log_capture();
+    crate::test_log::install();
     let shared_listener =
         std::net::TcpListener::bind("127.0.0.1:0").expect("bind shared local instance");
     let port = shared_listener.local_addr().expect("shared local addr").port();

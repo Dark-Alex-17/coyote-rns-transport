@@ -187,6 +187,20 @@ impl InterfaceManager {
         self.send_broadcast_on_iface_with_class(address, packet, true).await
     }
 
+    /// How many interfaces a path request would match, counted as
+    /// [`Self::send_path_request_on_iface`] counts `on_iface` and [`Self::send_path_request`]
+    /// counts every outgoing interface for `None`, without sending anything.
+    pub(crate) fn path_request_matched_ifaces(&self, on_iface: Option<AddressHash>) -> usize {
+        self.ifaces
+            .iter()
+            .filter(|iface| iface.outgoing && !iface.stop.is_cancelled())
+            .filter(|iface| match on_iface {
+                Some(address) => iface.address == address,
+                None => iface.role != IfaceRole::VirtualUnicast,
+            })
+            .count()
+    }
+
     async fn send_broadcast_on_iface_with_class(
         &mut self,
         address: AddressHash,

@@ -19,6 +19,7 @@ env:
   PYTHON_RETICULUM_REF: ea98db4f53dcf0defc0e71a16e60d28b1229c4e6
   PYTHON_RETICULUM_PARITY_REF: 99de23c040d507e3fefca19e87b182302902725d
   PYTHON_RETICULUM_FEATURE_REF: 7f2b3b9b524c9386316379af1313b43a5e4f7a5d
+  PYTHON_RETICULUM_RNS16_REF: 88bbf939a8e2a3b61f2504d011cfd685c9de290c
   PYTHON_LXMF_REF: 727830cefda83d9c6e3982b48675425f3f988f9c
 
 jobs:
@@ -148,6 +149,59 @@ jobs:
           repository: markqvist/Reticulum
           ref: ${{ env.PYTHON_RETICULUM_FEATURE_REF }}
           path: Reticulum-feature
+
+      - name: Checkout pinned Python Reticulum 1.6.2 client-compat target
+        uses: actions/checkout@v4
+        with:
+          repository: markqvist/Reticulum
+          ref: ${{ env.PYTHON_RETICULUM_RNS16_REF }}
+          path: Reticulum-1.6
+
+      - name: Verify pinned Python Reticulum 1.6.2 client-compat checkout
+        env:
+          RETICULUM_PY_REPO: ${{ github.workspace }}/Reticulum-1.6
+        run: |
+          test "$(git -C "$RETICULUM_PY_REPO" rev-parse HEAD)" = "$PYTHON_RETICULUM_RNS16_REF"
+
+      - name: Run pinned Python Reticulum 1.6.2 live interop and stamp parity
+        timeout-minutes: 60
+        env:
+          RETICULUM_PY_REPO: ${{ github.workspace }}/Reticulum-1.6
+          LXMF_PYTHON_BIN: python
+        run: |
+          test "$(git -C "$RETICULUM_PY_REPO" rev-parse HEAD)" = "$PYTHON_RETICULUM_RNS16_REF"
+          cargo test -p reticulumd --test python_rns_1_6_interop -- --ignored --test-threads=1
+          cargo test -p coyote-rns-transport --lib -- --ignored --exact \
+            transport::tests::a_rust_written_stamp_file_loads_in_pinned_python \
+            transport::shared_instance_rpc::tests::discovery::a_pinned_python_shared_instance_registers_the_requester_and_refuses_a_blocked_type
+          cargo test -p coyote-rns-transport --test announce_stamp_receive_usage_probe -- --ignored --exact \
+            live_python_low_value_stamp_is_dropped_at_the_default_cost \
+            live_python_stamped_announce_is_learned_stripped_under_enforcement
+          cargo test -p coyote-rns-transport --test rns_1_6_2_stamps_probe -- --ignored --exact \
+            check_mode_rejects_a_drifted_fixture \
+            fresh_edge_inputs_match_pinned_python \
+            verify_dispatcher_refuses_unknown_kinds_and_understamped_records
+          cargo test -p coyote-rns-transport --test rns_1_6_2_stamps_sweep -- --ignored --exact \
+            whole_domains_match_pinned_python
+          cargo test -p coyote-rns-transport --test rns_1_6_2_stamps -- --ignored --exact \
+            announce_emit_python::rust_announces_validate_in_pinned_python \
+            announce_emit_python_rebuild::live_announces_equal_python_1_6_2_rebuilds \
+            announce_emit_transport::python_1_6_2_transports_hear_each_other_after_a_real_grind \
+            announce_emit_usage_probe::usage_probe_announce_shapes_validate_in_pinned_python \
+            discovery_python_verify::rust_discovery_announces_validate_in_pinned_python \
+            grinder::grinder_output_validates_in_pinned_python \
+            link_request_python_verify::rust_link_requests_validate_in_pinned_python \
+            python_verify::rust_path_request_stamps_validate_in_pinned_python \
+            python_verify::rust_stamps_validate_in_pinned_python
+          cargo test -p coyote-rns-transport --test resource_hashmap_stride_python -- --ignored --exact \
+            a_default_link_advertises_a_full_first_segment \
+            a_multi_segment_resource_crosses_a_420_byte_link_both_ways_with_pinned_python \
+            a_multi_segment_resource_crosses_a_link_larger_than_the_default_both_ways \
+            a_multi_segment_resource_crosses_the_smallest_link_a_full_update_fits \
+            a_resource_of_four_segments_crosses_a_420_byte_link_both_ways \
+            a_single_segment_resource_crosses_a_300_byte_link_both_ways_with_pinned_python \
+            exactly_one_and_one_past_a_full_segment_cross_a_420_byte_link \
+            the_largest_single_update_resource_crosses_a_300_byte_link
 
       - name: Verify Python 1.5.5 Link converted Markdown download
         env:
@@ -311,11 +365,15 @@ jobs:
           cat >> .git/info/exclude <<'EOF'
           /LXMF/
           /Reticulum/
+          /Reticulum-1.6/
           /Reticulum-feature/
           /Reticulum-parity/
           /reticulum-conformance/
           EOF
           test -z "$(git status --porcelain --untracked-files=all)"
+
+      - name: Test the rnsd RPC capture script
+        run: python3 tools/scripts/test_capture_rnsd_rpc_replies.py
 
       - name: Run exact-target Python compatibility matrix
         env:

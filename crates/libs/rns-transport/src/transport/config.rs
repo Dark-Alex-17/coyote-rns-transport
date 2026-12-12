@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use super::*;
 use crate::resource::{DEFAULT_RESOURCE_MAX_RETRIES, DEFAULT_RESOURCE_RETRY_INTERVAL_SECS};
 
@@ -21,6 +23,8 @@ impl TransportConfig {
             resource_retry_interval_secs: DEFAULT_RESOURCE_RETRY_INTERVAL_SECS,
             resource_retry_limit: DEFAULT_RESOURCE_MAX_RETRIES,
             ratchet_store_path: None,
+            stamp_policy: StampPolicy::default(),
+            storage_path: None,
         }
     }
 
@@ -101,6 +105,39 @@ impl TransportConfig {
     pub fn set_ratchet_store_path(&mut self, path: PathBuf) {
         self.ratchet_store_path = Some(path);
     }
+
+    /// Sets the stamp policy. Received announces, path requests and link requests consult
+    /// it, and the transport stamps the announces of its destinations, its own path
+    /// requests and its link requests when it emits, loading and storing announce stamps
+    /// under [`Self::set_storage_path`].
+    pub fn set_stamp_policy(&mut self, policy: StampPolicy) {
+        self.stamp_policy = policy;
+    }
+
+    pub fn stamp_policy(&self) -> &StampPolicy {
+        &self.stamp_policy
+    }
+
+    /// Sets the Reticulum storage root. The transport reads and writes the announce
+    /// stamps of its destinations at `<root>/stamps/<hex>.dstamp`, in the file format of
+    /// Python Reticulum 1.6.2, so a Python instance sharing the root finds them too. A
+    /// file whose `v` is not 1 (integer or float), that holds a stamp that is not 14 bytes
+    /// or one that no longer reaches the target value, or that is unreadable is logged and
+    /// replaced with a newly ground stamp. Unreadable covers a path that is not a regular
+    /// file, a file over the 1024-byte size cap, bytes that are not exactly one msgpack
+    /// map, a missing stamp or one that is not msgpack bin, and an I/O error. With no
+    /// root, stamps stay in memory.
+    ///
+    /// Only stamps are kept here. The root argument of [`Transport::persist_data`] and the
+    /// directory of [`Self::set_ratchet_store_path`] are independent of it and are not
+    /// derived from it.
+    pub fn set_storage_path(&mut self, root: PathBuf) {
+        self.storage_path = Some(root);
+    }
+
+    pub fn storage_path(&self) -> Option<&Path> {
+        self.storage_path.as_deref()
+    }
 }
 
 impl Default for TransportConfig {
@@ -123,6 +160,8 @@ impl Default for TransportConfig {
             resource_retry_interval_secs: DEFAULT_RESOURCE_RETRY_INTERVAL_SECS,
             resource_retry_limit: DEFAULT_RESOURCE_MAX_RETRIES,
             ratchet_store_path: None,
+            stamp_policy: StampPolicy::default(),
+            storage_path: None,
         }
     }
 }
@@ -148,6 +187,29 @@ mod tests {
         assert!(config.transport_enabled);
         config.set_transport_enabled(false);
         assert!(!config.transport_enabled);
+    }
+
+    #[test]
+    fn stamp_policy_defaults_and_setter_round_trip() {
+        let identity = PrivateIdentity::new_from_rand(OsRng);
+        let mut config = TransportConfig::new("test", &identity, false);
+        assert_eq!(config.stamp_policy(), &StampPolicy::disabled());
+        assert_eq!(TransportConfig::default().stamp_policy(), &StampPolicy::disabled());
+
+        let policy = StampPolicy::python_1_6_2().enforce(false);
+        config.set_stamp_policy(policy.clone());
+        assert_eq!(config.stamp_policy(), &policy);
+    }
+
+    #[test]
+    fn storage_path_is_unset_until_configured() {
+        let identity = PrivateIdentity::new_from_rand(OsRng);
+        let mut config = TransportConfig::new("test", &identity, false);
+        assert_eq!(config.storage_path(), None);
+        assert_eq!(TransportConfig::default().storage_path(), None);
+
+        config.set_storage_path(PathBuf::from("/var/lib/reticulum"));
+        assert_eq!(config.storage_path(), Some(Path::new("/var/lib/reticulum")));
     }
 
     #[test]

@@ -72,6 +72,7 @@ mod receive_hop_increment_tests {
 }
 
 include!("jobs_parts/link_table_cleanup.rs");
+include!("jobs_parts/stamped_path_requests.rs");
 
 fn link_check_delay_from_deadline(
     now: std::time::Instant,
@@ -138,12 +139,13 @@ pub(super) async fn handle_cleanup<'a>(mut handler: MutexGuard<'a, TransportHand
         handler
             .path_table
             .remove_stale(std::time::Instant::now(), |iface| iface_manager.mode(iface));
+        handler.prune_remote_link_costs();
         handler.tunnel_table.remove_stale(std::time::Instant::now());
         iface_manager.cleanup();
     }
 }
 
-#[allow(clippy::await_holding_invalid_type)] // TASK-026: three worker families hold a guard across an await: packet ingress keeps the shared InterfaceRxReceiver guard across recv (InterfaceManager::receiver() is pub, so the receiver stays shared); packet-cache cleanup and resource retry each span their tick with the handler guard, as TransportHandler's lock discipline requires
+#[allow(clippy::await_holding_invalid_type)] // TASK-026: four worker families hold a guard across an await: packet ingress keeps the shared InterfaceRxReceiver guard across recv (InterfaceManager::receiver() is pub, so the receiver stays shared); packet-cache cleanup and resource retry each span their tick with the handler guard, and the stamped path request worker spans its send with the iface_manager guard, as TransportHandler's lock discipline requires
 pub(super) async fn manage_transport(
     handler_arc: Arc<Mutex<TransportHandler>>,
     rx_receiver: Arc<Mutex<InterfaceRxReceiver>>,
@@ -220,6 +222,13 @@ pub(super) async fn manage_transport(
         "request-dispatch",
         super::request_dispatch::run(handler_arc.clone(), cancel.clone(), request_dispatch_rx),
     );
+
+    let mut drain = StampedDrain::new(handler_arc.clone()).await;
+    spawn_named_worker(&mut workers, &mut worker_names, "stamped-path-requests", async move {
+        while let Some((route, packet)) = drain.next().await {
+            send_stamped_path_request(&mut *drain.ifaces.lock().await, route, packet).await;
+        }
+    });
 
     {
         let handler = handler_arc.clone();

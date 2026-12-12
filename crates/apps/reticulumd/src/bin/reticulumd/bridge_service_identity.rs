@@ -1,4 +1,5 @@
 use super::*;
+use crate::announce_send::try_announce_logged;
 use rand_core::OsRng;
 use reticulum_daemon::announce_names::encode_delivery_announce_app_data_with_capabilities;
 use reticulum_daemon::identity_store::save_identity;
@@ -172,21 +173,26 @@ impl TransportBridge {
             .ok_or_else(|| {
                 io::Error::new(io::ErrorKind::NotFound, "service delivery destination not found")
             })?;
-        let transport = self.transport.clone();
-        let destination = record.destination;
         let app_data = service_announce_app_data(&ServiceIdentitySpec {
             display_name: record.display_name,
             capabilities: record.capabilities,
             metadata: record.metadata,
         });
+        self.spawn_service_identity_announce(record.destination, app_data);
+        Ok(())
+    }
+
+    fn spawn_service_identity_announce(
+        &self,
+        destination: Arc<tokio::sync::Mutex<SingleInputDestination>>,
+        app_data: Option<Vec<u8>>,
+    ) {
+        let transport = self.transport.clone();
         self.runtime_handle.spawn(async move {
             transport.set_destination_announce_app_data(&destination, app_data.clone()).await;
-            if let Err(error) = transport.try_send_announce(&destination, app_data.as_deref()).await
-            {
-                log::warn!("[daemon] service identity announce not sent: {error}");
-            }
+            let what = "service identity announce";
+            try_announce_logged(&transport, &destination, app_data.as_deref(), what).await;
         });
-        Ok(())
     }
 
     fn service_identity_manifest_path(&self) -> PathBuf {
@@ -436,20 +442,12 @@ impl ServiceIdentityBridge for TransportBridge {
         if updated.persisted {
             self.persist_service_identity(&updated)?;
         }
-        let transport = self.transport.clone();
-        let destination = updated.destination.clone();
         let app_data = service_announce_app_data(&ServiceIdentitySpec {
             display_name: updated.display_name.clone(),
             capabilities: updated.capabilities.clone(),
             metadata: updated.metadata.clone(),
         });
-        self.runtime_handle.spawn(async move {
-            transport.set_destination_announce_app_data(&destination, app_data.clone()).await;
-            if let Err(error) = transport.try_send_announce(&destination, app_data.as_deref()).await
-            {
-                log::warn!("[daemon] service identity announce not sent: {error}");
-            }
-        });
+        self.spawn_service_identity_announce(updated.destination.clone(), app_data);
         Ok(service_identity_record(&updated))
     }
 }

@@ -44,7 +44,7 @@ The `discovery auto-connect` patch is fork commits `95398833` and `4d4545ac`.
 The `resource hashmap stride` patch is fork commits `cb13b50e`, `05978a66`, `bc351958`, `6e2e0f00` and `d6c11b14`.
 The `Python-in-the-loop python 1.6 live interop` patch is fork commit `a5937dd1`.
 The `python 1.6 test hardening` patch is fork commit `03f487b2`.
-The `release debt` patch is fork commits `565bc03b`, `9ab23c0b`, `af87e586`, `f0604ab1`, `5722534e`, `e96d174e`, `3e73a394`, `ed1dbe9d`, `9be93b46`, `c8ea4c94`, `c6e3dc0f`, `33941742`, `5ae3b092`, `83e54d99` and `5c5604b2`.
+The `release debt` patch is fork commits `565bc03b`, `9ab23c0b`, `af87e586`, `f0604ab1`, `5722534e`, `e96d174e`, `3e73a394`, `ed1dbe9d`, `9be93b46`, `c8ea4c94`, `c6e3dc0f`, `33941742`, `5ae3b092`, `83e54d99`, `5c5604b2` and `919e2d43`.
 The `release 0.19.0` patch carries no other id and is fork commits
 `f0f2df5b`, `2b564170`, `3401e7f3` and `da83424c`.
 
@@ -90,7 +90,7 @@ The `release 0.19.0` patch carries no other id and is fork commits
 | `crates/apps/reticulumd/tests/python_rns_1_6_interop_parts/scenarios.rs` | Python-in-the-loop python 1.6 live interop, release debt |
 | `crates/apps/reticulumd/tests/stamp_policy_legacy_feature.rs` | stamp policy |
 | `crates/apps/reticulumd/tests/stamp_policy_pins.rs` | stamp policy |
-| `crates/apps/reticulumd/tests/support/python_rns16_peer.py` | Python-in-the-loop python 1.6 live interop |
+| `crates/apps/reticulumd/tests/support/python_rns16_peer.py` | Python-in-the-loop python 1.6 live interop, release debt |
 | `crates/apps/rns-tools/Cargo.toml` | stamp policy, release 0.19.0 |
 | `crates/apps/rns-tools/src/bin/independent_interop_node/announce.rs` | announce emit transport |
 | `crates/apps/rns-tools/src/bin/independent_interop_node/announce_tests.rs` | announce emit transport |
@@ -1668,7 +1668,7 @@ and 1.6 to 1.6 and a separate `git ls-files` error.
 
 Fork commits `565bc03b`, `9ab23c0b`, `af87e586`, `f0604ab1`, `5722534e`,
 `e96d174e`, `3e73a394`, `ed1dbe9d`, `9be93b46`, `c8ea4c94`, `c6e3dc0f`,
-`33941742`, `5ae3b092`, `83e54d99` and `5c5604b2`: R23, release debt. Two dead public items removed, the stamp
+`33941742`, `5ae3b092`, `83e54d99`, `5c5604b2` and `919e2d43`: R23, release debt. Two dead public items removed, the stamp
 policy cost error naming its setting, one accessor moved, test and fuzz
 hygiene, the stamp persistence docs brought in line with the code, and the
 README divergence register completed. `83e54d99` is comment and test-pin
@@ -1682,6 +1682,12 @@ node attaches and asks for its path, as the announce scenario already did.
 A TCP path request that reaches `rnsd` first is forwarded to its local
 clients without the requester being kept, so the peer's answer never left
 `rnsd` and the TCP link case failed in CI.
+`919e2d43` fixes a second one: the Python peer no longer sends an ordinary
+announce, only the path response a shared-instance client sends on
+registering a destination, which `rnsd` does not rebroadcast. `rnsd` sends a
+rebroadcast from a thread started after it logs it, so a Rust node attaching
+in that gap heard the peer's announce unrequested and the announce case
+failed in CI.
 
 R21, Python-in-the-loop python 1.6 live interop. Test tooling and CI only,
 no library change.

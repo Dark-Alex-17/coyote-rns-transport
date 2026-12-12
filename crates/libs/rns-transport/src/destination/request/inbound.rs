@@ -14,6 +14,7 @@ pub struct InboundRequest {
     path: String,
     path_hash: PathHash,
     data: rmpv::Value,
+    data_bytes: Vec<u8>,
     request_id: RequestId,
     link_id: AddressHash,
     remote_identity: Option<Identity>,
@@ -23,7 +24,8 @@ pub struct InboundRequest {
 
 impl InboundRequest {
     /// `frame` is the decoded `[requested_at, path_hash, data]` the requester
-    /// sent (`RNS/Link.py:805-808`); `outcome` is the slot
+    /// sent (`RNS/Link.py:805-808`) and `data_bytes` the msgpack encoding of
+    /// its `data` as it arrived; `outcome` is the slot
     /// [`track_outcome`](Self::track_outcome) or the
     /// [`ResponseOutcomeTracker`] from
     /// [`into_parts`](Self::into_parts) fills, of which the dispatcher keeps
@@ -32,6 +34,7 @@ impl InboundRequest {
     pub(crate) fn new(
         path: String,
         frame: RequestFrame,
+        data_bytes: Vec<u8>,
         request_id: RequestId,
         link_id: AddressHash,
         remote_identity: Option<Identity>,
@@ -42,6 +45,7 @@ impl InboundRequest {
             path_hash: frame.path_hash(),
             requested_at: frame.requested_at(),
             data: frame.into_data(),
+            data_bytes,
             request_id,
             link_id,
             remote_identity,
@@ -67,6 +71,16 @@ impl InboundRequest {
         &self.data
     }
 
+    /// The msgpack bytes of the request body exactly as the requester sent
+    /// them, never re-encoded: a non-minimal encoding such as a `bin32`
+    /// header on a short payload is kept as it arrived.
+    ///
+    /// Fork-only: Python passes the decoded `unpacked_request[2]`
+    /// (`RNS/Link.py:808`) to the handler and keeps no encoded form.
+    pub fn data_bytes(&self) -> &[u8] {
+        &self.data_bytes
+    }
+
     /// The `data` argument of `response_generator` (`RNS/Link.py:831`) by
     /// value; the owned twin of [`data`](Self::data).
     pub fn into_data(self) -> rmpv::Value {
@@ -86,6 +100,16 @@ impl InboundRequest {
     /// sends (`RNS/Link.py:846-852`).
     pub fn into_parts(self) -> (rmpv::Value, ResponseOutcomeTracker) {
         (self.data, ResponseOutcomeTracker::from_slot(self.outcome))
+    }
+
+    /// [`into_parts`](Self::into_parts) together with the owned
+    /// [`data_bytes`](Self::data_bytes): the decoded body, its msgpack bytes
+    /// as received, and the outcome tracker.
+    ///
+    /// Fork-only: Python passes the decoded `unpacked_request[2]`
+    /// (`RNS/Link.py:808`) to the handler and keeps no encoded form.
+    pub fn into_parts_with_bytes(self) -> (rmpv::Value, Vec<u8>, ResponseOutcomeTracker) {
+        (self.data, self.data_bytes, ResponseOutcomeTracker::from_slot(self.outcome))
     }
 
     /// The `request_id` argument of `response_generator`

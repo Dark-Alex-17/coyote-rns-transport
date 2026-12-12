@@ -137,10 +137,17 @@ impl RequestFrame {
     /// (`RNS/Link.py:1003`), and refusing a non-numeric `requested_at` is
     /// the crate's own rule.
     pub fn decode(input: &[u8]) -> Result<Self, FrameDecodeError> {
+        Self::decode_with_data_bytes(input).map(|(frame, _)| frame)
+    }
+
+    /// [`decode`](Self::decode), also returning the slice of `input` that
+    /// encodes `data`, exactly as sent and however non-minimally encoded.
+    pub(crate) fn decode_with_data_bytes(input: &[u8]) -> Result<(Self, &[u8]), FrameDecodeError> {
         let [requested_at, path_hash, data] = read_array(input)?;
         let requested_at = requested_at.as_f64().ok_or(FrameDecodeError::RequestedAtNotNumeric)?;
         let path_hash = PathHash::new(bin16(&path_hash)?);
-        Ok(Self { requested_at, path_hash, data })
+        let data_bytes = array_element(input, 2)?;
+        Ok((Self { requested_at, path_hash, data }, data_bytes))
     }
 }
 
@@ -221,6 +228,23 @@ fn bin16(value: &Value) -> Result<[u8; ADDRESS_HASH_SIZE], FrameDecodeError> {
             .map_err(|_| FrameDecodeError::HashNotBin16),
         _ => Err(FrameDecodeError::HashNotBin16),
     }
+}
+
+/// The bytes of element `index` of the array at the head of `input`. The
+/// array header may be any of the three array markers, as the encoder chose.
+fn array_element(input: &[u8], index: usize) -> Result<&[u8], FrameDecodeError> {
+    let (&marker, rest) = input.split_first().ok_or(FrameDecodeError::Truncated)?;
+    let mut element = match Marker::from_u8(marker) {
+        Marker::FixArray(_) => rest,
+        Marker::Array16 => length_u16(rest)?.1,
+        Marker::Array32 => length_u32(rest)?.1,
+        _ => return Err(FrameDecodeError::NotAnArray),
+    };
+    for _ in 0..index {
+        element = walk_value(element, 1)?;
+    }
+    let after = walk_value(element, 1)?;
+    element.get(..element.len() - after.len()).ok_or(FrameDecodeError::Malformed)
 }
 
 /// Walks exactly one msgpack value over `input` without building it, so a

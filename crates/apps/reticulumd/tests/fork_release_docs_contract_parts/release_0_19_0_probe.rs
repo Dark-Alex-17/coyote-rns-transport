@@ -1,49 +1,35 @@
 // Pins over the 0.19.0 release artefacts beyond what the release contracts
 // check. Those pin the heading date by shape, the `### Breaking` subsection
 // a minor bump opens with and the version by its sites; these pins hold the
-// heading to the day the release was cut and to the top of the ledger, the
-// subsection set the release carries, a `Migration:` clause on every
-// `### Breaking` bullet and the three breaks a consumer most likely meets
-// named there, the minor digit and semver verdict the version bullet
-// records, the fifteen release-docs parts the restated include-set bullet
-// lists, the README patch list opening on the 0.19.0 block above the 0.18.5
-// and 0.18.4 blocks, and the usage pins a consumer reads cold: the README
-// block's consumer note with the stamp policy escape hatch and the
-// receiver-first upgrade order, the patch-set ledger opening on this release
-// with the id-less release patch in its legend and this file rowed under it,
-// the cut commit cited in that legend and in the release paragraph header,
-// the publish contract's two hand pins reading the release version, the
-// release artefacts ASCII with no plan or task id, and the divergence
-// register naming the RNS 1.6.2 reference commit. One more reads the ledger
-// against the history it ships with: the 0.19.0 section cites exactly the
-// commits of the release's own range, with the id-less release patch citing
-// no ledger-only commit. The pins over the current tree, which the next
-// release cut demotes, are the first-release-heading test, the
-// ledger-opening assertion of the patch-set test, the README opening and
-// `[dependencies]` snippet pins of the patch-list test, the crate-manifest
-// version and exact publish-contract pin lines of the hand-pins test, and
-// the range test, whose range runs from the previous tag to the release tag
-// once that is reachable and to HEAD before; the rest hold facts about the
-// 0.19.0 section itself. `first_release_heading` and
-// `patchset_opening_section` are shared with the 0.18.3 probe, and the git
-// and hash helpers with the 0.18.5 probe.
+// heading to the day the release was cut, the subsection set the release
+// carries, a `Migration:` clause on every `### Breaking` bullet and the
+// three breaks a consumer most likely meets named there, the minor digit
+// and semver verdict the version bullet records, the fifteen release-docs
+// parts the restated include-set bullet lists, the README patch list with
+// the 0.19.0 block above the 0.18.5 and 0.18.4 blocks, and the facts about
+// the 0.19.0 section a consumer reads cold: the README block's consumer
+// note with the stamp policy escape hatch and the receiver-first upgrade
+// order, the patch-set ledger's 0.19.0 section with the id-less release
+// patch in its legend and this file rowed under it, the cut commit cited in
+// that legend and in the release paragraph header, the release artefacts
+// ASCII with no plan or task id, and the divergence register naming the RNS
+// 1.6.2 reference commit. One more reads the ledger against the history it
+// ships with: the 0.19.0 section cites exactly the commits of the release's
+// own range, which closes at the `coyote-rns-transport-v0.19.0` tag, with
+// the id-less release patch citing no ledger-only commit. The first release
+// heading, the ledger opening, the README opening and dependency snippet and
+// the publish contract's hand pins with the manifest version belong to the
+// 0.19.1 probe; every ledger test here slices the 0.19.0 section by its
+// heading. `first_release_heading` and `patchset_opening_section` are shared
+// with the 0.18.3 probe, and the git and hash helpers with the 0.18.5 probe.
 
-/// The 0.19.0 heading carries the day the release was cut and is the first
-/// release heading of the CHANGELOG.
+/// The 0.19.0 heading carries the day the release was cut.
 #[test]
 fn release_0_19_0_heading_carries_the_release_date() {
     let changelog = read_repo_file("crates/libs/rns-transport/CHANGELOG.md");
-    let heading = "\n## 0.19.0 - 2026-12-11\n";
     assert!(
-        changelog.contains(heading),
+        changelog.contains("\n## 0.19.0 - 2026-12-11\n"),
         "the CHANGELOG should head the 0.19.0 section with its release date"
-    );
-    let first_release =
-        first_release_heading(&changelog).expect("the CHANGELOG should carry a release heading");
-    assert_eq!(
-        first_release,
-        heading.trim(),
-        "the 0.19.0 heading should be the first release heading of the CHANGELOG"
     );
 }
 
@@ -181,14 +167,14 @@ fn readme_0_19_0_block(readme: &str) -> &str {
     &block[..block.find("\nWhat `0.18.5` carries on top").expect("the 0.18.5 block follows")]
 }
 
-/// The README patch list opens with the 0.19.0 block and runs 0.19.0, then
-/// 0.18.5, then 0.18.4; the block's last bullet is the consumer note, which
+/// The README patch list runs 0.19.0, then 0.18.5, then 0.18.4: the 0.19.0
+/// block sits above the 0.18.5 and 0.18.4 blocks in that order; the 0.19.1
+/// block opens the list. The block's last bullet is the consumer note, which
 /// pins the release, sends the reader to `### Breaking`, says stamps are
 /// enforced by default with the `StampPolicy` escape hatch, and orders the
-/// upgrade receivers first; the dependency snippet pins the release and no
-/// 0.18.5 snippet survives.
+/// upgrade receivers first.
 #[test]
-fn release_0_19_0_readme_patch_list_opens_on_the_block_and_its_consumer_note() {
+fn release_0_19_0_readme_patch_list_keeps_the_block_and_its_consumer_note() {
     let readme = read_repo_file("crates/libs/rns-transport/README.md");
     let patch_list = joined_prose(crate_readme_section(&readme, "Patch list"));
     let positions: Vec<usize> = [
@@ -203,11 +189,6 @@ fn release_0_19_0_readme_patch_list_opens_on_the_block_and_its_consumer_note() {
             .unwrap_or_else(|| panic!("the README patch list should carry {marker:?}"))
     })
     .collect();
-    assert_eq!(
-        patch_list.find("What `"),
-        Some(positions[0]),
-        "the README patch list should open with the 0.19.0 block, not another release's"
-    );
     assert!(
         positions.windows(2).all(|pair| pair[0] < pair[1]),
         "the README patch list should run 0.19.0, 0.18.5, 0.18.4, got offsets {positions:?}"
@@ -232,16 +213,6 @@ fn release_0_19_0_readme_patch_list_opens_on_the_block_and_its_consumer_note() {
     ] {
         assert!(consumer.contains(needle), "the consumer note should say {needle:?}: {consumer}");
     }
-
-    let snippet = "coyote-rns-transport = \"0.19.0\"";
-    assert!(
-        readme.contains(&format!("[dependencies]\n{snippet}\n")),
-        "the README dependency snippet should pin {snippet:?}"
-    );
-    assert!(
-        !readme.contains("[dependencies]\ncoyote-rns-transport = \"0.18.5\""),
-        "the README dependency snippet should no longer pin 0.18.5"
-    );
 }
 
 /// The `## 0.19.0 (upstream 0.14.0)` section of the patch-set ledger,
@@ -257,22 +228,17 @@ fn patchset_0_19_0_section(ledger: &str) -> &str {
     }
 }
 
-/// The first release section of the patch-set ledger is
-/// `## 0.19.0 (upstream 0.14.0)`; it opens on the files changed since
-/// `0.18.5`, its legend names the id-less `release 0.19.0` patch and cites
-/// the cut commit `f0f2df5b` both there and in the release paragraph header,
-/// and the table rows this file under `release 0.19.0`. The citations are
-/// `contains` checks so the ledger may cite later commits too; the only
-/// commits this pin cannot name are the ones that touch this file.
+/// The `## 0.19.0 (upstream 0.14.0)` section of the patch-set ledger opens
+/// on the files changed since `0.18.5`, its legend names the id-less
+/// `release 0.19.0` patch and cites the cut commit `f0f2df5b` both there and
+/// in the release paragraph header, and the table rows this file under
+/// `release 0.19.0`. The citations are `contains` checks so the ledger may
+/// cite later commits too; the only commits this pin cannot name are the
+/// ones that touch this file.
 #[test]
 fn release_0_19_0_patchset_opens_on_the_release_patch() {
     let ledger = read_repo_file("docs/fork/PATCHSET.md");
-    let section = patchset_opening_section(&ledger);
-    assert_eq!(
-        section.lines().next(),
-        Some("## 0.19.0 (upstream 0.14.0)"),
-        "the first release section of the patch-set ledger should be 0.19.0"
-    );
+    let section = patchset_0_19_0_section(&ledger);
     let prose = joined_prose(section);
     assert!(
         prose.contains("Every file changed since the `0.18.5` release"),
@@ -304,32 +270,6 @@ fn release_0_19_0_patchset_opens_on_the_release_patch() {
         }),
         "the 0.19.0 table should row this probe under `release 0.19.0`"
     );
-}
-
-/// The publish contract's two hand pins (the bare version and the manifest
-/// line) read the release version with no stale 0.18.5 pin beside them, the
-/// crate manifest declares it, and the root `VERSION` file stays.
-#[test]
-fn release_0_19_0_publish_contract_hand_pins_read_the_release_version() {
-    let contract = read_repo_file("crates/apps/reticulumd/tests/fork_publish_contract.rs");
-    assert!(
-        contract.lines().count() <= 1200,
-        "fork_publish_contract.rs stays within the 1200-line test policy"
-    );
-    for pin in [r#""0.19.0","#, r#""version = \"0.19.0\"","#] {
-        let count = contract.lines().map(str::trim).filter(|line| *line == pin).count();
-        assert_eq!(
-            count, 1,
-            "the publish contract carries the hand pin line {pin} exactly once, got {count}"
-        );
-    }
-    assert!(
-        !contract.contains("0.18.5\""),
-        "no stale 0.18.5 hand pin survives in the publish contract"
-    );
-    let manifest = read_repo_file("crates/libs/rns-transport/Cargo.toml");
-    assert!(manifest.contains("\nversion = \"0.19.0\"\n"), "the crate manifest declares 0.19.0");
-    assert_eq!(read_repo_file("VERSION").trim(), "0.14.0", "the root VERSION file stays");
 }
 
 /// The 0.19.0 README block, CHANGELOG section and patch-set section are
@@ -378,13 +318,12 @@ fn release_0_19_0_divergence_register_names_the_1_6_2_reference_commit() {
 
 /// The 0.19.0 patch-set section cites exactly the commits of its range:
 /// every short hash in its legend, patch headers and narratives is a commit
-/// reachable from the `coyote-rns-transport-v0.19.0` tag when that is
-/// reachable from HEAD, else from HEAD, and not from the
+/// reachable from the `coyote-rns-transport-v0.19.0` tag and not from the
 /// `coyote-rns-transport-v0.18.5` tag; every commit in that range that
 /// touched a file other than the two ledgers (`CHANGELOG.md`,
 /// `PATCHSET.md`) is cited at least once, and the id-less `release 0.19.0`
 /// patch cites no ledger-only commit, as the 0.18.5 cut did not. Skips, in
-/// so many words, on a checkout without the previous tag.
+/// so many words, on a checkout without either tag.
 #[test]
 fn release_0_19_0_ledger_cites_exactly_the_commits_of_its_range() {
     let previous = "coyote-rns-transport-v0.18.5";
@@ -393,10 +332,13 @@ fn release_0_19_0_ledger_cites_exactly_the_commits_of_its_range() {
         eprintln!("skipping: tag {previous} is not reachable from HEAD in this checkout");
         return;
     }
-    // Once the release tag is reachable the range closes on it: later
-    // commits belong to the next section. Before the tag exists the tree is
-    // the release in progress and HEAD closes the range.
-    let head = if is_ancestor_of(release, "HEAD") == Some(true) { release } else { "HEAD" };
+    // HEAD carries later releases' commits, which this section does not
+    // cite, so only the release tag can close the range.
+    if is_ancestor_of(release, "HEAD") != Some(true) {
+        eprintln!("skipping: tag {release} is not reachable from HEAD in this checkout");
+        return;
+    }
+    let head = release;
     let ledger = read_repo_file("docs/fork/PATCHSET.md");
     let section = patchset_0_19_0_section(&ledger);
     let hashes = cited_short_hashes(section);

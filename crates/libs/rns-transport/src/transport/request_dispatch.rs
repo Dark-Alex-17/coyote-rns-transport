@@ -61,8 +61,8 @@ async fn dispatch_one(
         DispatchForm::Packet { request_id } => request_id,
         DispatchForm::Resource => RequestId::of_packed_request(&item.plain_text),
     };
-    let frame = match RequestFrame::decode(&item.plain_text) {
-        Ok(frame) => frame,
+    let (frame, data_bytes) = match RequestFrame::decode_with_data_bytes(&item.plain_text) {
+        Ok(decoded) => decoded,
         Err(err) => {
             log::debug!("tp: request {} on link {} is malformed: {err}", request_id, item.link_id);
             return;
@@ -120,6 +120,7 @@ async fn dispatch_one(
     let request = InboundRequest::new(
         registered.path.clone(),
         frame,
+        data_bytes.to_vec(),
         request_id,
         item.link_id,
         item.remote_identity,

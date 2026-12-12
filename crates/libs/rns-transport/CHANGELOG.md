@@ -8,6 +8,86 @@ no library behaviour (a test-only change such as a fixture hardening or a
 test hygiene pass, release tooling, CI) is a Changed (or, for a deleted file,
 Removed) bullet of its own, marked as such.
 
+## 0.19.1 - 2026-12-12
+
+### Added
+
+- `InboundRequest::data_bytes(&self) -> &[u8]` and
+  `InboundRequest::into_parts_with_bytes(self) -> (rmpv::Value, Vec<u8>,
+  ResponseOutcomeTracker)` (`destination/request/inbound.rs`): the msgpack
+  bytes of the request body, `unpacked_request[2]` (`RNS/Link.py:808`),
+  exactly as the requester sent them, never re-encoded, so a handler can
+  measure or hash the body as received, a non-minimal encoding such as a
+  `bin32` header on a 3-byte payload included. The owned form hands back
+  the decoded value, the bytes and the `ResponseOutcomeTracker` that
+  `into_parts` gives. The dispatcher takes the bytes from the frame it
+  already decodes, for a request packet and a request Resource alike
+  (`transport/request_dispatch.rs`), through a crate-internal decode path
+  in `destination/request/frame.rs` that shares `RequestFrame::decode`'s
+  validating walk and its `FrameDecodeError`s; `data()`, `into_data()`,
+  `into_parts()` and the public API of `RequestFrame` are unchanged.
+  Fork-only: Python passes the decoded value alone to the handler
+  (`RNS/Link.py:831`). Pinned by
+  `transport/tests_parts/two_transport_loopback_requests_data_bytes.rs`
+  (both forms through the real dispatch path, the bytes differing from an
+  `rmpv` or `rmp` re-encoding of `data()`) and
+  `destination/request/tests.rs` (non-minimal array headers, nested map and
+  nil data, and the fuzz smoke checking the new path never panics and
+  agrees with `decode`), and against a pinned Python RNS 1.6.2 rnsd by
+  `python_rns_1_6_interop_parts/requests.rs` in the reticulumd
+  `python_rns_1_6_interop` binary (the peer `support/python_rns16_peer.py`,
+  given `--request-path`, sends a 3-byte body as a request packet and a body
+  over the link MDU as a request Resource, and the bytes the Rust handler
+  reads hash to the `umsgpack.packb(data)` the peer reports for the same
+  request id).
+
+### Changed
+
+- The crate version is `0.19.1`; the discovery announce carries it in the
+  `TRANSPORT_VERS` field (`discovery/announce.rs`), so peers observe the fork
+  patch release through discovery. The bump is a patch one under the README
+  policy, as `0.18.5` was: every change since `0.19.0` is additive API a
+  consumer need not opt into (`InboundRequest::data_bytes` and
+  `InboundRequest::into_parts_with_bytes`), with no public item removed or
+  changed, so there is no `### Breaking` subsection and no observable
+  behaviour change for an existing consumer. `cargo semver-checks` against
+  `v0.19.0` reports 0 findings; additive changes are below
+  cargo-semver-checks' default lint level, so the patch-level run the
+  release check makes has nothing to report, and the release check runs it
+  as `tools/scripts/semver-major-findings-check.sh
+  coyote-rns-transport-v0.19.0 0`. The release contracts are pinned by
+  `crates/apps/reticulumd/tests/fork_publish_contract.rs` and
+  `fork_release_docs_contract.rs`; its
+  `fork_release_docs_contract_parts/release_0_19_1_probe.rs` pins the
+  heading date and its place as the first release heading, the subsection
+  set `### Added`, `### Changed` of this release with no `### Breaking`,
+  the `### Added` item by its names, the patch digit and the semver
+  sentence above, the README patch-list order with the 0.19.1 block on top,
+  the sixteen parts the include-set bullet names, and the usage pins a
+  consumer reads cold: the ledger's release patch with its commits, the
+  README consumer note, the publish contract's two hand pins reading
+  `0.19.1` and the release artefacts ASCII with no plan ids; one more pin
+  holds the ledger's 0.19.1 section to exactly the commits of its range,
+  with the release patch citing no ledger-only commit.
+- Release docs contract, test-only: `fork_release_docs_contract.rs` includes
+  its tests from `fork_release_docs_contract_parts/`
+  (`crate_readme_sections.rs`, `readme_patch_list.rs`,
+  `release_0_17_0_probe.rs`, `release_0_17_0_probe2.rs`,
+  `release_0_17_0_probe3.rs`, `release_0_17_0_probe4.rs`,
+  `release_0_18_0_probe.rs`, `release_0_18_1_probe.rs`,
+  `release_0_18_2_probe.rs`, `release_0_18_3_probe.rs`,
+  `release_0_18_4_probe.rs`, `release_0_18_5_probe.rs`,
+  `release_0_19_0_probe.rs`, `release_0_19_1_probe.rs`,
+  `release_notes_breaking.rs` and `request_layer_api_docs.rs`); the
+  0.19.1 block that opens the README patch list is pinned by
+  `release_0_19_1_probe.rs`, and the 0.19.0 probe keeps the 0.19.0 block
+  as a demoted block above the 0.18.5 and 0.18.4 blocks, keeps its date
+  pin and no longer claims the first release heading, the ledger opening,
+  the README dependency snippet or the publish contract's hand pins, which
+  `release_0_19_1_probe.rs` owns; and the label pins in
+  `fork_publish_contract_parts/ledger_contract.rs` read `0.19.1` first,
+  with no `Unreleased` label, since a release tree carries no stub.
+
 ## 0.19.0 - 2026-12-11
 
 ### Breaking

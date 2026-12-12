@@ -115,7 +115,7 @@ the fork. The licence is upstream's, see [Licence](#licence).
 
 ```toml
 [dependencies]
-coyote-rns-transport = "0.19.0"
+coyote-rns-transport = "0.19.1"
 ```
 
 ```rust
@@ -2567,8 +2567,27 @@ full `refs/tags/coyote-rns-transport-v<version>` ref, and
 
 `docs/fork/PATCHSET.md` is the single per-release ledger of every file changed
 since the previous release, with the commit that changed it and the upstream
-site; earlier sections carry the earlier patches. What `0.19.0` carries on top
-of `0.18.5`:
+site; earlier sections carry the earlier patches. What `0.19.1` carries on top
+of `0.19.0`:
+
+- The request body as received: `InboundRequest::data_bytes()` returns the
+  msgpack bytes of `unpacked_request[2]` (`RNS/Link.py:808`) exactly as
+  the requester sent them, never re-encoded, for a request packet and a
+  request Resource alike, and `InboundRequest::into_parts_with_bytes()` is
+  the owned form with the decoded value and the outcome tracker
+  (`destination/request/inbound.rs`). A non-minimal encoding, such as a
+  `bin32` header on a 3-byte payload, comes back byte for byte.
+  `transport/tests_parts/two_transport_loopback_requests_data_bytes.rs`
+  pins both forms through the dispatch path.
+- The Python-in-the-loop proof: `python_rns_1_6_interop_parts/requests.rs`
+  has a Python RNS 1.6.2 peer send a request packet and a request Resource
+  to a Rust handler through a pinned rnsd, and the bytes `data_bytes()`
+  returns hash to the `umsgpack.packb(data)` the peer reports for each.
+- For a consumer: pin `coyote-rns-transport = "0.19.1"`; there is nothing
+  to opt into. `data()`, `into_data()` and `into_parts()` are unchanged,
+  and a handler that needs the body's wire form reads `data_bytes()`.
+
+What `0.19.0` carries on top of `0.18.5`:
 
 - Python Reticulum 1.6.2 stamps: the `stamp` module (`src/stamp.rs`) ports
   the fractional cost math and a bounded, cancellable grinder, and

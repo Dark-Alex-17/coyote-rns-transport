@@ -7,7 +7,9 @@ closes or --timeout passes. Every link it takes part in accepts all
 resources, echoes each packet it receives, and with --send-resource-size
 sends a resource of that many random bytes once established. With --dial it
 resolves the Rust destination and links to it, sending its own link id as
-the first packet.
+the first packet; with --request-path as well it then sends two requests on
+that link, a 3-byte body that travels as a request packet and a body over
+the link MDU that travels as a request Resource.
 
 The RNS log lines the transport thread prints to the same stdout are skipped
 by the Rust reader; diagnostics go to stderr.
@@ -80,8 +82,9 @@ class RustAnnounceHandler:
 
 
 class LinkPeer:
-    def __init__(self, send_resource_size: int) -> None:
+    def __init__(self, send_resource_size: int, request_path: str) -> None:
         self.send_resource_size = send_resource_size
+        self.request_path = request_path
 
     def established(self, link, initiator: bool) -> None:
         link.set_resource_strategy(RNS.Link.ACCEPT_ALL)
@@ -96,6 +99,8 @@ class LinkPeer:
         )
         if initiator:
             RNS.Packet(link, link.link_id).send()
+            if self.request_path:
+                threading.Thread(target=self.send_requests, args=(link,), daemon=True).start()
         if self.send_resource_size > 0:
             threading.Thread(target=self.send_resource, args=(link,), daemon=True).start()
 
@@ -127,6 +132,34 @@ class LinkPeer:
             )
 
         RNS.Resource(data, link, callback=sent)
+
+    def send_requests(self, link) -> None:
+        path_hash = RNS.Identity.truncated_hash(self.request_path.encode("utf-8"))
+        for data in (b"abc", os.urandom(link.mdu + 512)):
+            # Link.request packs [time.time(), path_hash, data] and sends it
+            # as a packet when it fits the link MDU, else as a Resource
+            # (RNS/Link.py:598-622 at RNS 1.6.2); a float64 stamp packs to the
+            # same length whatever its value.
+            packed_request = umsgpack.packb([time.time(), path_hash, data])
+            packed_data = umsgpack.packb(data)
+            receipt = link.request(
+                self.request_path,
+                data=data,
+                response_callback=lambda receipt: emit(
+                    "response_received", request_id=receipt.request_id.hex()
+                ),
+            )
+            if not receipt:
+                emit("error", reason="request not sent")
+                return
+            emit(
+                "request_sent",
+                request_id=receipt.request_id.hex(),
+                form="packet" if len(packed_request) <= link.mdu else "resource",
+                data_len=len(packed_data),
+                data_sha256=hashlib.sha256(packed_data).hexdigest(),
+                data_head_hex=packed_data[:8].hex(),
+            )
 
 
 def dial(rust_hash: bytes, args, peer: LinkPeer, deadline: float) -> bool:
@@ -163,6 +196,7 @@ def main() -> int:
     parser.add_argument("--rust-destination-hash")
     parser.add_argument("--dial", action="store_true")
     parser.add_argument("--send-resource-size", type=int, default=0)
+    parser.add_argument("--request-path", default="")
     parser.add_argument("--timeout", type=float, default=60.0)
     args = parser.parse_args()
     deadline = time.time() + args.timeout
@@ -173,7 +207,7 @@ def main() -> int:
         emit("error", reason="not a shared-instance client")
         return 1
 
-    peer = LinkPeer(args.send_resource_size)
+    peer = LinkPeer(args.send_resource_size, args.request_path)
     destination = RNS.Destination(
         RNS.Identity(), RNS.Destination.IN, RNS.Destination.SINGLE, args.app_name, args.aspect
     )

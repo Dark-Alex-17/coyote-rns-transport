@@ -321,6 +321,7 @@ async fn request_outcome_receiver_resolves_not_sent_when_its_request_is_dropped_
     let mut request = InboundRequest::new(
         "/echo".to_owned(),
         RequestFrame::new(0.0, PathHash::of("/echo"), rmpv::Value::Nil),
+        vec![0xc0],
         RequestId::new([7u8; 16]),
         AddressHash::new_from_rand(OsRng),
         None,

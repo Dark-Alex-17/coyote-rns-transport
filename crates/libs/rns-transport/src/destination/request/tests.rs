@@ -231,6 +231,32 @@ fn a_frame_must_be_an_array_of_the_right_arity() {
 }
 
 #[test]
+fn request_data_bytes_are_the_data_element_as_sent() {
+    let kat = hex(REQUEST_KAT);
+    let (frame, data_bytes) = RequestFrame::decode_with_data_bytes(&kat).expect("decodes");
+    assert_eq!(frame.data(), &kat_request_data());
+    assert_eq!(data_bytes, hex("81a16b9301a173c40100"));
+
+    let nil = request_around(0, &[0xc0]);
+    let (frame, data_bytes) = RequestFrame::decode_with_data_bytes(&nil).expect("nil data");
+    assert_eq!(frame.data(), &Value::Nil);
+    assert_eq!(data_bytes, [0xc0]);
+
+    let bin32_abc = [0xc6, 0x00, 0x00, 0x00, 0x03, b'a', b'b', b'c'];
+    for header in [&[0x93][..], &[0xdc, 0x00, 0x03], &[0xdd, 0x00, 0x00, 0x00, 0x03]] {
+        let mut bytes = header.to_vec();
+        bytes.extend_from_slice(&[0xcc, 0x07, 0xc4, 0x10]);
+        bytes.extend_from_slice(&hash16(PATH_HASH_OF_X));
+        bytes.extend_from_slice(&bin32_abc);
+        let (frame, data_bytes) =
+            RequestFrame::decode_with_data_bytes(&bytes).expect("non-minimal frame decodes");
+        assert_eq!(frame, RequestFrame::decode(&bytes).expect("decode agrees"));
+        assert_eq!(frame.data(), &Value::Binary(b"abc".to_vec()), "header {header:02x?}");
+        assert_eq!(data_bytes, bin32_abc, "header {header:02x?}");
+    }
+}
+
+#[test]
 fn containers_may_nest_128_deep_and_no_deeper() {
     assert_eq!(validate(&nested_arrays(MAX_DEPTH, &[0xc0])), Ok(()));
     assert_eq!(
@@ -320,6 +346,17 @@ fn decode_everything(bytes: &[u8]) {
             panic!("the walk accepted an input the value reader refused")
         }
         Err(_) => {}
+    }
+    match RequestFrame::decode_with_data_bytes(bytes) {
+        Ok((frame, data_bytes)) => {
+            let decoded = RequestFrame::decode(bytes).map(|decoded| decoded.encode());
+            assert_eq!(decoded, Ok(frame.encode()), "decode agrees, NaN stamps included");
+            assert!(bytes.ends_with(data_bytes), "data is the frame's last element");
+            let read = rmpv::decode::read_value(&mut &data_bytes[..]).expect("data bytes read");
+            let rebuilt = RequestFrame::new(frame.requested_at(), frame.path_hash(), read);
+            assert_eq!(rebuilt.encode(), frame.encode(), "data bytes hold the decoded data");
+        }
+        Err(err) => assert_eq!(RequestFrame::decode(bytes), Err(err)),
     }
     match ResponseFrame::decode(bytes) {
         Ok(frame) => {

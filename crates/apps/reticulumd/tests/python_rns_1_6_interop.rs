@@ -17,6 +17,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use rand_core::{OsRng, RngCore as _};
 use rns_core::identity::PrivateIdentity;
 use rns_transport::destination::link::{LinkEvent, LinkEventData};
+use rns_transport::destination::request::{InboundRequest, RequestAllow, RequestResponse};
 use rns_transport::destination::{DestinationName, SingleInputDestination};
 use rns_transport::hash::AddressHash;
 use rns_transport::identity_bridge::to_transport_private_identity;
@@ -42,6 +43,7 @@ include!("python_rns_1_6_interop_parts/harness.rs");
 include!("python_rns_1_6_interop_parts/scenarios.rs");
 include!("python_rns_1_6_interop_parts/resources.rs");
 include!("python_rns_1_6_interop_parts/rate_table.rs");
+include!("python_rns_1_6_interop_parts/requests.rs");
 
 fn assert_pinned_checkout(repo: &Path) {
     let revision = Command::new("git")
@@ -116,4 +118,10 @@ fn empty_advert_hashmap_small_mtu_tcp() {
 #[ignore = "requires RETICULUM_PY_REPO at the pinned Python Reticulum 1.6.2 checkout and LXMF_PYTHON_BIN; CI runs it in the verify.yml hil-pr step"]
 fn rate_table_reports_blocked_until() {
     run_live(run_rate_table_reports_blocked_until());
+}
+
+#[test]
+#[ignore = "requires RETICULUM_PY_REPO at the pinned Python Reticulum 1.6.2 checkout and LXMF_PYTHON_BIN; CI runs it in the verify.yml hil-pr step"]
+fn request_data_bytes_both_forms_local() {
+    run_live(run_request_data_bytes_both_forms(Topology::LocalClient));
 }

@@ -44,7 +44,7 @@ The `discovery auto-connect` patch is fork commits `95398833` and `4d4545ac`.
 The `resource hashmap stride` patch is fork commits `cb13b50e`, `05978a66`, `bc351958`, `6e2e0f00` and `d6c11b14`.
 The `Python-in-the-loop python 1.6 live interop` patch is fork commit `a5937dd1`.
 The `python 1.6 test hardening` patch is fork commit `03f487b2`.
-The `release debt` patch is fork commits `565bc03b`, `9ab23c0b`, `af87e586`, `f0604ab1`, `5722534e`, `e96d174e`, `3e73a394`, `ed1dbe9d`, `9be93b46`, `c8ea4c94`, `c6e3dc0f`, `33941742`, `5ae3b092` and `83e54d99`.
+The `release debt` patch is fork commits `565bc03b`, `9ab23c0b`, `af87e586`, `f0604ab1`, `5722534e`, `e96d174e`, `3e73a394`, `ed1dbe9d`, `9be93b46`, `c8ea4c94`, `c6e3dc0f`, `33941742`, `5ae3b092`, `83e54d99` and `5c5604b2`.
 The `release 0.19.0` patch carries no other id and is fork commits
 `f0f2df5b`, `2b564170`, `3401e7f3` and `da83424c`.
 
@@ -84,10 +84,10 @@ The `release 0.19.0` patch carries no other id and is fork commits
 | `crates/apps/reticulumd/tests/fuzz_campaign_contract.rs` | announce receive, stamped path requests, resource 1.6 deltas |
 | `crates/apps/reticulumd/tests/python_rns_1_6_interop.rs` | Python-in-the-loop python 1.6 live interop, python 1.6 test hardening, release debt |
 | `crates/apps/reticulumd/tests/python_rns_1_6_interop_parts/env.rs` | Python-in-the-loop python 1.6 live interop |
-| `crates/apps/reticulumd/tests/python_rns_1_6_interop_parts/harness.rs` | Python-in-the-loop python 1.6 live interop |
+| `crates/apps/reticulumd/tests/python_rns_1_6_interop_parts/harness.rs` | Python-in-the-loop python 1.6 live interop, release debt |
 | `crates/apps/reticulumd/tests/python_rns_1_6_interop_parts/rate_table.rs` | Python-in-the-loop python 1.6 live interop, python 1.6 test hardening |
-| `crates/apps/reticulumd/tests/python_rns_1_6_interop_parts/resources.rs` | Python-in-the-loop python 1.6 live interop |
-| `crates/apps/reticulumd/tests/python_rns_1_6_interop_parts/scenarios.rs` | Python-in-the-loop python 1.6 live interop |
+| `crates/apps/reticulumd/tests/python_rns_1_6_interop_parts/resources.rs` | Python-in-the-loop python 1.6 live interop, release debt |
+| `crates/apps/reticulumd/tests/python_rns_1_6_interop_parts/scenarios.rs` | Python-in-the-loop python 1.6 live interop, release debt |
 | `crates/apps/reticulumd/tests/stamp_policy_legacy_feature.rs` | stamp policy |
 | `crates/apps/reticulumd/tests/stamp_policy_pins.rs` | stamp policy |
 | `crates/apps/reticulumd/tests/support/python_rns16_peer.py` | Python-in-the-loop python 1.6 live interop |
@@ -1668,7 +1668,7 @@ and 1.6 to 1.6 and a separate `git ls-files` error.
 
 Fork commits `565bc03b`, `9ab23c0b`, `af87e586`, `f0604ab1`, `5722534e`,
 `e96d174e`, `3e73a394`, `ed1dbe9d`, `9be93b46`, `c8ea4c94`, `c6e3dc0f`,
-`33941742`, `5ae3b092` and `83e54d99`: R23, release debt. Two dead public items removed, the stamp
+`33941742`, `5ae3b092`, `83e54d99` and `5c5604b2`: R23, release debt. Two dead public items removed, the stamp
 policy cost error naming its setting, one accessor moved, test and fuzz
 hygiene, the stamp persistence docs brought in line with the code, and the
 README divergence register completed. `83e54d99` is comment and test-pin
@@ -1676,6 +1676,12 @@ hygiene only: the hil-pr `#[ignore]` reasons lose their trailing owner
 comments, the 0.19.0 probe matches the publish contract's two hand pins by
 their exact lines and holds its range test to a non-empty cite list, and
 four comments state the present behaviour.
+`5c5604b2` fixes an ordering race in the live interop target: the link and
+resource scenarios wait until `rnsd` lists the Python peer before the Rust
+node attaches and asks for its path, as the announce scenario already did.
+A TCP path request that reaches `rnsd` first is forwarded to its local
+clients without the requester being kept, so the peer's answer never left
+`rnsd` and the TCP link case failed in CI.
 
 R21, Python-in-the-loop python 1.6 live interop. Test tooling and CI only,
 no library change.

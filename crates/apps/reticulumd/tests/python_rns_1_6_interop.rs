@@ -121,7 +121,7 @@ fn rate_table_reports_blocked_until() {
 }
 
 #[test]
-#[ignore = "requires RETICULUM_PY_REPO at the pinned Python Reticulum 1.6.2 checkout and LXMF_PYTHON_BIN; CI runs it in the verify.yml hil-pr step"] // TASK-104
+#[ignore = "requires RETICULUM_PY_REPO at the pinned Python Reticulum 1.6.2 checkout and LXMF_PYTHON_BIN; CI runs it in the verify.yml hil-pr step"]
 fn request_data_bytes_both_forms_local() {
     run_live(run_request_data_bytes_both_forms(Topology::LocalClient));
 }

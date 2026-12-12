@@ -30,9 +30,9 @@ per fork task.
 
 Every file changed since the `0.19.0` release and the patch each change
 belongs to. Patch ids: S1 is request data bytes, S2 is Python-in-the-loop
-request data bytes interop. The `request data bytes` patch is fork commit
-`b53bea19`. The `Python-in-the-loop request data bytes interop` patch is
-fork commit `e10cd5cb`.
+request data bytes interop. The `request data bytes` patch is fork commits
+`b53bea19` and `02c4ca48`. The `Python-in-the-loop request data bytes
+interop` patch is fork commits `e10cd5cb` and `02c4ca48`.
 The `release 0.19.1` patch carries no other id and is fork commits
 `e6b01206` and `12e01fd3`.
 
@@ -66,7 +66,7 @@ The `release 0.19.1` patch carries no other id and is fork commits
 | `docs/fork/PATCHSET.md` | request data bytes, Python-in-the-loop request data bytes interop, release 0.19.1 |
 | `docs/getting-started.md` | release 0.19.1 |
 
-Fork commit `b53bea19`: S1, request data bytes. A request handler can read
+Fork commits `b53bea19` and `02c4ca48`: S1, request data bytes. A request handler can read
 the msgpack bytes of the request body, `unpacked_request[2]`
 (`RNS/Link.py:808`), exactly as the requester sent them.
 `RequestFrame::decode_with_data_bytes`, crate-internal in
@@ -89,8 +89,12 @@ Resource and read it back byte for byte, differing from the `rmpv` and
 `rmp` re-encodings; `destination/request/tests.rs` covers non-minimal
 array headers, nested map and nil data, and its fuzz smoke checks that
 the new path never panics and agrees with `decode`.
+The second commit keeps the decoded bytes borrowed in `dispatch_one` and
+copies them only when the `InboundRequest` is built, so a request dropped
+for an unknown destination, the size limit or the allow list allocates
+nothing for them.
 
-Fork commit `e10cd5cb`: S2, Python-in-the-loop request data bytes interop.
+Fork commits `e10cd5cb` and `02c4ca48`: S2, Python-in-the-loop request data bytes interop.
 The live peer `crates/apps/reticulumd/tests/support/python_rns16_peer.py`
 gains `--request-path`: on the link it dials it sends a 3-byte body as a
 request packet and a body 512 bytes over the link MDU as a request
@@ -107,6 +111,8 @@ the hil-pr ignore reason, so the `verify.yml` step that runs the binary's
 ignored tests runs it against the pinned checkout. The crate
 `CHANGELOG.md` `### Added` bullet and the README 0.19.1 block name the
 proof.
+The second commit leaves the test's `#[ignore]` line in the same shape as
+its sibling live tests.
 
 Fork commits `e6b01206` and `12e01fd3`: release 0.19.1. The first bumps the
 crate version to 0.19.1 at every manifest and consumer-snippet site

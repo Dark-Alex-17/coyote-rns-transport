@@ -29,10 +29,12 @@ per fork task.
 ## 0.19.1 (upstream 0.14.0)
 
 Every file changed since the `0.19.0` release and the patch each change
-belongs to. Patch ids: S1 is request data bytes. The `request data bytes`
-patch is fork commit `b53bea19`.
-The `release 0.19.1` patch carries no other id and is fork commit
-`e6b01206`.
+belongs to. Patch ids: S1 is request data bytes, S2 is Python-in-the-loop
+request data bytes interop. The `request data bytes` patch is fork commit
+`b53bea19`. The `Python-in-the-loop request data bytes interop` patch is
+fork commit `e10cd5cb`.
+The `release 0.19.1` patch carries no other id and is fork commits
+`e6b01206` and `12e01fd3`.
 
 | File | Patch |
 | --- | --- |
@@ -45,10 +47,14 @@ The `release 0.19.1` patch carries no other id and is fork commit
 | `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/readme_patch_list.rs` | release 0.19.1 |
 | `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/release_0_19_0_probe.rs` | release 0.19.1 |
 | `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/release_0_19_1_probe.rs` | release 0.19.1 |
+| `crates/apps/reticulumd/tests/python_rns_1_6_interop.rs` | Python-in-the-loop request data bytes interop |
+| `crates/apps/reticulumd/tests/python_rns_1_6_interop_parts/harness.rs` | Python-in-the-loop request data bytes interop |
+| `crates/apps/reticulumd/tests/python_rns_1_6_interop_parts/requests.rs` | Python-in-the-loop request data bytes interop |
+| `crates/apps/reticulumd/tests/support/python_rns16_peer.py` | Python-in-the-loop request data bytes interop |
 | `crates/apps/rns-tools/Cargo.toml` | release 0.19.1 |
-| `crates/libs/rns-transport/CHANGELOG.md` | request data bytes, release 0.19.1 |
+| `crates/libs/rns-transport/CHANGELOG.md` | request data bytes, Python-in-the-loop request data bytes interop, release 0.19.1 |
 | `crates/libs/rns-transport/Cargo.toml` | release 0.19.1 |
-| `crates/libs/rns-transport/README.md` | request data bytes, release 0.19.1 |
+| `crates/libs/rns-transport/README.md` | request data bytes, Python-in-the-loop request data bytes interop, release 0.19.1 |
 | `crates/libs/rns-transport/fuzz/Cargo.lock` | release 0.19.1 |
 | `crates/libs/rns-transport/src/destination/request/frame.rs` | request data bytes |
 | `crates/libs/rns-transport/src/destination/request/inbound.rs` | request data bytes |
@@ -57,12 +63,12 @@ The `release 0.19.1` patch carries no other id and is fork commit
 | `crates/libs/rns-transport/src/transport/tests.rs` | request data bytes |
 | `crates/libs/rns-transport/src/transport/tests_parts/two_transport_loopback_requests_data_bytes.rs` | request data bytes |
 | `crates/libs/rns-transport/src/transport/tests_parts/two_transport_loopback_requests_outcome.rs` | request data bytes |
-| `docs/fork/PATCHSET.md` | request data bytes, release 0.19.1 |
+| `docs/fork/PATCHSET.md` | request data bytes, Python-in-the-loop request data bytes interop, release 0.19.1 |
 | `docs/getting-started.md` | release 0.19.1 |
 
 Fork commit `b53bea19`: S1, request data bytes. A request handler can read
 the msgpack bytes of the request body, `unpacked_request[2]`
-(`RNS/Link.py:808` at RNS 1.6.2), exactly as the requester sent them.
+(`RNS/Link.py:808`), exactly as the requester sent them.
 `RequestFrame::decode_with_data_bytes`, crate-internal in
 `crates/libs/rns-transport/src/destination/request/frame.rs`, runs the
 same validating walk and value read as `RequestFrame::decode`, which now
@@ -84,8 +90,27 @@ Resource and read it back byte for byte, differing from the `rmpv` and
 array headers, nested map and nil data, and its fuzz smoke checks that
 the new path never panics and agrees with `decode`.
 
-Fork commit `e6b01206`: release 0.19.1. It bumps the crate version to
-0.19.1 at every manifest and consumer-snippet site (`Cargo.toml`,
+Fork commit `e10cd5cb`: S2, Python-in-the-loop request data bytes interop.
+The live peer `crates/apps/reticulumd/tests/support/python_rns16_peer.py`
+gains `--request-path`: on the link it dials it sends a 3-byte body as a
+request packet and a body 512 bytes over the link MDU as a request
+Resource, the two forms `Link.request` picks between (`RNS/Link.py:598-622`
+at RNS 1.6.2), and reports each request id, form, and the length, sha256
+and first bytes of `umsgpack.packb(data)`. `PeerOptions` in
+`python_rns_1_6_interop_parts/harness.rs` passes the path, and the new
+part `python_rns_1_6_interop_parts/requests.rs`, run as
+`request_data_bytes_both_forms_local` from `python_rns_1_6_interop.rs`,
+registers a Rust handler that records `data_bytes()` and checks that both
+requests arrive under the peer's request ids with exactly the bytes the
+peer packed and that the peer receives both responses. The test carries
+the hil-pr ignore reason, so the `verify.yml` step that runs the binary's
+ignored tests runs it against the pinned checkout. The crate
+`CHANGELOG.md` `### Added` bullet and the README 0.19.1 block name the
+proof.
+
+Fork commits `e6b01206` and `12e01fd3`: release 0.19.1. The first bumps the
+crate version to 0.19.1 at every manifest and consumer-snippet site
+(`Cargo.toml`,
 `crates/libs/rns-transport/Cargo.toml`, `crates/apps/reticulumd/Cargo.toml`,
 `crates/apps/rns-tools/Cargo.toml`, the snippet in
 `crates/libs/rns-transport/README.md` and `docs/getting-started.md`) and in
@@ -108,9 +133,12 @@ and dependency snippet pins, and its hand-pins test moves to the new
 which also holds this section to exactly the commits of
 `coyote-rns-transport-v0.19.0` up to the `coyote-rns-transport-v0.19.1`
 tag once that is reachable and `HEAD` before; `readme_patch_list.rs`
-names the two probes that pin the 0.19.1 and 0.19.0 blocks. The ledger
-commit that adds this section is omitted from the patch headers like
-every commit whose changes touch only this file.
+names the two probes that pin the 0.19.1 and 0.19.0 blocks. The second has
+`release_0_19_1_probe.rs` read `e6b01206` in the release legend and its
+paragraph header, as the 0.19.0 probe reads its cut commit, and require
+the README 0.19.1 block to name `python_rns_1_6_interop_parts/requests.rs`.
+The ledger commits that add and extend this section are omitted from the
+patch headers like every commit whose changes touch only this file.
 
 ## 0.19.0 (upstream 0.14.0)
 

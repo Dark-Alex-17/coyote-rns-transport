@@ -258,3 +258,5 @@ include!("fork_release_docs_contract_parts/release_0_18_4_probe.rs");
 include!("fork_release_docs_contract_parts/release_0_18_5_probe.rs");
 
 include!("fork_release_docs_contract_parts/release_0_19_0_probe.rs");
+
+include!("fork_release_docs_contract_parts/release_0_19_1_probe.rs");

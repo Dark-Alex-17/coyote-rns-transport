@@ -3,7 +3,8 @@
 // and the Codex bullet whose removal pointer the 0.16.0 release notes
 // resolve, plus the shared-instance paragraph, register bullet and changelog
 // bullet for the AutoInterface peer count and the same three for the rnsd
-// RPC client. The 0.19.0 block that opens the list is pinned by
+// RPC client. The 0.19.1 block that opens the list is pinned by
+// `release_0_19_1_probe.rs` and the 0.19.0 block below it by
 // `release_0_19_0_probe.rs`, since this file sits at the test line budget.
 
 /// The Codex review workflow was removed after 0.15.1, so the README register

@@ -26,6 +26,87 @@ parity rows this file plus the crate README `## Known divergences from
 Python RNS` are the parity ledger; `docs/status/*` matrices are not updated
 per fork task.
 
+## Unreleased (upstream 0.14.0)
+
+Every file changed since the `0.19.1` release and the patch each change
+belongs to. Patch ids: U1 is receiver retry budget, U2 is interop harness
+hardening, U3 is ledger pin. The `receiver retry budget` patch is fork
+commit `5133bf22`. The `interop harness hardening` patch is fork commits
+`29d44830`, `9e958866` and `cdfbff0c`. The `ledger pin` patch is fork
+commit `fa91b345`.
+
+| File | Patch |
+| --- | --- |
+| `crates/apps/reticulumd/tests/fork_publish_contract_parts/ledger_contract.rs` | ledger pin |
+| `crates/libs/rns-transport/CHANGELOG.md` | receiver retry budget, interop harness hardening, ledger pin |
+| `crates/libs/rns-transport/src/resource/receiver.rs` | receiver retry budget |
+| `crates/libs/rns-transport/src/resource/tests_timeouts.rs` | receiver retry budget |
+| `crates/libs/rns-transport/src/resource/tests_timeouts_cleanup.rs` | receiver retry budget |
+| `docs/fork/PATCHSET.md` | receiver retry budget, interop harness hardening, ledger pin |
+| `tools/interop/adapters/rns-rs-control/Cargo.lock` | interop harness hardening |
+| `tools/interop/adapters/rns-rs-control/Cargo.toml` | interop harness hardening |
+| `tools/interop/adapters/rns-rs-control/src/bin/shared_client.rs` | interop harness hardening |
+| `tools/interop/adapters/rns-rs-control/src/main.rs` | interop harness hardening |
+| `tools/interop/independent-implementations.toml` | interop harness hardening |
+| `tools/scripts/independent_interop_gate.py` | interop harness hardening |
+| `tools/scripts/independent_interop_reticulum_go.py` | interop harness hardening |
+| `tools/scripts/independent_interop_rns_rs.py` | interop harness hardening |
+| `tools/scripts/independent_interop_support.py` | interop harness hardening |
+| `tools/scripts/test_independent_interop_gate.py` | interop harness hardening |
+| `tools/scripts/test_independent_interop_reticulum_go.py` | interop harness hardening |
+| `tools/scripts/test_independent_interop_support.py` | interop harness hardening |
+
+Fork commit `5133bf22`: U1, receiver retry budget. A newly accepted part
+resets the inbound Resource's retry count to zero in
+`ResourceReceiver` (`crates/libs/rns-transport/src/resource/receiver.rs`),
+as `Resource.receive_part` restores the whole retry budget on every new
+part (`RNS/Resource.py:847-852`), so only consecutive timeouts fail an
+inbound transfer. Before, every timeout over the life of the transfer
+counted against one budget, and a long transfer over a slow or lossy
+link could exhaust it while parts were still arriving. Duplicate and
+out-of-window parts leave the count alone, as they leave `last_progress`
+alone, so they cannot keep a stalled transfer alive.
+`resource_receiver_retry_budget_resets_when_a_new_part_arrives` in
+`resource/tests_timeouts_cleanup.rs` pins the reset and the duplicate
+case, and the existing active-transfer test in `resource/tests_timeouts.rs`
+now expects a count of zero after the parts arrive.
+
+Fork commits `29d44830`, `9e958866` and `cdfbff0c`: U2, interop harness
+hardening. Interop test tooling only, no library change. The first reads
+each Reticulum-Go WebSocket control frame atomically in
+`tools/scripts/independent_interop_reticulum_go.py`: a socket timeout
+between the frame header and its payload consumes nothing, where it used
+to drop the header and desync the event stream. When a scenario in a
+Reticulum-Go topology fails, the Go peer runs under `GOTRACEBACK=all` and
+gets SIGQUIT before teardown (`ManagedProcess.dump_stacks` in
+`tools/scripts/independent_interop_support.py`), so its goroutine stacks
+land in the peer log. The LXMF-rs probe's `RUST_LOG` reads
+`LXMF_INTEROP_PROBE_RUST_LOG` and defaults to `info` with per-packet
+`rns_transport::iface::tcp_client` debug. The second bumps the rns-rs peer
+in `tools/interop/independent-implementations.toml` and the
+`rns-rs-control` adapter from `rns-net-v0.7.0` to `rns-net-v0.14.0`
+(`c0b64ee7`). The old pin compressed an outgoing Resource inline on its
+driver loop, so a 50 MiB payload stalled keepalives past the 10 s stale
+timer and the Link went stale; upstream fixed that in `9d08d9c2` and
+`8b9bcdbe`, which move the compression off the driver loop and probe
+before marking a Link stale. The adapter follows the async `announce` and
+`send_packet` API, and an rns-rs-originated Resource now goes through a
+`send_resource` control command of the adapter
+(`tools/interop/adapters/rns-rs-control/src/main.rs`), because rns-ctl
+caps HTTP request bodies at 4 MiB. The third is the user-approved gate
+update in `tools/scripts/independent_interop_gate.py`: with
+`rns-net-v0.14.0` the bidirectional Channel exchange and proof, the
+LXMF-rs to rns-rs path request and the bidirectional Link teardown they
+unblock are required passes instead of allowed peer divergences.
+
+Fork commit `fa91b345`: U3, ledger pin. The full-hash ledger pin in
+`crates/apps/reticulumd/tests/fork_publish_contract_parts/ledger_contract.rs`
+lists `Unreleased` ahead of the released sections. The 0.19.1 and 0.19.0
+range pins already close at their release tags and slice their sections
+by heading, so no probe changes.
+The ledger commits that add and extend this section are omitted from the
+patch headers like every commit whose changes touch only this file.
+
 ## 0.19.1 (upstream 0.14.0)
 
 Every file changed since the `0.19.0` release and the patch each change

@@ -95,10 +95,12 @@ fn resource_manager_exhausts_missing_fragment_retries_after_partial_progress() {
     assert!(manager.incoming.contains_key(&resource_hash));
 
     // Python RNS/Resource.py cancels a receiver once its missing-part retry
-    // budget is exhausted. Advance the deterministic manager clock past the
-    // same retry interval; no wall-clock sleeps or relaxed outcome matching.
-    let failures = manager.retry_requests(Instant::now() + Duration::from_secs(2));
-    assert!(failures.is_empty(), "terminal failure is emitted as an event");
+    // budget is exhausted. The received part restored the one-retry budget,
+    // so the first timeout spends it on the missing part and fails the
+    // receiver. Advance the deterministic manager clock past the retry
+    // interval; no wall-clock sleeps or relaxed outcome matching.
+    let requests = manager.retry_requests(Instant::now() + Duration::from_secs(2));
+    assert_eq!(requests.len(), 1, "the restored budget re-requests the missing part");
     assert!(!manager.incoming.contains_key(&resource_hash));
     let events = manager.drain_events();
     let failures: Vec<_> = events
@@ -114,6 +116,97 @@ fn resource_manager_exhausts_missing_fragment_retries_after_partial_progress() {
     };
     assert_eq!(failure.reason, "retry_limit_exhausted");
     assert_eq!(failure.progress.received_parts, 1);
+}
+
+#[test]
+fn resource_receiver_retry_budget_resets_when_a_new_part_arrives() {
+    let signer = PrivateIdentity::new_from_rand(OsRng);
+    let identity = *signer.as_identity();
+    let destination = DestinationDesc {
+        identity,
+        address_hash: identity.address_hash,
+        name: DestinationName::new("lxmf", "resource"),
+    };
+    let (tx, _) = tokio::sync::broadcast::channel(1);
+    let mut link = Link::new(destination, tx);
+    link.request();
+
+    const RETRY_LIMIT: u8 = 3;
+    const TOTAL_PARTS: usize = 20;
+    const LOSSY_ROUNDS: usize = 2 * RETRY_LIMIT as usize;
+    let mut manager = ResourceManager::new_with_config(Duration::from_secs(1), RETRY_LIMIT);
+
+    let random_hash = [0xAB; RANDOM_HASH_SIZE];
+    let parts: Vec<Vec<u8>> = (0..TOTAL_PARTS).map(|i| vec![i as u8; PACKET_MDU]).collect();
+    let mut hashmap_bytes = Vec::with_capacity(TOTAL_PARTS * MAPHASH_LEN);
+    for part in &parts {
+        hashmap_bytes.extend_from_slice(&map_hash(part, &random_hash));
+    }
+    let transfer_size = (TOTAL_PARTS * PACKET_MDU) as u64;
+    let resource_hash = Hash::new_from_slice(&[0xCD; HASH_SIZE]);
+    let adv = ResourceAdvertisement {
+        transfer_size,
+        data_size: transfer_size,
+        parts: TOTAL_PARTS as u32,
+        hash: resource_hash,
+        random_hash,
+        original_hash: resource_hash,
+        segment_index: 1,
+        total_segments: 1,
+        request_id: None,
+        flags: 0,
+        hashmap: hashmap_bytes,
+    };
+    let adv_packet = resource_packet(
+        PacketContext::ResourceAdvrtisement,
+        &adv.pack().expect("pack advertisement"),
+        *link.id(),
+    );
+    let _ = manager.handle_packet(&adv_packet, &mut link);
+    assert!(manager.incoming.contains_key(&resource_hash));
+
+    // Every tick lands a full retry interval after the previous one, so each
+    // sweep counts a timeout. A part accepted between two sweeps must restore
+    // the whole budget, otherwise a long lossy transfer that is still
+    // progressing is failed once its scattered timeouts add up.
+    let mut tick = Instant::now();
+    let mut next_tick = || {
+        tick += Duration::from_secs(2);
+        tick
+    };
+    for part in parts.iter().take(LOSSY_ROUNDS) {
+        assert!(!manager.retry_requests(next_tick()).is_empty(), "timed-out receiver re-requests");
+        assert!(
+            manager.incoming.contains_key(&resource_hash),
+            "receiver failed while parts were still arriving"
+        );
+        let part_packet = resource_packet(PacketContext::Resource, part, *link.id());
+        manager.handle_packet(&part_packet, &mut link);
+    }
+    assert!(!manager
+        .drain_events()
+        .iter()
+        .any(|event| matches!(event.kind, ResourceEventKind::InboundFailed(_))));
+
+    for _ in 1..RETRY_LIMIT {
+        manager.retry_requests(next_tick());
+        assert!(manager.incoming.contains_key(&resource_hash));
+    }
+    manager.retry_requests(next_tick());
+    assert!(
+        !manager.incoming.contains_key(&resource_hash),
+        "receiver fails after retry_limit consecutive timeouts without a new part"
+    );
+    let events = manager.drain_events();
+    let failure = events
+        .iter()
+        .find_map(|event| match &event.kind {
+            ResourceEventKind::InboundFailed(failure) => Some(failure),
+            _ => None,
+        })
+        .expect("inbound failure event");
+    assert_eq!(failure.reason, "retry_limit_exhausted");
+    assert_eq!(failure.progress.received_parts, LOSSY_ROUNDS);
 }
 
 #[test]

@@ -18,10 +18,19 @@ from pathlib import Path
 from typing import Any, Callable
 
 
+_ISSUED_PORTS: set[int] = set()
+
+
 def free_port() -> int:
-    with socket.socket() as listener:
-        listener.bind(("127.0.0.1", 0))
-        return int(listener.getsockname()[1])
+    # The probe socket closes before the caller's process binds, so the OS may
+    # hand the same port out again; one topology must never get it twice.
+    while True:
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            port = int(listener.getsockname()[1])
+        if port not in _ISSUED_PORTS:
+            _ISSUED_PORTS.add(port)
+            return port
 
 
 def b64(data: bytes) -> str:

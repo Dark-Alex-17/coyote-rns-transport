@@ -7,12 +7,15 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import independent_interop_support
 from independent_interop_support import (
     Evidence,
     ManagedProcess,
+    free_port,
     render_markdown,
     wait_until,
 )
@@ -26,6 +29,40 @@ signal.signal(signal.SIGQUIT, dump)
 print("ready", flush=True)
 time.sleep(30)
 """
+
+
+class FakeListener:
+    def __init__(self, ports: list[int]) -> None:
+        self.ports = ports
+
+    def __enter__(self) -> "FakeListener":
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        pass
+
+    def bind(self, _address: tuple[str, int]) -> None:
+        pass
+
+    def getsockname(self) -> tuple[str, int]:
+        return ("127.0.0.1", self.ports.pop(0))
+
+
+class FreePortTests(unittest.TestCase):
+    def test_a_port_the_os_offers_twice_is_issued_once(self) -> None:
+        offered = [40001, 40001, 40002]
+        with mock.patch.object(independent_interop_support, "_ISSUED_PORTS", set()), \
+                mock.patch.object(
+                    independent_interop_support.socket,
+                    "socket",
+                    lambda: FakeListener(offered),
+                ):
+            self.assertEqual([free_port(), free_port()], [40001, 40002])
+        self.assertEqual(offered, [])
+
+    def test_issued_ports_are_distinct(self) -> None:
+        ports = [free_port() for _ in range(64)]
+        self.assertEqual(len(set(ports)), len(ports))
 
 
 class EvidenceTests(unittest.TestCase):

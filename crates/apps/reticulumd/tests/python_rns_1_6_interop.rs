@@ -22,7 +22,7 @@ use rns_transport::destination::{DestinationName, SingleInputDestination};
 use rns_transport::hash::AddressHash;
 use rns_transport::identity_bridge::to_transport_private_identity;
 use rns_transport::iface::tcp_client::TcpClient;
-use rns_transport::resource::ResourceEventKind;
+use rns_transport::resource::{ResourceEventKind, MAPHASH_LEN, WINDOW};
 use rns_transport::stamp::StampPolicy;
 use rns_transport::transport::shared_instance_rpc::{
     blocked_until, path_table, rate_table, PathRow, PathState, RpcEndpoint, RpcKey,

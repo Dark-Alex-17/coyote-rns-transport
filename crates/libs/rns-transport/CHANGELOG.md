@@ -93,9 +93,9 @@ Removed) bullet of its own, marked as such.
   1.6.2 rnsd by `python_rns_1_6_interop_parts/resource_retry_budget.rs` in
   the reticulumd `python_rns_1_6_interop` binary (the peer
   `support/python_rns16_peer.py`, given `--drop-part-requests`, ignores six
-  part requests of the 64 KiB Resource it sends, never two in a row, and
-  the Rust receiver, held to a budget of three retries, still completes
-  it).
+  part requests of the 64-part Resource it sends over a link held to a
+  500-byte MTU, never two in a row, and the Rust receiver, held to a budget
+  of three retries, still completes it).
 
 ## 0.19.1 - 2026-12-12
 

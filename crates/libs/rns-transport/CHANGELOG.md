@@ -16,8 +16,9 @@ Removed) bullet of its own, marked as such.
   harness reads each Reticulum-Go WebSocket control frame atomically, so a
   socket timeout between the frame header and its payload no longer desyncs
   the event stream; a Reticulum-Go peer runs under `GOTRACEBACK=all` and
-  gets SIGQUIT before teardown when one of its scenarios fails, so its
-  goroutine stacks land in the peer log; and the LXMF-rs probe log level
+  gets SIGQUIT before teardown when one of its scenarios fails or its
+  session raises, so its goroutine stacks land in the peer log; and the
+  LXMF-rs probe log level
   reads `LXMF_INTEROP_PROBE_RUST_LOG`, defaulting to per-packet
   `tcp_client` debug. The rns-rs peer moves to `rns-net-v0.14.0`, which
   compresses an outgoing Resource off its driver loop instead of stalling
@@ -40,8 +41,9 @@ Removed) bullet of its own, marked as such.
   retry budget (`RNS/Resource.py:847-852`), so only consecutive timeouts
   fail an inbound transfer instead of every timeout over its life.
   Duplicate and out-of-window parts leave the count alone. Pinned by
-  `resource_receiver_retry_budget_resets_when_a_new_part_arrives` in
-  `resource/tests_timeouts_cleanup.rs`.
+  `resource_receiver_retry_budget_resets_when_a_new_part_arrives`
+  and `resource_receiver_retry_budget_ignores_duplicate_and_out_of_window_parts`
+  in `resource/tests_timeouts_cleanup.rs`.
 
 ## 0.19.1 - 2026-12-12
 

@@ -31,9 +31,10 @@ per fork task.
 Every file changed since the `0.19.1` release and the patch each change
 belongs to. Patch ids: U1 is receiver retry budget, U2 is interop harness
 hardening, U3 is ledger pin. The `receiver retry budget` patch is fork
-commit `5133bf22`. The `interop harness hardening` patch is fork commits
-`29d44830`, `9e958866`, `cdfbff0c` and `64a37b25`. The `ledger pin` patch
-is fork commit `fa91b345`.
+commits `5133bf22`, `6f2ff067` and `f47885cc`. The `interop harness
+hardening` patch is fork commits `29d44830`, `9e958866`, `cdfbff0c`,
+`64a37b25` and `2d4e74de`. The `ledger pin` patch is fork commit
+`fa91b345`.
 
 | File | Patch |
 | --- | --- |
@@ -56,8 +57,9 @@ is fork commit `fa91b345`.
 | `tools/scripts/test_independent_interop_reticulum_go.py` | interop harness hardening |
 | `tools/scripts/test_independent_interop_support.py` | interop harness hardening |
 
-Fork commit `5133bf22`: U1, receiver retry budget. A newly accepted part
-resets the inbound Resource's retry count to zero in
+Fork commits `5133bf22`, `6f2ff067` and `f47885cc`: U1, receiver retry
+budget. A newly accepted part resets the inbound Resource's retry count to
+zero in
 `ResourceReceiver` (`crates/libs/rns-transport/src/resource/receiver.rs`),
 as `Resource.receive_part` restores the whole retry budget on every new
 part (`RNS/Resource.py:847-852`), so only consecutive timeouts fail an
@@ -67,12 +69,24 @@ link could exhaust it while parts were still arriving. Duplicate and
 out-of-window parts leave the count alone, as they leave `last_progress`
 alone, so they cannot keep a stalled transfer alive.
 `resource_receiver_retry_budget_resets_when_a_new_part_arrives` in
-`resource/tests_timeouts_cleanup.rs` pins the reset and the duplicate
-case, and the existing active-transfer test in `resource/tests_timeouts.rs`
-now expects a count of zero after the parts arrive.
+`resource/tests_timeouts_cleanup.rs` pins the reset on each new part.
+`resource_receiver_retry_budget_ignores_duplicate_and_out_of_window_parts`
+in the same file pins that a duplicate of an accepted in-window part and a
+hashmap part past the receive window leave a raised count unchanged, and
+that the receiver still fails with `retry_limit_exhausted` after the
+remaining consecutive timeouts. The existing active-transfer test in
+`resource/tests_timeouts.rs` now expects a count of zero after the parts
+arrive.
 
-Fork commits `29d44830`, `9e958866`, `cdfbff0c` and `64a37b25`: U2,
-interop harness hardening. Interop test tooling only, no library change.
+Fork commits `29d44830`, `9e958866`, `cdfbff0c`, `64a37b25` and
+`2d4e74de`: U2, interop harness hardening. Interop test tooling only, no
+library change. The pinned Reticulum-Go v1.0.1 (`48f15178`) wedged in
+nightly runs 48706079716 and 47603039799: its 5 s maintenance ticker
+logged its last tick at 03:37:09.238, and `SendPacket` logged "Sending
+packet" at 09.585 with no "Interface sending bytes" after it, while holding
+the transport lock (upstream pkg/transport/transport.go lines 363 and
+2513). Reporting that wedge upstream is a follow-up. The harness
+WebSocket frame-read desync fixed here is a real but separate bug.
 The first reads each Reticulum-Go WebSocket control frame atomically in
 `tools/scripts/independent_interop_reticulum_go.py`: a socket timeout
 between the frame header and its payload consumes nothing, where it used
@@ -80,7 +94,8 @@ to drop the header and desync the event stream. When a scenario in a
 Reticulum-Go topology fails, the Go peer runs under `GOTRACEBACK=all` and
 gets SIGQUIT before teardown (`ManagedProcess.dump_stacks` in
 `tools/scripts/independent_interop_support.py`), so its goroutine stacks
-land in the peer log. The LXMF-rs probe's `RUST_LOG` reads
+land in the peer log and the next wedge leaves a goroutine dump. The
+LXMF-rs probe's `RUST_LOG` reads
 `LXMF_INTEROP_PROBE_RUST_LOG` and defaults to `info` with per-packet
 `rns_transport::iface::tcp_client` debug. The second bumps the rns-rs peer
 in `tools/interop/independent-implementations.toml` and the
@@ -107,6 +122,10 @@ gravity endpoint fail to bind the TCP server port a low-gravity
 transport's control already held, and an rns-rs chaos control port
 collide with the LXMF-rs control, which then answered the `health` probe
 with an unknown-method error.
+The fifth also sends that SIGQUIT when an exception propagates out of a
+Reticulum-Go session, at most once per session, through `GoStackDump` in
+`tools/scripts/independent_interop_reticulum_go.py`, which both session
+context managers share.
 
 Fork commit `fa91b345`: U3, ledger pin. The full-hash ledger pin in
 `crates/apps/reticulumd/tests/fork_publish_contract_parts/ledger_contract.rs`

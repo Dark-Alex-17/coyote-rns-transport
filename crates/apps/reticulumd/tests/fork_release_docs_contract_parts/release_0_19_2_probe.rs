@@ -7,18 +7,19 @@
 // seventeen release-docs parts the restated include-set bullet lists, the
 // interop tooling bullet reading the ledger pin in the past tense, the
 // README patch list opening on the 0.19.2 block above the 0.19.1 and 0.19.0
-// blocks, and the usage pins a consumer reads cold: the README block's
-// consumer note, the patch-set ledger opening on this release with the
-// id-less release patch in its legend and this file rowed under it, the
-// cut commit cited in that legend and in the release paragraph header, the
-// publish contract's two hand pins reading the release version, and the
-// release artefacts ASCII with no plan or task id. One more reads the ledger
-// against the history it ships with: the 0.19.2 section cites exactly the
-// commits of the release's own range, with the id-less release patch citing
-// no ledger-only commit. The pins over the current tree, which the next
-// release cut demotes, are the first-release-heading test, the
-// ledger-opening assertion of the patch-set test, the README opening and
-// `[dependencies]` snippet pins of the patch-list test, the crate-manifest
+// blocks with its Python-in-the-loop bullet, and the usage pins a consumer
+// reads cold: the README block's consumer note, the patch-set ledger
+// opening on this release with the id-less release patch in its legend and
+// this file rowed under it, the cut commit cited in that legend and in the
+// release paragraph header, the publish contract's two hand pins reading the
+// release version, and the release artefacts ASCII with no plan or task id.
+// One more reads the ledger against the history it ships with: the 0.19.2
+// section cites exactly the commits of the release's own range, with the
+// id-less release patch citing no ledger-only commit. The pins over the
+// current tree, which the next release cut demotes, are the
+// first-release-heading test, the ledger-opening assertion of the patch-set
+// test, the README opening and `[dependencies]` snippet pins of the
+// patch-list test, the crate-manifest
 // version and exact publish-contract pin lines of the hand-pins test, and
 // the range test, whose range runs from the previous tag to the release tag
 // once that is reachable and to HEAD before; the rest hold facts about the
@@ -61,7 +62,8 @@ fn release_0_19_2_subsections_run_changed_fixed() {
 
 /// `### Fixed` of 0.19.2 is one bullet: the Resource receiver resets its
 /// retry count on a new part, citing the Python lines that restore the
-/// budget, the receiver file and the test file that pins it.
+/// budget, the receiver file, the test file that pins it and the
+/// Python-in-the-loop proof.
 #[test]
 fn release_0_19_2_fixed_names_the_receiver_retry_budget() {
     let changelog = read_repo_file("crates/libs/rns-transport/CHANGELOG.md");
@@ -79,6 +81,7 @@ fn release_0_19_2_fixed_names_the_receiver_retry_budget() {
         "`RNS/Resource.py:847-852`",
         "Duplicate and out-of-window parts leave the count alone",
         "`resource/tests_timeouts_cleanup.rs`",
+        "`python_rns_1_6_interop_parts/resource_retry_budget.rs`",
     ] {
         assert!(bullet.contains(needle), "the 0.19.2 `### Fixed` bullet should say {needle:?}");
     }
@@ -187,9 +190,10 @@ fn readme_0_19_2_block(readme: &str) -> &str {
 
 /// The README patch list opens with the 0.19.2 block and runs 0.19.2, then
 /// 0.19.1, then 0.19.0; the block names the receiver retry budget with its
-/// Python cite and pinning test, and its last bullet is the consumer note,
-/// which pins the release and says there is nothing to opt into; the
-/// dependency snippet pins the release and no 0.19.1 snippet survives.
+/// Python cite, pinning test and Python-in-the-loop proof, and its last
+/// bullet is the consumer note, which pins the release and says there is
+/// nothing to opt into; the dependency snippet pins the release and no
+/// 0.19.1 snippet survives.
 #[test]
 fn release_0_19_2_readme_patch_list_opens_on_the_block_and_its_consumer_note() {
     let readme = read_repo_file("crates/libs/rns-transport/README.md");
@@ -226,6 +230,7 @@ fn release_0_19_2_readme_patch_list_opens_on_the_block_and_its_consumer_note() {
         "`RNS/Resource.py:847-852`",
         "`resource/receiver.rs`",
         "`resource/tests_timeouts_cleanup.rs`",
+        "`python_rns_1_6_interop_parts/resource_retry_budget.rs`",
     ] {
         assert!(body.contains(needle), "the README 0.19.2 block should say {needle:?}");
     }

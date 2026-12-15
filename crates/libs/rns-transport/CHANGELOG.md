@@ -25,8 +25,10 @@ Removed) bullet of its own, marked as such.
   rns-rs-originated Resources through a `send_resource` command, past
   rns-ctl's 4 MiB HTTP body cap. The gate now requires the rns-rs Channel
   exchange, the LXMF-rs to rns-rs path request and the bidirectional Link
-  teardown to pass. The changes live in the reticulum_go, rns_rs, support
-  and gate interop modules under `tools/scripts` and in
+  teardown to pass. The harness never issues the same loopback port to two
+  roles of one run, where a reused port left an rns-rs node unable to bind
+  its listener or its control port. The changes live in the reticulum_go,
+  rns_rs, support and gate interop modules under `tools/scripts` and in
   `tools/interop/adapters/rns-rs-control`. The full-hash ledger pin in
   `fork_publish_contract_parts/ledger_contract.rs` admits the reopened
   `## Unreleased` section of `docs/fork/PATCHSET.md`.

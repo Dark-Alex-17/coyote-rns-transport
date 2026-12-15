@@ -32,8 +32,8 @@ Every file changed since the `0.19.1` release and the patch each change
 belongs to. Patch ids: U1 is receiver retry budget, U2 is interop harness
 hardening, U3 is ledger pin. The `receiver retry budget` patch is fork
 commit `5133bf22`. The `interop harness hardening` patch is fork commits
-`29d44830`, `9e958866` and `cdfbff0c`. The `ledger pin` patch is fork
-commit `fa91b345`.
+`29d44830`, `9e958866`, `cdfbff0c` and `64a37b25`. The `ledger pin` patch
+is fork commit `fa91b345`.
 
 | File | Patch |
 | --- | --- |
@@ -71,9 +71,9 @@ alone, so they cannot keep a stalled transfer alive.
 case, and the existing active-transfer test in `resource/tests_timeouts.rs`
 now expects a count of zero after the parts arrive.
 
-Fork commits `29d44830`, `9e958866` and `cdfbff0c`: U2, interop harness
-hardening. Interop test tooling only, no library change. The first reads
-each Reticulum-Go WebSocket control frame atomically in
+Fork commits `29d44830`, `9e958866`, `cdfbff0c` and `64a37b25`: U2,
+interop harness hardening. Interop test tooling only, no library change.
+The first reads each Reticulum-Go WebSocket control frame atomically in
 `tools/scripts/independent_interop_reticulum_go.py`: a socket timeout
 between the frame header and its payload consumes nothing, where it used
 to drop the header and desync the event stream. When a scenario in a
@@ -98,6 +98,15 @@ update in `tools/scripts/independent_interop_gate.py`: with
 `rns-net-v0.14.0` the bidirectional Channel exchange and proof, the
 LXMF-rs to rns-rs path request and the bidirectional Link teardown they
 unblock are required passes instead of allowed peer divergences.
+The fourth makes `free_port()` in
+`tools/scripts/independent_interop_support.py` remember every port it has
+issued in the run and never hand one out twice. It closes its probe
+socket before returning, so the OS could offer the same port again, and
+two roles of one topology could get it: nightly runs saw an rns-rs
+gravity endpoint fail to bind the TCP server port a low-gravity
+transport's control already held, and an rns-rs chaos control port
+collide with the LXMF-rs control, which then answered the `health` probe
+with an unknown-method error.
 
 Fork commit `fa91b345`: U3, ledger pin. The full-hash ledger pin in
 `crates/apps/reticulumd/tests/fork_publish_contract_parts/ledger_contract.rs`

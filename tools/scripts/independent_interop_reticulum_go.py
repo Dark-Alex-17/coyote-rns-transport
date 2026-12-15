@@ -34,6 +34,8 @@ from independent_interop_topology import (
 
 
 TOPOLOGY_RUST_GO_RUST = "LXMF-rs — Reticulum-Go — LXMF-rs"
+GO_PEER_ENV = {"GOTRACEBACK": "all"}
+PROBE_RUST_LOG_DEFAULT = "info,rns_transport::iface::tcp_client=debug"
 
 
 class FastBufferedSocket:
@@ -55,14 +57,35 @@ class FastBufferedSocket:
             del self._buffer[: self._offset]
             self._offset = 0
 
-    def read_exact(self, size: int) -> bytes:
+    def _ensure(self, size: int) -> None:
         while len(self._buffer) - self._offset < size:
             self._fill()
+
+    def read_exact(self, size: int) -> bytes:
+        self._ensure(size)
         end = self._offset + size
         data = bytes(self._buffer[self._offset : end])
         self._offset = end
         self._compact()
         return data
+
+    def read_frame(self) -> tuple[int, bytes]:
+        """Read one unmasked server frame, consuming nothing if recv times out part way."""
+        self._ensure(2)
+        start = self._offset
+        length = self._buffer[start + 1] & 0x7F
+        header_size = 2
+        if length == 126:
+            header_size = 4
+        elif length == 127:
+            header_size = 10
+        if header_size > 2:
+            self._ensure(header_size)
+            length = int.from_bytes(self._buffer[start + 2 : start + header_size], "big")
+        self._ensure(header_size + length)
+        opcode = self._buffer[start] & 0x0F
+        self._offset = start + header_size
+        return opcode, self.read_exact(length)
 
     def read_until(self, delimiter: bytes) -> bytes:
         while True:
@@ -109,7 +132,7 @@ class ReticulumGoControl:
     def _read_events(self) -> None:
         while not self._stop.is_set():
             try:
-                opcode, payload = self._module.ws_recv(self.buffered)
+                opcode, payload = self.buffered.read_frame()
             except socket.timeout:
                 continue
             except (ConnectionError, OSError):
@@ -228,9 +251,30 @@ def write_go_transport_config(
     )
 
 
+class GoStackDump:
+    """SIGQUIT a Go peer once if its session recorded a FAIL row or raised."""
+
+    def __init__(self, evidence: Evidence) -> None:
+        self._evidence = evidence
+        self._first_scenario = len(evidence.scenarios)
+        self._dumped = False
+        self.peer: ManagedProcess | None = None
+
+    def dump_if_failed(self, raised: bool) -> None:
+        if self._dumped or self.peer is None:
+            return
+        if raised or self._evidence.failed_since(self._first_scenario):
+            self._dumped = True
+            self.peer.dump_stacks()
+
+
 @contextmanager
 def two_node_session(
-    root: Path, repository_root: Path, peer_root: Path, peer_binary: Path
+    root: Path,
+    repository_root: Path,
+    peer_root: Path,
+    peer_binary: Path,
+    evidence: Evidence,
 ) -> Iterator[tuple[RustProbe, ReticulumGoControl, str, str]]:
     rust_port = free_port()
     rust_control_port = free_port()
@@ -241,6 +285,7 @@ def two_node_session(
     logs = root / "logs"
     processes: list[ManagedProcess] = []
     control: ReticulumGoControl | None = None
+    stacks = GoStackDump(evidence)
     try:
         processes.append(
             ManagedProcess(
@@ -258,19 +303,23 @@ def two_node_session(
                 ],
                 repository_root,
                 logs / "reticulum-go-lxmf-rs.log",
-                {"RUST_LOG": "info"},
+                {
+                    "RUST_LOG": os.environ.get(
+                        "LXMF_INTEROP_PROBE_RUST_LOG", PROBE_RUST_LOG_DEFAULT
+                    )
+                },
             )
         )
         rust = RustProbe(rust_control_port)
         rust_status = wait_until("LXMF-rs control", lambda: rust.call("status"), timeout=15)
-        processes.append(
-            ManagedProcess(
-                "Reticulum-Go peer",
-                [str(peer_binary), "daemon", "--config", str(config)],
-                peer_root,
-                logs / "reticulum-go-peer.log",
-            )
+        stacks.peer = ManagedProcess(
+            "Reticulum-Go peer",
+            [str(peer_binary), "daemon", "--config", str(config)],
+            peer_root,
+            logs / "reticulum-go-peer.log",
+            GO_PEER_ENV,
         )
+        processes.append(stacks.peer)
         wait_until(
             "Reticulum-Go control API",
             lambda: _go_health(peer_root, go_control_port, token),
@@ -279,7 +328,11 @@ def two_node_session(
         control = ReticulumGoControl(peer_root, go_control_port, token)
         go_destination = control.register_destination()
         yield rust, control, rust_status["destination_hash"], go_destination
+    except BaseException:
+        stacks.dump_if_failed(raised=True)
+        raise
     finally:
+        stacks.dump_if_failed(raised=False)
         if control is not None:
             control.close()
         try:
@@ -311,7 +364,7 @@ def run_two_node(
     evidence: Evidence,
     level: str,
 ) -> None:
-    with two_node_session(root, repository_root, peer_root, peer_binary) as (
+    with two_node_session(root, repository_root, peer_root, peer_binary, evidence) as (
         rust,
         go,
         rust_destination,
@@ -430,7 +483,7 @@ def run_multi_hop(
 ) -> None:
     del level
     with rust_go_rust_topology(
-        root, repository_root, peer_root, peer_binary
+        root, repository_root, peer_root, peer_binary, evidence
     ) as (endpoint_a, endpoint_c, destination_a, destination_c):
         evidence.run(
             "multi-hop announce propagation, path expiry and rediscovery",
@@ -530,6 +583,7 @@ def rust_go_rust_topology(
     repository_root: Path,
     peer_root: Path,
     peer_binary: Path,
+    evidence: Evidence,
 ) -> Iterator[tuple[RustProbe, RustProbe, str, str]]:
     port_ab = free_port()
     port_bc = free_port()
@@ -542,6 +596,7 @@ def rust_go_rust_topology(
     logs = root / "logs"
     processes: list[ManagedProcess] = []
     control: ReticulumGoControl | None = None
+    stacks = GoStackDump(evidence)
     try:
         for label, name, seed, control_port, listen_port, log_name in (
             (
@@ -592,14 +647,14 @@ def rust_go_rust_topology(
             lambda: endpoint_c.call("status"),
             timeout=15,
         )
-        processes.append(
-            ManagedProcess(
-                "Reticulum-Go transport B",
-                [str(peer_binary), "daemon", "--config", str(config)],
-                peer_root,
-                logs / "multi-hop-reticulum-go-transport-b.log",
-            )
+        stacks.peer = ManagedProcess(
+            "Reticulum-Go transport B",
+            [str(peer_binary), "daemon", "--config", str(config)],
+            peer_root,
+            logs / "multi-hop-reticulum-go-transport-b.log",
+            GO_PEER_ENV,
         )
+        processes.append(stacks.peer)
         wait_until(
             "Reticulum-Go transport control API",
             lambda: _go_health(peer_root, go_control_port, token),
@@ -617,7 +672,11 @@ def rust_go_rust_topology(
             status_a["destination_hash"],
             status_c["destination_hash"],
         )
+    except BaseException:
+        stacks.dump_if_failed(raised=True)
+        raise
     finally:
+        stacks.dump_if_failed(raised=False)
         if control is not None:
             control.close()
         for control_port in (control_a, control_c):

@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 import platform
+import signal
 import socket
 import subprocess
 import time
@@ -17,10 +18,19 @@ from pathlib import Path
 from typing import Any, Callable
 
 
+_ISSUED_PORTS: set[int] = set()
+
+
 def free_port() -> int:
-    with socket.socket() as listener:
-        listener.bind(("127.0.0.1", 0))
-        return int(listener.getsockname()[1])
+    # The probe socket closes before the caller's process binds, so the OS may
+    # hand the same port out again; one topology must never get it twice.
+    while True:
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            port = int(listener.getsockname()[1])
+        if port not in _ISSUED_PORTS:
+            _ISSUED_PORTS.add(port)
+            return port
 
 
 def b64(data: bytes) -> str:
@@ -95,6 +105,16 @@ class ManagedProcess:
             raise RuntimeError(
                 f"{self.name} exited with {returncode}; see {self.log_path}"
             )
+
+    def dump_stacks(self, timeout: float = 2.0) -> None:
+        """SIGQUIT the process so a Go runtime writes every goroutine stack to the log."""
+        if self.process.poll() is not None:
+            return
+        self.process.send_signal(signal.SIGQUIT)
+        try:
+            self.process.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            pass
 
     def stop(self) -> None:
         if self.process.poll() is None:
@@ -210,6 +230,9 @@ class Evidence:
         finally:
             record["runtime_seconds"] = round(time.monotonic() - started, 6)
             self.scenarios.append(record)
+
+    def failed_since(self, start: int) -> bool:
+        return any(row["status"] == "FAIL" for row in self.scenarios[start:])
 
     def record(
         self,

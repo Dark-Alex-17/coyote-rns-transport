@@ -199,6 +199,12 @@ impl ResourceReceiver {
             self.received_bytes = self.received_bytes.saturating_add(part.len() as u64);
             let now = Instant::now();
             self.last_progress = now;
+            // A new part restores the whole retry budget, as
+            // `Resource.receive_part` does (RNS/Resource.py:847-852), so only
+            // consecutive timeouts fail the transfer. Duplicate and
+            // out-of-window parts do not count: they do not advance
+            // `last_progress` either, and must not keep a stalled transfer alive.
+            self.retry_count = 0;
             // Measure RTT: if this fragment was in-flight, record how long it took.
             if let Some(sent_at) = self.in_flight_set.remove(&index) {
                 self.last_rtt_sample = Some(now.duration_since(sent_at));

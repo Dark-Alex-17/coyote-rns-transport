@@ -105,6 +105,37 @@ class IndependentInteropGateTests(unittest.TestCase):
             )
         )
 
+    def test_channel_path_request_and_teardown_must_pass(self) -> None:
+        for signature in (
+            ("two-node", "LXMF-rs -> rns-rs", "path request and establishment"),
+            ("two-node", "bidirectional", "Channel ordered exchange and proof"),
+            ("two-node", "bidirectional", "Link teardown"),
+        ):
+            with self.subTest(signature=signature):
+                rows = [item for item in required_rns_rows() if signature != (
+                    item["topology"], item["direction"], item["scenario"]
+                )]
+                rows.extend(row(item) for item in RNS_RS_REQUIRED_PRESENT)
+                topology, direction, scenario = signature
+                rows.append(
+                    {
+                        "topology": topology,
+                        "scenario": scenario,
+                        "direction": direction,
+                        "status": "FAIL",
+                        "classification": "peer_divergence",
+                        "failure_owner": "rns-rs",
+                        "normative_reference": "Python RNS 1.5.2 behaves differently",
+                    }
+                )
+                errors = validate(
+                    {"level": "pr", "peer": {"implementation": "rns-rs"}, "scenarios": rows}
+                )
+                self.assertTrue(any("unexpected rns-rs result" in error for error in errors))
+                self.assertTrue(
+                    any("required passing rns-rs scenario missing" in error for error in errors)
+                )
+
     def test_release_requires_expanded_resource_and_chaos_rows(self) -> None:
         errors = validate(
             {

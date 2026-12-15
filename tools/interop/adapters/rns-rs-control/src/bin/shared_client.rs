@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
+use futures::executor::block_on;
 use rns_core::transport::types::InterfaceId;
 use rns_core::types::{DestHash, IdentityHash, PacketHash, ProofStrategy};
 use rns_crypto::identity::Identity;
@@ -33,7 +34,7 @@ impl Callbacks for ClientCallbacks {
         let Ok(packet) = rns_core::packet::RawPacket::unpack(&data) else {
             return;
         };
-        let Ok(plaintext) = self.identity.decrypt(&packet.data) else {
+        let Ok(plaintext) = self.identity.decrypt(packet.data()) else {
             return;
         };
         self.state.lock().expect("shared client state").received.push(json!({
@@ -86,6 +87,7 @@ fn run() -> Result<(), String> {
                 instance_name: "independent-lxmf-rs".into(),
                 port: shared_port,
                 rpc_port: 0,
+                ..SharedClientConfig::default()
             },
             Box::new(ClientCallbacks {
                 state: state.clone(),
@@ -155,7 +157,7 @@ fn dispatch(
         }
         Some("announce") => {
             let app_data = decode(params, "app_data")?;
-            node.announce(destination, identity, Some(&app_data))
+            block_on(node.announce(destination, identity, Some(&app_data)))
                 .map_err(|_| "announce shared destination".to_string())?;
             Ok(json!({"announced": true}))
         }
@@ -180,8 +182,7 @@ fn dispatch(
                 .map_err(|_| "recall destination identity".to_string())?
                 .ok_or_else(|| "destination identity is not recalled".to_string())?;
             let outbound = Destination::single_out("interop", &["probe"], &recalled);
-            let packet_hash = node
-                .send_packet(&outbound, &decode(params, "data")?)
+            let packet_hash = block_on(node.send_packet(&outbound, &decode(params, "data")?))
                 .map_err(|_| "send shared client packet".to_string())?;
             Ok(
                 json!({"token": hex::encode(packet_hash.0), "packet_hash": hex::encode(packet_hash.0)}),

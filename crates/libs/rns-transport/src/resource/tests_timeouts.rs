@@ -12,8 +12,9 @@ fn resource_manager_defaults_match_reference_retry_budget() {
 /// mid-transfer once `retry_count >= retry_limit`, even though no actual
 /// timeout had occurred.
 ///
-/// The fix uses `mark_active_request()` (which does NOT increment `retry_count`)
-/// in `handle_resource_part_into`. Only timer-driven retries should count.
+/// Incoming parts now never increment `retry_count`: the follow-up request
+/// uses `mark_active_request()`. A newly accepted part also resets
+/// `retry_count` to 0, so only consecutive timer-driven retries count.
 #[test]
 fn resource_receiver_not_killed_by_timer_during_active_transfer() {
     let signer = PrivateIdentity::new_from_rand(OsRng);
@@ -76,8 +77,9 @@ fn resource_receiver_not_killed_by_timer_during_active_transfer() {
     // After the advertisement, retry_count should be 1.
     assert_eq!(manager.incoming[&resource_hash].retry_count, 1);
 
-    // Feed PARTS_TO_RECEIVE parts. After the fix retry_count stays at 1;
-    // before the fix it would reach 1 + PARTS_TO_RECEIVE = 18 >= 16.
+    // Feed PARTS_TO_RECEIVE parts. The first new part resets retry_count to 0
+    // and later ones leave it there; before the fix it would reach
+    // 1 + PARTS_TO_RECEIVE = 18, past the limit of 16.
     for part in parts.iter().take(PARTS_TO_RECEIVE) {
         let part_packet = resource_packet(PacketContext::Resource, part, *link.id());
         manager.handle_packet(&part_packet, &mut link);
@@ -91,8 +93,8 @@ fn resource_receiver_not_killed_by_timer_during_active_transfer() {
     // Because parts arrived just now, retry_due() returns false (last_progress
     // and last_request are fresh), so mark_request() is NOT called here.
     // The only check is `retry_count >= retry_limit`:
-    //   - After the fix:   retry_count = 1 < 16 → receiver kept  ✓
-    //   - Before the fix:  retry_count = 18 >= 16 → receiver killed ✗
+    //   - After the fix:   retry_count = 0, under 16, receiver kept
+    //   - Before the fix:  retry_count = 18, at least 16, receiver killed
     let timer_now = Instant::now();
     manager.retry_requests(timer_now);
     assert!(
@@ -100,10 +102,9 @@ fn resource_receiver_not_killed_by_timer_during_active_transfer() {
         "receiver must NOT be killed by retry_requests() during active transfer"
     );
 
-    // retry_count must be 1 (only the initial advertisement request counts).
     assert_eq!(
-        manager.incoming[&resource_hash].retry_count, 1,
-        "retry_count must not be incremented by incoming parts"
+        manager.incoming[&resource_hash].retry_count, 0,
+        "a newly accepted part resets retry_count"
     );
 }
 

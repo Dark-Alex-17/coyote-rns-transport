@@ -13,23 +13,18 @@ ScenarioSignature = tuple[str, str, str]
 
 
 RNS_RS_ALLOWED = {
-    ("path request and establishment", "LXMF-rs -> rns-rs", "FAIL", "peer_divergence"),
-    ("Channel ordered exchange and proof", "bidirectional", "FAIL", "peer_divergence"),
     ("Link establishment proof RTT", "LXMF-rs -> rns-rs", "FAIL", "peer_divergence"),
-    ("Link teardown", "rns-rs -> LXMF-rs", "BLOCKED", "dependency_failed"),
     ("Link teardown", "LXMF-rs -> rns-rs", "BLOCKED", "dependency_failed"),
 }
 
 RNS_RS_REQUIRED_PRESENT: set[ScenarioSignature] = {
-    ("two-node", "LXMF-rs -> rns-rs", "path request and establishment"),
-    ("two-node", "bidirectional", "Channel ordered exchange and proof"),
     ("two-node", "LXMF-rs -> rns-rs", "Link establishment proof RTT"),
-    ("two-node", "rns-rs -> LXMF-rs", "Link teardown"),
     ("two-node", "LXMF-rs -> rns-rs", "Link teardown"),
 }
 
 RNS_RS_REQUIRED_PR_PASS: set[ScenarioSignature] = {
     ("two-node", "bidirectional", "path unknown"),
+    ("two-node", "LXMF-rs -> rns-rs", "path request and establishment"),
     ("two-node", "rns-rs -> LXMF-rs", "path request and establishment"),
     ("two-node", "bidirectional", "announce identity signature and app-data"),
     ("two-node", "bidirectional", "cached path"),
@@ -46,6 +41,8 @@ RNS_RS_REQUIRED_PR_PASS: set[ScenarioSignature] = {
     ("two-node", "LXMF-rs -> rns-rs", "Resource small"),
     ("two-node", "rns-rs -> LXMF-rs", "Resource 1 MiB"),
     ("two-node", "LXMF-rs -> rns-rs", "Resource 1 MiB"),
+    ("two-node", "bidirectional", "Channel ordered exchange and proof"),
+    ("two-node", "bidirectional", "Link teardown"),
     ("LXMF-rs — LXMF-rs — rns-rs", "bidirectional", "multi-hop announce propagation and path establishment"),
     ("LXMF-rs — LXMF-rs — rns-rs", "rns-rs -> LXMF-rs", "multi-hop encrypted packet and delivery proof"),
     ("LXMF-rs — LXMF-rs — rns-rs", "LXMF-rs -> rns-rs", "multi-hop encrypted packet"),

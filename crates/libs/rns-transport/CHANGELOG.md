@@ -8,6 +8,43 @@ no library behaviour (a test-only change such as a fixture hardening or a
 test hygiene pass, release tooling, CI) is a Changed (or, for a deleted file,
 Removed) bullet of its own, marked as such.
 
+## Unreleased
+
+### Changed
+
+- Interop test tooling only, no library change: the independent interop
+  harness reads each Reticulum-Go WebSocket control frame atomically, so a
+  socket timeout between the frame header and its payload no longer desyncs
+  the event stream; a Reticulum-Go peer runs under `GOTRACEBACK=all` and
+  gets SIGQUIT before teardown when one of its scenarios fails or its
+  session raises, so its goroutine stacks land in the peer log; and the
+  LXMF-rs probe log level
+  reads `LXMF_INTEROP_PROBE_RUST_LOG`, defaulting to per-packet
+  `tcp_client` debug. The rns-rs peer moves to `rns-net-v0.14.0`, which
+  compresses an outgoing Resource off its driver loop instead of stalling
+  keepalives past the Link stale timer, and its control adapter sends
+  rns-rs-originated Resources through a `send_resource` command, past
+  rns-ctl's 4 MiB HTTP body cap. The gate now requires the rns-rs Channel
+  exchange, the LXMF-rs to rns-rs path request and the bidirectional Link
+  teardown to pass. The harness never issues the same loopback port to two
+  roles of one run, where a reused port left an rns-rs node unable to bind
+  its listener or its control port. The changes live in the reticulum_go,
+  rns_rs, support and gate interop modules under `tools/scripts` and in
+  `tools/interop/adapters/rns-rs-control`. The full-hash ledger pin in
+  `fork_publish_contract_parts/ledger_contract.rs` admits the reopened
+  `## Unreleased` section of `docs/fork/PATCHSET.md`.
+
+### Fixed
+
+- The Resource receiver resets its retry count when a new part arrives
+  (`resource/receiver.rs`), as `Resource.receive_part` restores the whole
+  retry budget (`RNS/Resource.py:847-852`), so only consecutive timeouts
+  fail an inbound transfer instead of every timeout over its life.
+  Duplicate and out-of-window parts leave the count alone. Pinned by
+  `resource_receiver_retry_budget_resets_when_a_new_part_arrives`
+  and `resource_receiver_retry_budget_ignores_duplicate_and_out_of_window_parts`
+  in `resource/tests_timeouts_cleanup.rs`.
+
 ## 0.19.1 - 2026-12-12
 
 ### Added

@@ -13,14 +13,13 @@
 // release paragraph header, and the release artefacts ASCII with no plan
 // or task id. One more reads the ledger against the history it ships with:
 // the 0.19.1 section cites exactly the commits of the release's own range,
-// which closes at the `coyote-rns-transport-v0.19.1` tag once that is
-// reachable, with the id-less release patch citing no ledger-only commit.
-// The first release heading, the ledger opening, the README opening and
-// dependency snippet and the publish contract's hand pins with the manifest
-// version belong to the 0.19.2 probe; every ledger test here slices the
-// 0.19.1 section by its heading. `first_release_heading` and
-// `patchset_opening_section` are shared with the 0.18.3 probe, and the git
-// and hash helpers with the 0.18.5 probe.
+// which closes at the `coyote-rns-transport-v0.19.1` tag, with the id-less
+// release patch citing no ledger-only commit. The first release heading, the
+// ledger opening, the README opening and dependency snippet and the publish
+// contract's hand pins with the manifest version belong to the 0.19.2 probe;
+// every ledger test here slices the 0.19.1 section by its heading.
+// `first_release_heading` and `patchset_opening_section` are shared with the
+// 0.18.3 probe, and the git and hash helpers with the 0.18.5 probe.
 
 /// The 0.19.1 heading carries the day the release was cut.
 #[test]
@@ -292,13 +291,12 @@ fn release_0_19_1_artefacts_are_ascii_and_carry_no_plan_ids() {
 
 /// The 0.19.1 patch-set section cites exactly the commits of its range:
 /// every short hash in its legend, patch headers and narratives is a commit
-/// reachable from the `coyote-rns-transport-v0.19.1` tag when that is
-/// reachable from HEAD, else from HEAD, and not from the
+/// reachable from the `coyote-rns-transport-v0.19.1` tag and not from the
 /// `coyote-rns-transport-v0.19.0` tag; every commit in that range that
 /// touched a file other than the two ledgers (`CHANGELOG.md`,
 /// `PATCHSET.md`) is cited at least once, and the id-less `release 0.19.1`
 /// patch cites no ledger-only commit. Skips, in so many words, on a
-/// checkout without the previous tag.
+/// checkout without either tag.
 #[test]
 fn release_0_19_1_ledger_cites_exactly_the_commits_of_its_range() {
     let previous = "coyote-rns-transport-v0.19.0";
@@ -307,10 +305,13 @@ fn release_0_19_1_ledger_cites_exactly_the_commits_of_its_range() {
         eprintln!("skipping: tag {previous} is not reachable from HEAD in this checkout");
         return;
     }
-    // Once the release tag is reachable the range closes on it: later
-    // commits belong to the next section. Before the tag exists the tree is
-    // the release in progress and HEAD closes the range.
-    let head = if is_ancestor_of(release, "HEAD") == Some(true) { release } else { "HEAD" };
+    // HEAD carries later releases' commits, which this section does not
+    // cite, so only the release tag can close the range.
+    if is_ancestor_of(release, "HEAD") != Some(true) {
+        eprintln!("skipping: tag {release} is not reachable from HEAD in this checkout");
+        return;
+    }
+    let head = release;
     let ledger = read_repo_file("docs/fork/PATCHSET.md");
     let section = patchset_0_19_1_section(&ledger);
     let hashes = cited_short_hashes(section);

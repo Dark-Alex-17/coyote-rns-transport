@@ -137,6 +137,7 @@ fn dispatch(
         Some("send_prepared_resource") => {
             send_prepared_resource(request.get("params").unwrap_or(&Value::Null), node, prepared)
         }
+        Some("send_resource") => send_resource(request.get("params").unwrap_or(&Value::Null), node),
         Some("clear_resource_events") => clear_resource_events(state),
         Some("received_resource_digest") => {
             received_resource_digest(request.get("params").unwrap_or(&Value::Null), state)
@@ -238,6 +239,21 @@ fn send_prepared_resource(
     node.send_resource(link_id, payload, None)
         .map_err(|_| "rns-rs prepared Resource dispatch failed".to_string())?;
     Ok(json!({"dispatched": true, "key": key}))
+}
+
+// rns-ctl's HTTP API caps request bodies at 4 MiB; this control line carries larger payloads.
+fn send_resource(params: &Value, node: &NodeHandle) -> Result<Value, String> {
+    let link_id = decode_array::<16>(params, "link_id")?;
+    let data = params
+        .get("data")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "request missing data".to_string())
+        .and_then(|value| BASE64.decode(value).map_err(|error| format!("invalid data: {error}")))?;
+    let guard = node.lock().map_err(|_| "rns-rs node lock poisoned".to_string())?;
+    let node = guard.as_ref().ok_or_else(|| "rns-rs node unavailable".to_string())?;
+    node.send_resource(link_id, data, None)
+        .map_err(|_| "rns-rs Resource dispatch failed".to_string())?;
+    Ok(json!({"dispatched": true}))
 }
 
 fn clear_resource_events(state: &rns_ctl::state::SharedState) -> Result<Value, String> {

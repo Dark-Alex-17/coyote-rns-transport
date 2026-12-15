@@ -12,10 +12,11 @@ path = "src/bin/shared_client.rs"
 
 [dependencies]
 base64 = "0.22"
+futures = { version = "0.3", default-features = false, features = ["std", "executor"] }
 hex = "0.4"
-rns-ctl = { git = "https://github.com/lelloman/rns-rs.git", rev = "6c6d79b83516feff271d15c97d39dd1de7798afe" }
-rns-core = { git = "https://github.com/lelloman/rns-rs.git", rev = "6c6d79b83516feff271d15c97d39dd1de7798afe" }
-rns-crypto = { git = "https://github.com/lelloman/rns-rs.git", rev = "6c6d79b83516feff271d15c97d39dd1de7798afe" }
-rns-net = { git = "https://github.com/lelloman/rns-rs.git", rev = "6c6d79b83516feff271d15c97d39dd1de7798afe" }
+rns-ctl = { git = "https://github.com/lelloman/rns-rs.git", rev = "c0b64ee786091efe446e1aefffb6f4d6022f9d6d" }
+rns-core = { git = "https://github.com/lelloman/rns-rs.git", rev = "c0b64ee786091efe446e1aefffb6f4d6022f9d6d" }
+rns-crypto = { git = "https://github.com/lelloman/rns-rs.git", rev = "c0b64ee786091efe446e1aefffb6f4d6022f9d6d" }
+rns-net = { git = "https://github.com/lelloman/rns-rs.git", rev = "c0b64ee786091efe446e1aefffb6f4d6022f9d6d" }
 serde_json = "1"
 sha2 = "0.10"

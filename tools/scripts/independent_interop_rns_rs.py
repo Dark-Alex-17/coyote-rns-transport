@@ -33,6 +33,7 @@ def write_rns_rs_config(path: Path, rust_port: int) -> None:
         "[interfaces]\n"
         "  [[LXMF-rs]]\n"
         "    type = TCPClientInterface\n"
+        "    enabled = Yes\n"
         "    target_host = 127.0.0.1\n"
         f"    target_port = {rust_port}\n",
         encoding="utf-8",
@@ -149,7 +150,7 @@ def run_two_node(
             run_request_scenarios(evidence, rust, rns, rns_control, active_link)
             run_resource_lifecycle_scenarios(evidence, rust, rns, rns_control, active_link)
             link_usable = run_link_payload_scenarios(
-                evidence, rust, rns, active_link, level
+                evidence, rust, rns, rns_control, active_link, level
             )
             if link_usable:
                 close_bidirectional_link(evidence, rust, rns, active_link)
@@ -504,6 +505,7 @@ def run_link_payload_scenarios(
     evidence: Evidence,
     rust: RustProbe,
     rns: RnsRsNode,
+    rns_control: RnsRsControl,
     link_id: str,
     level: str,
 ) -> bool:
@@ -521,7 +523,9 @@ def run_link_payload_scenarios(
         evidence.run(
             f"Resource {label}",
             "rns-rs -> LXMF-rs",
-            lambda data=payload: resource_rns_to_rust(rust, rns, link_id, data),
+            lambda data=payload: resource_rns_control_to_rust(
+                rust, rns_control, link_id, data
+            ),
             expected_bytes=size,
             content_hash=digest,
         )
@@ -878,6 +882,18 @@ def resource_rns_to_rust(
 ) -> dict[str, Any]:
     rust.events(clear=True)
     rns.post("/api/resource", {"link_id": link_id, "data": b64(payload)})
+    return rns_resource_at_rust(rust, link_id, payload)
+
+
+def resource_rns_control_to_rust(
+    rust: RustProbe, rns_control: RnsRsControl, link_id: str, payload: bytes
+) -> dict[str, Any]:
+    rust.events(clear=True)
+    rns_control.call("send_resource", {"link_id": link_id, "data": b64(payload)})
+    return rns_resource_at_rust(rust, link_id, payload)
+
+
+def rns_resource_at_rust(rust: RustProbe, link_id: str, payload: bytes) -> dict[str, Any]:
     event = rust_event(
         rust,
         lambda item: item.get("type") == "resource"

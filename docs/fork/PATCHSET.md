@@ -36,7 +36,7 @@ commits `5133bf22`, `6f2ff067` and `f47885cc`. The `interop harness
 hardening` patch is fork commits `29d44830`, `9e958866`, `cdfbff0c`,
 `64a37b25` and `2d4e74de`. The `ledger pin` patch is fork commit
 `fa91b345`. The `Python-in-the-loop receiver retry budget interop` patch is
-fork commit `038c44e1`.
+fork commits `038c44e1` and `acca47b9`.
 The `release 0.19.2` patch carries no other id and is fork commits
 `8a8a3942`, `aaf4f08c`, `1306247b` and `7f696f13`.
 
@@ -154,7 +154,7 @@ listed `Unreleased` ahead of the released sections while this section was
 open; the release patch below drops that label. The 0.19.1 and 0.19.0
 range pins slice their sections by heading, so no probe changed.
 
-Fork commit `038c44e1`: U4, Python-in-the-loop receiver retry budget
+Fork commits `038c44e1` and `acca47b9`: U4, Python-in-the-loop receiver retry budget
 interop. The live peer
 `crates/apps/reticulumd/tests/support/python_rns16_peer.py` gains
 `--drop-part-requests`: it wraps `RNS.Resource.request`, which the link
@@ -169,8 +169,10 @@ retry is answered. `RustNode::new_with_config` in
 `python_rns_1_6_interop_parts/resource_retry_budget.rs`, run as
 `resource_retry_budget_resets_on_new_parts_local` from
 `python_rns_1_6_interop.rs`, holds the Rust receiver to three retries at a
-one-second interval, has the peer send 64 KiB while ignoring six requests,
-and requires the transfer to complete with the peer's hash and the peer to
+one-second interval, holds the link to a 500-byte MTU so the peer's
+Resource crosses as 64 parts of 464 bytes, has the peer ignore six part
+requests, and requires the peer's advert to map enough parts for every drop
+to land, the transfer to complete with the peer's hash and the peer to
 report all six drops. A budget spent over the life of the transfer would
 have failed it after two timeouts, since the request that accepts the
 advertisement counts as one retry. The test carries the hil-pr ignore

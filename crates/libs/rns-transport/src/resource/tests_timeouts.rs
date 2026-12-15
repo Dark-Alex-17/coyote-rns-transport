@@ -12,8 +12,9 @@ fn resource_manager_defaults_match_reference_retry_budget() {
 /// mid-transfer once `retry_count >= retry_limit`, even though no actual
 /// timeout had occurred.
 ///
-/// The fix uses `mark_active_request()` (which does NOT increment `retry_count`)
-/// in `handle_resource_part_into`. Only timer-driven retries should count.
+/// Incoming parts now never increment `retry_count`: the follow-up request
+/// uses `mark_active_request()`. A newly accepted part also resets
+/// `retry_count` to 0, so only consecutive timer-driven retries count.
 #[test]
 fn resource_receiver_not_killed_by_timer_during_active_transfer() {
     let signer = PrivateIdentity::new_from_rand(OsRng);
@@ -93,7 +94,7 @@ fn resource_receiver_not_killed_by_timer_during_active_transfer() {
     // and last_request are fresh), so mark_request() is NOT called here.
     // The only check is `retry_count >= retry_limit`:
     //   - After the fix:   retry_count = 0, under 16, receiver kept
-    //   - Before the fix:  retry_count = 18 >= 16 → receiver killed ✗
+    //   - Before the fix:  retry_count = 18, at least 16, receiver killed
     let timer_now = Instant::now();
     manager.retry_requests(timer_now);
     assert!(
@@ -103,7 +104,7 @@ fn resource_receiver_not_killed_by_timer_during_active_transfer() {
 
     assert_eq!(
         manager.incoming[&resource_hash].retry_count, 0,
-        "retry_count must not be incremented by incoming parts"
+        "a newly accepted part resets retry_count"
     );
 }
 

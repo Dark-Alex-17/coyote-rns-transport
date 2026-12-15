@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 import platform
+import signal
 import socket
 import subprocess
 import time
@@ -95,6 +96,16 @@ class ManagedProcess:
             raise RuntimeError(
                 f"{self.name} exited with {returncode}; see {self.log_path}"
             )
+
+    def dump_stacks(self, timeout: float = 2.0) -> None:
+        """SIGQUIT the process so a Go runtime writes every goroutine stack to the log."""
+        if self.process.poll() is not None:
+            return
+        self.process.send_signal(signal.SIGQUIT)
+        try:
+            self.process.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            pass
 
     def stop(self) -> None:
         if self.process.poll() is None:
@@ -210,6 +221,9 @@ class Evidence:
         finally:
             record["runtime_seconds"] = round(time.monotonic() - started, 6)
             self.scenarios.append(record)
+
+    def failed_since(self, start: int) -> bool:
+        return any(row["status"] == "FAIL" for row in self.scenarios[start:])
 
     def record(
         self,

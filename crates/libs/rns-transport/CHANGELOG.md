@@ -8,10 +8,55 @@ no library behaviour (a test-only change such as a fixture hardening or a
 test hygiene pass, release tooling, CI) is a Changed (or, for a deleted file,
 Removed) bullet of its own, marked as such.
 
-## Unreleased
+## 0.19.2 - 2026-12-15
 
 ### Changed
 
+- The crate version is `0.19.2`; the discovery announce carries it in the
+  `TRANSPORT_VERS` field (`discovery/announce.rs`), so peers observe the fork
+  patch release through discovery. The bump is a patch one under the README
+  policy, as `0.19.1` was: every change since `0.19.1` is a fix that
+  corrects default behaviour toward Python RNS (the Resource receiver's
+  retry budget under `### Fixed`) or interop test tooling, with no public
+  item added, removed or changed, so there is no `### Breaking` subsection
+  and nothing for a consumer to opt into. `cargo semver-checks` against
+  `v0.19.1` reports 0 findings, so the patch-level run the release check
+  makes has nothing to report, and the release check runs it as
+  `tools/scripts/semver-major-findings-check.sh
+  coyote-rns-transport-v0.19.1 0`. The release contracts are pinned by
+  `crates/apps/reticulumd/tests/fork_publish_contract.rs` and
+  `fork_release_docs_contract.rs`; its
+  `fork_release_docs_contract_parts/release_0_19_2_probe.rs` pins the
+  heading date and its place as the first release heading, the subsection
+  set `### Changed`, `### Fixed` of this release with no `### Breaking`,
+  the `### Fixed` item by its Python cite, the patch digit and the semver
+  sentence above, the README patch-list order with the 0.19.2 block on top,
+  the seventeen parts the include-set bullet names, and the usage pins a
+  consumer reads cold: the ledger's release patch with its commits, the
+  README consumer note, the publish contract's two hand pins reading
+  `0.19.2` and the release artefacts ASCII with no plan ids; one more pin
+  holds the ledger's 0.19.2 section to exactly the commits of its range,
+  with the release patch citing no ledger-only commit.
+- Release docs contract, test-only: `fork_release_docs_contract.rs` includes
+  its tests from `fork_release_docs_contract_parts/`
+  (`crate_readme_sections.rs`, `readme_patch_list.rs`,
+  `release_0_17_0_probe.rs`, `release_0_17_0_probe2.rs`,
+  `release_0_17_0_probe3.rs`, `release_0_17_0_probe4.rs`,
+  `release_0_18_0_probe.rs`, `release_0_18_1_probe.rs`,
+  `release_0_18_2_probe.rs`, `release_0_18_3_probe.rs`,
+  `release_0_18_4_probe.rs`, `release_0_18_5_probe.rs`,
+  `release_0_19_0_probe.rs`, `release_0_19_1_probe.rs`,
+  `release_0_19_2_probe.rs`, `release_notes_breaking.rs` and
+  `request_layer_api_docs.rs`); the 0.19.2 block that opens the README
+  patch list is pinned by `release_0_19_2_probe.rs`, and the 0.19.1 probe
+  keeps the 0.19.1 block as a demoted block above the 0.19.0 and 0.18.5
+  blocks, keeps its date pin and no longer claims the first release
+  heading, the ledger opening, the README dependency snippet or the
+  publish contract's hand pins, which `release_0_19_2_probe.rs` owns; its
+  range pin closes on the `coyote-rns-transport-v0.19.1` tag and skips
+  without it. The label pins in
+  `fork_publish_contract_parts/ledger_contract.rs` read `0.19.2` first,
+  with no `Unreleased` label, since a release tree carries no stub.
 - Interop test tooling only, no library change: the independent interop
   harness reads each Reticulum-Go WebSocket control frame atomically, so a
   socket timeout between the frame header and its payload no longer desyncs
@@ -31,8 +76,9 @@ Removed) bullet of its own, marked as such.
   its listener or its control port. The changes live in the reticulum_go,
   rns_rs, support and gate interop modules under `tools/scripts` and in
   `tools/interop/adapters/rns-rs-control`. The full-hash ledger pin in
-  `fork_publish_contract_parts/ledger_contract.rs` admits the reopened
-  `## Unreleased` section of `docs/fork/PATCHSET.md`.
+  `fork_publish_contract_parts/ledger_contract.rs` covered the reopened
+  `## Unreleased` section of `docs/fork/PATCHSET.md` while the 0.19.2 work
+  was in progress.
 
 ### Fixed
 

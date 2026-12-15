@@ -115,7 +115,7 @@ the fork. The licence is upstream's, see [Licence](#licence).
 
 ```toml
 [dependencies]
-coyote-rns-transport = "0.19.1"
+coyote-rns-transport = "0.19.2"
 ```
 
 ```rust
@@ -2567,8 +2567,21 @@ full `refs/tags/coyote-rns-transport-v<version>` ref, and
 
 `docs/fork/PATCHSET.md` is the single per-release ledger of every file changed
 since the previous release, with the commit that changed it and the upstream
-site; earlier sections carry the earlier patches. What `0.19.1` carries on top
-of `0.19.0`:
+site; earlier sections carry the earlier patches. What `0.19.2` carries on top
+of `0.19.1`:
+
+- The Resource receiver's retry budget: an inbound transfer resets its
+  retry count whenever a new part arrives, as `Resource.receive_part`
+  restores the whole budget (`RNS/Resource.py:847-852`), so only
+  consecutive timeouts fail it, not every timeout over its life
+  (`resource/receiver.rs`). Duplicate and out-of-window parts leave the
+  count alone. `resource/tests_timeouts_cleanup.rs` pins both.
+- For a consumer: pin `coyote-rns-transport = "0.19.2"`; there is nothing
+  to opt into. No public item changed, and a long inbound Resource over a
+  slow or lossy link that kept receiving parts no longer fails on timeouts
+  spread over its life.
+
+What `0.19.1` carries on top of `0.19.0`:
 
 - The request body as received: `InboundRequest::data_bytes()` returns the
   msgpack bytes of `unpacked_request[2]` (`RNS/Link.py:808`) exactly as

@@ -45,11 +45,11 @@ fn ledger_sections_under_full_hash_contract(ledger: &str) -> Vec<(String, &str)>
         .collect()
 }
 
-/// Pins which sections the gate admits at this tree: the reopened
-/// `Unreleased` section, the newest released section and the releases from
-/// 0.15.1 up, never 0.15.0 or 0.14.1. Extend the expected labels when a
-/// section is added or released. The `## Unreleased` stub leads the list and
-/// is dropped on a release tree.
+/// Pins which sections the gate admits at this tree: the newest released
+/// section and the releases from 0.15.1 up, never 0.15.0 or 0.14.1, with no
+/// `Unreleased` stub on a release tree. Extend the expected labels when a
+/// section is added or released. A `## Unreleased` stub, when present, leads
+/// the list and is dropped on a release tree.
 #[test]
 fn full_hash_contract_covers_the_newest_section_and_the_releases_from_0_15_1() {
     let ledger = read_repo_file("docs/fork/PATCHSET.md");
@@ -60,18 +60,8 @@ fn full_hash_contract_covers_the_newest_section_and_the_releases_from_0_15_1() {
     assert_eq!(
         labels,
         [
-            "Unreleased",
-            "0.19.1",
-            "0.19.0",
-            "0.18.5",
-            "0.18.4",
-            "0.18.3",
-            "0.18.2",
-            "0.18.1",
-            "0.18.0",
-            "0.17.0",
-            "0.16.0",
-            "0.15.1"
+            "0.19.2", "0.19.1", "0.19.0", "0.18.5", "0.18.4", "0.18.3", "0.18.2", "0.18.1",
+            "0.18.0", "0.17.0", "0.16.0", "0.15.1"
         ],
         "the full hash contract should cover the newest section and the releases from 0.15.1 \
          up; extend this pin when a section is added or released"
@@ -178,9 +168,9 @@ fn changelog_sections_under_bullet_cite_contract(changelog: &str) -> Vec<(String
 }
 
 /// Pins which released CHANGELOG sections the bullet-cite gate admits at this
-/// tree: 0.19.1, 0.19.0, 0.18.5, 0.18.4, 0.18.3, 0.18.2, 0.18.1, 0.18.0,
-/// 0.17.0, 0.16.0 and 0.15.1, nothing earlier. Extend the expected labels
-/// when a section is released.
+/// tree: 0.19.2, 0.19.1, 0.19.0, 0.18.5, 0.18.4, 0.18.3, 0.18.2, 0.18.1,
+/// 0.18.0, 0.17.0, 0.16.0 and 0.15.1, nothing earlier. Extend the expected
+/// labels when a section is released.
 #[test]
 fn bullet_cite_contract_covers_the_releases_from_0_15_1() {
     let changelog = read_repo_file("crates/libs/rns-transport/CHANGELOG.md");
@@ -191,8 +181,8 @@ fn bullet_cite_contract_covers_the_releases_from_0_15_1() {
     assert_eq!(
         labels,
         [
-            "0.19.1", "0.19.0", "0.18.5", "0.18.4", "0.18.3", "0.18.2", "0.18.1", "0.18.0",
-            "0.17.0", "0.16.0", "0.15.1"
+            "0.19.2", "0.19.1", "0.19.0", "0.18.5", "0.18.4", "0.18.3", "0.18.2", "0.18.1",
+            "0.18.0", "0.17.0", "0.16.0", "0.15.1"
         ],
         "the bullet cite contract should cover the released sections from 0.15.1 up; extend \
          this pin when a section is released"

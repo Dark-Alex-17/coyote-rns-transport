@@ -321,6 +321,10 @@ struct RustNode {
 
 impl RustNode {
     async fn new(label: &str) -> Self {
+        Self::new_with_config(label, |_| {}).await
+    }
+
+    async fn new_with_config(label: &str, configure: impl FnOnce(&mut TransportConfig)) -> Self {
         let identity = to_transport_private_identity(&PrivateIdentity::new_from_rand(OsRng));
         let mut config = TransportConfig::new(label, &identity, false);
         config.set_stamp_policy(
@@ -328,6 +332,7 @@ impl RustNode {
                 .with_destination_cost(ANNOUNCE_COST)
                 .expect("the interop announce cost is in range"),
         );
+        configure(&mut config);
         let transport = Transport::new(config);
         let announces = transport.recv_announces().await;
         let destination =
@@ -471,6 +476,7 @@ struct PeerOptions<'a> {
     dial: bool,
     send_resource_size: usize,
     request_path: &'a str,
+    drop_part_requests: usize,
 }
 
 // A second local client of rnsd running `support/python_rns16_peer.py`;
@@ -497,6 +503,7 @@ impl Peer {
             .args(["--rust-destination-hash", &rust.hex])
             .args(["--send-resource-size", &options.send_resource_size.to_string()])
             .args(["--request-path", options.request_path])
+            .args(["--drop-part-requests", &options.drop_part_requests.to_string()])
             .args(["--timeout", &PEER_TIMEOUT.as_secs().to_string()])
             .env("PYTHONPATH", &paths.reticulum_py_repo);
         if options.dial {

@@ -44,6 +44,7 @@ include!("python_rns_1_6_interop_parts/scenarios.rs");
 include!("python_rns_1_6_interop_parts/resources.rs");
 include!("python_rns_1_6_interop_parts/rate_table.rs");
 include!("python_rns_1_6_interop_parts/requests.rs");
+include!("python_rns_1_6_interop_parts/resource_retry_budget.rs");
 
 fn assert_pinned_checkout(repo: &Path) {
     let revision = Command::new("git")
@@ -124,4 +125,10 @@ fn rate_table_reports_blocked_until() {
 #[ignore = "requires RETICULUM_PY_REPO at the pinned Python Reticulum 1.6.2 checkout and LXMF_PYTHON_BIN; CI runs it in the verify.yml hil-pr step"]
 fn request_data_bytes_both_forms_local() {
     run_live(run_request_data_bytes_both_forms(Topology::LocalClient));
+}
+
+#[test]
+#[ignore = "requires RETICULUM_PY_REPO at the pinned Python Reticulum 1.6.2 checkout and LXMF_PYTHON_BIN; CI runs it in the verify.yml hil-pr step"]
+fn resource_retry_budget_resets_on_new_parts_local() {
+    run_live(run_resource_retry_budget_resets_on_new_parts(Topology::LocalClient));
 }

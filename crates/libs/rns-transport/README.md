@@ -2576,6 +2576,10 @@ of `0.19.1`:
   consecutive timeouts fail it, not every timeout over its life
   (`resource/receiver.rs`). Duplicate and out-of-window parts leave the
   count alone. `resource/tests_timeouts_cleanup.rs` pins both.
+- The Python-in-the-loop proof: `python_rns_1_6_interop_parts/resource_retry_budget.rs`
+  has a Python RNS 1.6.2 peer send a Resource through a pinned rnsd and
+  ignore six of the Rust receiver's part requests, never two in a row,
+  and the receiver, held to three retries, still completes the transfer.
 - For a consumer: pin `coyote-rns-transport = "0.19.2"`; there is nothing
   to opt into. No public item changed, and a long inbound Resource over a
   slow or lossy link that kept receiving parts no longer fails on timeouts

@@ -89,7 +89,13 @@ Removed) bullet of its own, marked as such.
   Duplicate and out-of-window parts leave the count alone. Pinned by
   `resource_receiver_retry_budget_resets_when_a_new_part_arrives`
   and `resource_receiver_retry_budget_ignores_duplicate_and_out_of_window_parts`
-  in `resource/tests_timeouts_cleanup.rs`.
+  in `resource/tests_timeouts_cleanup.rs`, and against a pinned Python RNS
+  1.6.2 rnsd by `python_rns_1_6_interop_parts/resource_retry_budget.rs` in
+  the reticulumd `python_rns_1_6_interop` binary (the peer
+  `support/python_rns16_peer.py`, given `--drop-part-requests`, ignores six
+  part requests of the 64 KiB Resource it sends, never two in a row, and
+  the Rust receiver, held to a budget of three retries, still completes
+  it).
 
 ## 0.19.1 - 2026-12-12
 

@@ -26,24 +26,45 @@ parity rows this file plus the crate README `## Known divergences from
 Python RNS` are the parity ledger; `docs/status/*` matrices are not updated
 per fork task.
 
-## Unreleased (upstream 0.14.0)
+## 0.19.2 (upstream 0.14.0)
 
 Every file changed since the `0.19.1` release and the patch each change
 belongs to. Patch ids: U1 is receiver retry budget, U2 is interop harness
-hardening, U3 is ledger pin. The `receiver retry budget` patch is fork
+hardening, U3 is ledger pin, U4 is Python-in-the-loop receiver retry budget
+interop. The `receiver retry budget` patch is fork
 commits `5133bf22`, `6f2ff067` and `f47885cc`. The `interop harness
 hardening` patch is fork commits `29d44830`, `9e958866`, `cdfbff0c`,
 `64a37b25` and `2d4e74de`. The `ledger pin` patch is fork commit
-`fa91b345`.
+`fa91b345`. The `Python-in-the-loop receiver retry budget interop` patch is
+fork commits `038c44e1` and `acca47b9`.
+The `release 0.19.2` patch carries no other id and is fork commits
+`8a8a3942`, `aaf4f08c`, `1306247b` and `7f696f13`.
 
 | File | Patch |
 | --- | --- |
-| `crates/apps/reticulumd/tests/fork_publish_contract_parts/ledger_contract.rs` | ledger pin |
-| `crates/libs/rns-transport/CHANGELOG.md` | receiver retry budget, interop harness hardening, ledger pin |
+| `Cargo.lock` | release 0.19.2 |
+| `Cargo.toml` | release 0.19.2 |
+| `crates/apps/reticulumd/Cargo.toml` | release 0.19.2 |
+| `crates/apps/reticulumd/tests/fork_publish_contract.rs` | release 0.19.2 |
+| `crates/apps/reticulumd/tests/fork_publish_contract_parts/ledger_contract.rs` | ledger pin, release 0.19.2 |
+| `crates/apps/reticulumd/tests/fork_release_docs_contract.rs` | release 0.19.2 |
+| `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/readme_patch_list.rs` | release 0.19.2 |
+| `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/release_0_19_1_probe.rs` | release 0.19.2 |
+| `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/release_0_19_2_probe.rs` | release 0.19.2 |
+| `crates/apps/reticulumd/tests/python_rns_1_6_interop.rs` | Python-in-the-loop receiver retry budget interop |
+| `crates/apps/reticulumd/tests/python_rns_1_6_interop_parts/harness.rs` | Python-in-the-loop receiver retry budget interop |
+| `crates/apps/reticulumd/tests/python_rns_1_6_interop_parts/resource_retry_budget.rs` | Python-in-the-loop receiver retry budget interop |
+| `crates/apps/reticulumd/tests/support/python_rns16_peer.py` | Python-in-the-loop receiver retry budget interop |
+| `crates/apps/rns-tools/Cargo.toml` | release 0.19.2 |
+| `crates/libs/rns-transport/CHANGELOG.md` | receiver retry budget, interop harness hardening, ledger pin, Python-in-the-loop receiver retry budget interop, release 0.19.2 |
+| `crates/libs/rns-transport/Cargo.toml` | release 0.19.2 |
+| `crates/libs/rns-transport/README.md` | Python-in-the-loop receiver retry budget interop, release 0.19.2 |
+| `crates/libs/rns-transport/fuzz/Cargo.lock` | release 0.19.2 |
 | `crates/libs/rns-transport/src/resource/receiver.rs` | receiver retry budget |
 | `crates/libs/rns-transport/src/resource/tests_timeouts.rs` | receiver retry budget |
 | `crates/libs/rns-transport/src/resource/tests_timeouts_cleanup.rs` | receiver retry budget |
-| `docs/fork/PATCHSET.md` | receiver retry budget, interop harness hardening, ledger pin |
+| `docs/fork/PATCHSET.md` | receiver retry budget, interop harness hardening, ledger pin, Python-in-the-loop receiver retry budget interop, release 0.19.2 |
+| `docs/getting-started.md` | release 0.19.2 |
 | `tools/interop/adapters/rns-rs-control/Cargo.lock` | interop harness hardening |
 | `tools/interop/adapters/rns-rs-control/Cargo.toml` | interop harness hardening |
 | `tools/interop/adapters/rns-rs-control/src/bin/shared_client.rs` | interop harness hardening |
@@ -80,7 +101,7 @@ arrive.
 
 Fork commits `29d44830`, `9e958866`, `cdfbff0c`, `64a37b25` and
 `2d4e74de`: U2, interop harness hardening. Interop test tooling only, no
-library change. The pinned Reticulum-Go v1.0.1 (`48f15178`) wedged in
+library change. The pinned Reticulum-Go v1.0.1 (upstream 48f15178) wedged in
 nightly runs 48706079716 and 47603039799: its 5 s maintenance ticker
 logged its last tick at 03:37:09.238, and `SendPacket` logged "Sending
 packet" at 09.585 with no "Interface sending bytes" after it, while holding
@@ -100,10 +121,10 @@ LXMF-rs probe's `RUST_LOG` reads
 `rns_transport::iface::tcp_client` debug. The second bumps the rns-rs peer
 in `tools/interop/independent-implementations.toml` and the
 `rns-rs-control` adapter from `rns-net-v0.7.0` to `rns-net-v0.14.0`
-(`c0b64ee7`). The old pin compressed an outgoing Resource inline on its
+(upstream c0b64ee7). The old pin compressed an outgoing Resource inline on its
 driver loop, so a 50 MiB payload stalled keepalives past the 10 s stale
-timer and the Link went stale; upstream fixed that in `9d08d9c2` and
-`8b9bcdbe`, which move the compression off the driver loop and probe
+timer and the Link went stale; upstream fixed that in 9d08d9c2 and
+8b9bcdbe, which move the compression off the driver loop and probe
 before marking a Link stale. The adapter follows the async `announce` and
 `send_packet` API, and an rns-rs-originated Resource now goes through a
 `send_resource` control command of the adapter
@@ -129,9 +150,72 @@ context managers share.
 
 Fork commit `fa91b345`: U3, ledger pin. The full-hash ledger pin in
 `crates/apps/reticulumd/tests/fork_publish_contract_parts/ledger_contract.rs`
-lists `Unreleased` ahead of the released sections. The 0.19.1 and 0.19.0
-range pins already close at their release tags and slice their sections
-by heading, so no probe changes.
+listed `Unreleased` ahead of the released sections while this section was
+open; the release patch below drops that label. The 0.19.1 and 0.19.0
+range pins slice their sections by heading, so no probe changed.
+
+Fork commits `038c44e1` and `acca47b9`: U4, Python-in-the-loop receiver retry budget
+interop. The live peer
+`crates/apps/reticulumd/tests/support/python_rns16_peer.py` gains
+`--drop-part-requests`: it wraps `RNS.Resource.request`, which the link
+hands every `RESOURCE_REQ` for an outgoing Resource
+(`RNS/Link.py:1218` at RNS 1.6.2), so that the Resource it sends ignores
+that many part requests, never two in a row and never one asking for more
+hashmap, and reports each as `part_request_dropped`. A dropped request
+stalls the round until the Rust receiver times out and retries, and the
+retry is answered. `RustNode::new_with_config` in
+`python_rns_1_6_interop_parts/harness.rs` lets a test adjust the
+`TransportConfig`, and `PeerOptions` passes the drop count. The new part
+`python_rns_1_6_interop_parts/resource_retry_budget.rs`, run as
+`resource_retry_budget_resets_on_new_parts_local` from
+`python_rns_1_6_interop.rs`, holds the Rust receiver to three retries at a
+one-second interval, holds the link to a 500-byte MTU so the peer's
+Resource crosses as 64 parts of 464 bytes, has the peer ignore six part
+requests, and requires the peer's advert to map enough parts for every drop
+to land, the transfer to complete with the peer's hash and the peer to
+report all six drops. A budget spent over the life of the transfer would
+have failed it after two timeouts, since the request that accepts the
+advertisement counts as one retry. The test carries the hil-pr ignore
+reason, so the `verify.yml` step that runs the binary's ignored tests runs
+it against the pinned checkout. The crate `CHANGELOG.md` `### Fixed`
+bullet and the README 0.19.2 block name the proof.
+
+Fork commits `8a8a3942`, `aaf4f08c`, `1306247b` and `7f696f13`: release
+0.19.2. The first bumps the crate version to 0.19.2 at every manifest and
+consumer-snippet site (`Cargo.toml`,
+`crates/libs/rns-transport/Cargo.toml`, `crates/apps/reticulumd/Cargo.toml`,
+`crates/apps/rns-tools/Cargo.toml`, the snippet in
+`crates/libs/rns-transport/README.md` and `docs/getting-started.md`) and in
+`Cargo.lock` and `crates/libs/rns-transport/fuzz/Cargo.lock`, where each
+lock changes only its version line, and retargets the two hand pins in
+`crates/apps/reticulumd/tests/fork_publish_contract.rs` to `0.19.2`; the
+root `VERSION` file stays. In the same commit it renames the crate
+`CHANGELOG.md` `## Unreleased` section to `## 0.19.2 - 2026-12-15`, with
+`### Changed` opening on the version bullet (0 semver findings against
+`v0.19.1`) and the restated include-set bullet naming seventeen parts, the
+interop tooling bullet reading the ledger pin in the past tense, and
+`### Fixed` keeping the receiver retry budget bullet; it adds the 0.19.2
+block to the `## Patch list` of the crate README, folded into the intro
+sentence with the 0.19.1 block left as a standalone paragraph. The
+full-hash label pin in `ledger_contract.rs` drops `Unreleased` and returns
+its doc to the release-tree wording, and both label pins read `0.19.2`
+first; the `release_0_19_1_probe.rs` date pin keeps only its `contains`
+check, its ledger pin slices the 0.19.1 section by heading, its patch-list
+pin keeps the 0.19.1 block's order and consumer note without the opening
+and dependency snippet pins, and its hand-pins test moves to the new
+`release_0_19_2_probe.rs`, included from `fork_release_docs_contract.rs`,
+which also holds this section to exactly the commits of
+`coyote-rns-transport-v0.19.1` up to the `coyote-rns-transport-v0.19.2`
+tag once that is reachable and `HEAD` before; `readme_patch_list.rs`
+names the three probes that pin the 0.19.2, 0.19.1 and 0.19.0 blocks.
+The second closes the range pin in `release_0_19_1_probe.rs` on the
+`coyote-rns-transport-v0.19.1` tag only, skipping in so many words until
+the tag is reachable, since `HEAD` now carries commits that section does
+not cite. The third has `release_0_19_2_probe.rs` read `8a8a3942` in the
+release legend and its paragraph header, as the 0.19.1 probe reads its
+cut commit. The fourth has the same probe require the `### Fixed` bullet
+and the README 0.19.2 block to name
+`python_rns_1_6_interop_parts/resource_retry_budget.rs`.
 The ledger commits that add and extend this section are omitted from the
 patch headers like every commit whose changes touch only this file.
 

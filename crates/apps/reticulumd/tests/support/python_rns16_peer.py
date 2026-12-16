@@ -10,6 +10,9 @@ resolves the Rust destination and links to it, sending its own link id as
 the first packet; with --request-path as well it then sends two requests on
 that link, a 3-byte body that travels as a request packet and a body over
 the link MDU that travels as a request Resource.
+With --drop-part-requests N, a resource it sends ignores N part requests,
+never two in a row, so the receiver times out N times with an answered
+retry after each.
 
 The RNS log lines the transport thread prints to the same stdout are skipped
 by the Rust reader; diagnostics go to stderr.
@@ -62,6 +65,35 @@ def record_resource_adverts() -> None:
 
     RNS.ResourceAdvertisement.pack = recording_pack
     RNS.ResourceAdvertisement.unpack = staticmethod(recording_unpack)
+
+
+def drop_part_requests(count: int) -> None:
+    # Link hands every RESOURCE_REQ for an outgoing resource to
+    # Resource.request (RNS/Link.py:1218). A request that asks for more
+    # hashmap is always answered, so only a part request can stall a round.
+    request = RNS.Resource.request
+    lock = threading.Lock()
+    state = {"dropped": 0, "answered_since_drop": 0}
+
+    def dropping_request(self, request_data):
+        with lock:
+            drop = (
+                state["dropped"] < count
+                and state["answered_since_drop"] > 0
+                and request_data[0] == RNS.Resource.HASHMAP_IS_NOT_EXHAUSTED
+            )
+            if drop:
+                state["dropped"] += 1
+                state["answered_since_drop"] = 0
+            else:
+                state["answered_since_drop"] += 1
+            dropped = state["dropped"]
+        if drop:
+            emit("part_request_dropped", resource_hash=self.hash.hex(), dropped=dropped)
+            return
+        request(self, request_data)
+
+    RNS.Resource.request = dropping_request
 
 
 class RustAnnounceHandler:
@@ -197,11 +229,14 @@ def main() -> int:
     parser.add_argument("--dial", action="store_true")
     parser.add_argument("--send-resource-size", type=int, default=0)
     parser.add_argument("--request-path", default="")
+    parser.add_argument("--drop-part-requests", type=int, default=0)
     parser.add_argument("--timeout", type=float, default=60.0)
     args = parser.parse_args()
     deadline = time.time() + args.timeout
 
     record_resource_adverts()
+    if args.drop_part_requests > 0:
+        drop_part_requests(args.drop_part_requests)
     reticulum = RNS.Reticulum(configdir=args.config_dir, loglevel=7)
     if not reticulum.is_connected_to_shared_instance:
         emit("error", reason="not a shared-instance client")

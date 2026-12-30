@@ -4,6 +4,9 @@
 const CONCURRENT_LINK_CALLS: usize = 6;
 /// Well inside the establishment timeout a displaced link would wait out.
 const CONCURRENT_LINK_ACTIVATION: Duration = Duration::from_secs(5);
+/// How long the listener is watched for a second link request after the shared link
+/// activates; a duplicate request still in flight would be registered within it.
+const CONCURRENT_LINK_DUPLICATE_WINDOW: Duration = Duration::from_millis(500);
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[deny(clippy::await_holding_invalid_type)]
@@ -50,6 +53,9 @@ async fn concurrent_link_calls_to_one_destination_share_one_link_that_activates(
     .await
     .expect("the shared link activates well inside the establishment timeout");
 
-    let in_links = listener.transport.get_handler().lock().await.in_links.len();
-    assert_eq!(in_links, 1, "one link request reached the listener for link {link_id}");
+    tokio::time::sleep(CONCURRENT_LINK_DUPLICATE_WINDOW).await;
+    let handler = listener.transport.get_handler();
+    let handler = handler.lock().await;
+    assert_eq!(handler.in_links.len(), 1, "one link request reached the listener");
+    assert!(handler.in_links.contains_key(&link_id), "the listener registered link {link_id}");
 }

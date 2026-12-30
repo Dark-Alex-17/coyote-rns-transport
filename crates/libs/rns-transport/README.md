@@ -2574,8 +2574,9 @@ of `0.19.2`:
   link (`transport/links_parts/transport_sections/link_open.rs`). Each call
   used to send its own link request, and the last link stored displaced
   the others, whose proofs then matched no out link, so they timed out at
-  their establishment timeout. A call that finds an open link stored while
-  it built its request now returns that link and sends nothing.
+  their establishment timeout. A call that finds a link that is not closed
+  stored while it built its request now returns that link and sends
+  nothing.
   `transport/tests_parts/two_transport_loopback_concurrent_link.rs` pins
   it over loopback TCP.
 - The Python-in-the-loop proof: `python_rns_1_6_interop_parts/concurrent_links.rs`

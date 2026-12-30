@@ -8,13 +8,56 @@ no library behaviour (a test-only change such as a fixture hardening or a
 test hygiene pass, release tooling, CI) is a Changed (or, for a deleted file,
 Removed) bullet of its own, marked as such.
 
-## Unreleased
+## 0.19.3 - 2026-12-30
 
 ### Changed
 
-- Release docs contract, test-only: the full-hash ledger pin in
-  `fork_publish_contract_parts/ledger_contract.rs` admits the reopened
-  `## Unreleased` section of `docs/fork/PATCHSET.md`.
+- The crate version is `0.19.3`; the discovery announce carries it in the
+  `TRANSPORT_VERS` field (`discovery/announce.rs`), so peers observe the fork
+  patch release through discovery. The bump is a patch one under the README
+  policy, as `0.19.2` was: the one change since `0.19.2` is a fix to the
+  out-link reuse of `Transport::link` (under `### Fixed`), with no public
+  item added, removed or changed, so there is no `### Breaking` subsection
+  and nothing for a consumer to opt into. `cargo semver-checks` against
+  `v0.19.2` reports 0 findings, so the patch-level run the release check
+  makes has nothing to report, and the release check runs it as
+  `tools/scripts/semver-major-findings-check.sh
+  coyote-rns-transport-v0.19.2 0`. The release contracts are pinned by
+  `crates/apps/reticulumd/tests/fork_publish_contract.rs` and
+  `fork_release_docs_contract.rs`; its
+  `fork_release_docs_contract_parts/release_0_19_3_probe.rs` pins the
+  heading date and its place as the first release heading, the subsection
+  set `### Changed`, `### Fixed` of this release with no `### Breaking`,
+  the `### Fixed` item by its pinning test, the patch digit and the semver
+  sentence above, the README patch-list order with the 0.19.3 block on top,
+  the eighteen parts the include-set bullet names, and the usage pins a
+  consumer reads cold: the ledger's release patch with its commits, the
+  README consumer note, the publish contract's two hand pins reading
+  `0.19.3` and the release artefacts ASCII with no plan ids; one more pin
+  holds the ledger's 0.19.3 section to exactly the commits of its range,
+  with the release patch citing no ledger-only commit.
+- Release docs contract, test-only: `fork_release_docs_contract.rs` includes
+  its tests from `fork_release_docs_contract_parts/`
+  (`crate_readme_sections.rs`, `readme_patch_list.rs`,
+  `release_0_17_0_probe.rs`, `release_0_17_0_probe2.rs`,
+  `release_0_17_0_probe3.rs`, `release_0_17_0_probe4.rs`,
+  `release_0_18_0_probe.rs`, `release_0_18_1_probe.rs`,
+  `release_0_18_2_probe.rs`, `release_0_18_3_probe.rs`,
+  `release_0_18_4_probe.rs`, `release_0_18_5_probe.rs`,
+  `release_0_19_0_probe.rs`, `release_0_19_1_probe.rs`,
+  `release_0_19_2_probe.rs`, `release_0_19_3_probe.rs`,
+  `release_notes_breaking.rs` and `request_layer_api_docs.rs`); the 0.19.3
+  block that opens the README patch list is pinned by
+  `release_0_19_3_probe.rs`, and the 0.19.2 probe keeps the 0.19.2 block as
+  a demoted block above the 0.19.1 and 0.19.0 blocks, keeps its date pin
+  and no longer claims the first release heading, the ledger opening, the
+  README dependency snippet or the publish contract's hand pins, which
+  `release_0_19_3_probe.rs` owns; its range pin closes on the
+  `coyote-rns-transport-v0.19.2` tag and skips without it. The label pins
+  in `fork_publish_contract_parts/ledger_contract.rs` read `0.19.3` first,
+  with no `Unreleased` label, since a release tree carries no stub; the
+  full-hash label pin covered the reopened `## Unreleased` section of
+  `docs/fork/PATCHSET.md` while the 0.19.3 work was in progress.
 
 ### Fixed
 

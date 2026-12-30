@@ -115,7 +115,7 @@ the fork. The licence is upstream's, see [Licence](#licence).
 
 ```toml
 [dependencies]
-coyote-rns-transport = "0.19.2"
+coyote-rns-transport = "0.19.3"
 ```
 
 ```rust
@@ -2567,8 +2567,22 @@ full `refs/tags/coyote-rns-transport-v<version>` ref, and
 
 `docs/fork/PATCHSET.md` is the single per-release ledger of every file changed
 since the previous release, with the commit that changed it and the upstream
-site; earlier sections carry the earlier patches. What `0.19.2` carries on top
-of `0.19.1`:
+site; earlier sections carry the earlier patches. What `0.19.3` carries on top
+of `0.19.2`:
+
+- Concurrent `Transport::link` calls to one destination share one out
+  link (`transport/links_parts/transport_sections/link_open.rs`). Each call
+  used to send its own link request, and the last link stored displaced
+  the others, whose proofs then matched no out link, so they timed out at
+  their establishment timeout. A call that finds an open link stored while
+  it built its request now returns that link and sends nothing.
+  `transport/tests_parts/two_transport_loopback_concurrent_link.rs` pins
+  it over loopback TCP.
+- For a consumer: pin `coyote-rns-transport = "0.19.3"`; there is nothing
+  to opt into. No public item changed, and callers that open links to one
+  destination at the same time no longer need to serialize those calls.
+
+What `0.19.2` carries on top of `0.19.1`:
 
 - The Resource receiver's retry budget: an inbound transfer resets its
   retry count whenever a new part arrives, as `Resource.receive_part`

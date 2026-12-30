@@ -30,11 +30,13 @@ per fork task.
 
 Every file changed since the `0.19.2` release and the patch each change
 belongs to. Patch ids: U1 is concurrent link reuse, U2 is ledger pin, U3 is
-Python-in-the-loop concurrent link reuse interop, U4 is toolchain lint. The
-`concurrent link reuse` patch is fork commits `6336a473` and `db787fea`.
+Python-in-the-loop concurrent link reuse interop, U4 is toolchain lint, U5
+is over-limit cancel probes. The `concurrent link reuse` patch is fork
+commits `6336a473` and `db787fea`.
 The `ledger pin` patch is fork commit `6a2c2aa2`. The `Python-in-the-loop
 concurrent link reuse interop` patch is fork commit `c385036b`. The
 `toolchain lint` patch is fork commits `26f648d3` and `0e13bbaf`.
+The `over-limit cancel probes` patch is fork commit `d17573a3`.
 The `release 0.19.3` patch carries no other id and is fork commits
 `e15cb55a`, `9fb1026a`, `1b31fcbd` and `2c5386d3`.
 
@@ -56,7 +58,7 @@ The `release 0.19.3` patch carries no other id and is fork commits
 | `crates/apps/rns-tools/Cargo.toml` | release 0.19.3 |
 | `crates/apps/rns-tools/src/bin/rngit_parts/network.rs` | toolchain lint |
 | `crates/libs/rns-rpc/src/rpc/daemon/sdk_paper_command_parts/rpcdaemon_sections/paper_uri_destination.rs` | toolchain lint |
-| `crates/libs/rns-transport/CHANGELOG.md` | concurrent link reuse, ledger pin, Python-in-the-loop concurrent link reuse interop, toolchain lint, release 0.19.3 |
+| `crates/libs/rns-transport/CHANGELOG.md` | concurrent link reuse, ledger pin, Python-in-the-loop concurrent link reuse interop, toolchain lint, over-limit cancel probes, release 0.19.3 |
 | `crates/libs/rns-transport/Cargo.toml` | release 0.19.3 |
 | `crates/libs/rns-transport/README.md` | concurrent link reuse, Python-in-the-loop concurrent link reuse interop, release 0.19.3 |
 | `crates/libs/rns-transport/fuzz/Cargo.lock` | release 0.19.3 |
@@ -65,7 +67,9 @@ The `release 0.19.3` patch carries no other id and is fork commits
 | `crates/libs/rns-transport/src/transport/links_parts/transport_sections/link_stamped.rs` | concurrent link reuse |
 | `crates/libs/rns-transport/src/transport/tests.rs` | concurrent link reuse |
 | `crates/libs/rns-transport/src/transport/tests_parts/two_transport_loopback_concurrent_link.rs` | concurrent link reuse |
-| `docs/fork/PATCHSET.md` | concurrent link reuse, ledger pin, Python-in-the-loop concurrent link reuse interop, toolchain lint, release 0.19.3 |
+| `crates/libs/rns-transport/src/transport/tests_parts/two_transport_loopback_requests_resource_form_sizes_probe10.rs` | over-limit cancel probes |
+| `crates/libs/rns-transport/src/transport/tests_parts/two_transport_loopback_requests_resource_form_sizes_probe11.rs` | over-limit cancel probes |
+| `docs/fork/PATCHSET.md` | concurrent link reuse, ledger pin, Python-in-the-loop concurrent link reuse interop, toolchain lint, over-limit cancel probes, release 0.19.3 |
 | `docs/getting-started.md` | release 0.19.3 |
 
 Fork commits `6336a473` and `db787fea`: U1, concurrent link reuse. `Transport::link`
@@ -131,6 +135,21 @@ uses `then_some` for the division of a bitrate already checked non-zero.
 The second moves the periodic cleanup test module of
 `crates/apps/rns-tools/src/bin/rngit_parts/network.rs` to the end of the
 file, where `items_after_test_module` wants it.
+
+Fork commit `d17573a3`: U5, over-limit cancel probes. No behaviour change.
+An over-limit response advertisement while the record is receiving a
+transfer sends two receiver cancels, the refusal of the advertisement and
+the cancel of the partial assembly (`RNS/Resource.py:157-162` and
+`RNS/Resource.py:1113-1139` at RNS 1.6.2), as two packets one after the
+other. The retry test in
+`transport/tests_parts/two_transport_loopback_requests_resource_form_sizes_probe10.rs`
+and both refusal steps in `..._probe11.rs` awaited one cancel, and
+`await_link_packets` returns once a 50 ms poll has seen that many, so a poll
+between the two packets left the second for the final no-further-cancel
+count, which read 1. Under load on Linux every failing run had seen one
+cancel at that step and every passing run two. The three steps now require
+exactly two, as `..._probe8.rs` already awaits for the same step, and the
+final count still requires none after them.
 
 Fork commits `e15cb55a`, `9fb1026a`, `1b31fcbd` and `2c5386d3`: release 0.19.3. The
 first bumps the crate version to 0.19.3 at every manifest and

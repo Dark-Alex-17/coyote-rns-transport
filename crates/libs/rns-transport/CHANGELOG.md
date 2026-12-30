@@ -64,6 +64,15 @@ Removed) bullet of its own, marked as such.
   clippy 0.1.101 flags a closure that only substitutes a value, and the
   rngit network module keeps its test module last, as
   `items_after_test_module` asks.
+- Test-only, no behaviour change: the over-limit refusal steps of
+  `transport/tests_parts/two_transport_loopback_requests_resource_form_sizes_probe10.rs`
+  and
+  `transport/tests_parts/two_transport_loopback_requests_resource_form_sizes_probe11.rs`
+  await both receiver cancels the refusal sends (the
+  refused advertisement and the partial assembly it cancels) before counting
+  further cancels, as the probe8 step does; they awaited one, and under load
+  the second could land after that poll and fail the final count, which
+  still requires none.
 
 ### Fixed
 

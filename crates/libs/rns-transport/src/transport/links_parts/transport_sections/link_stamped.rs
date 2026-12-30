@@ -159,7 +159,11 @@ impl Transport {
             destination
         );
         let link = Arc::new(Mutex::new(link));
-        self.handler.lock().await.out_links.insert(address, link.clone());
+        if let Some(open) = self.store_out_link(&address, &link).await {
+            log::debug!("tp({}): open link to {destination} stored meanwhile, request not sent", self.name);
+            slot.finish(Some(open.clone()));
+            return Ok(open);
+        }
         self.send_packet(packet).await;
         slot.finish(Some(link.clone()));
         Ok(link)
@@ -237,7 +241,7 @@ impl Transport {
         else {
             return Err(RnsError::NoPath);
         };
-        if let Some(newer) = self.store_restarted_out_link(&destination, link).await {
+        if let Some(newer) = self.store_out_link(&destination, link).await {
             log::debug!(
                 "tp({}): link {link_id} to {destination} was replaced while its new key was ground, not restarted",
                 self.name
@@ -278,8 +282,8 @@ impl Transport {
     /// Stores `link` as the out link for `destination` unless another open link holds
     /// the entry, which is returned instead. The handler guard is not held across the
     /// await on the entry's lock, so the entry is replaced only if it is still the one
-    /// checked, and a link [`Self::link`] stores meanwhile is never overwritten.
-    async fn store_restarted_out_link(
+    /// checked, and an open link another call stores meanwhile is never overwritten.
+    async fn store_out_link(
         &self,
         destination: &AddressHash,
         link: &Arc<Mutex<Link>>,

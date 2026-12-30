@@ -249,10 +249,11 @@ fn patchset_0_19_3_section(ledger: &str) -> &str {
 
 /// The first release section of the patch-set ledger is
 /// `## 0.19.3 (upstream 0.14.0)`; it opens on the files changed since
-/// `0.19.2`, its legend names the id-less `release 0.19.3` patch, and the
-/// table rows this file under `release 0.19.3`. The citations are `contains`
-/// checks so the ledger may cite later commits too; the only commits this
-/// pin cannot name are the ones that touch this file.
+/// `0.19.2`, its legend names the id-less `release 0.19.3` patch and cites
+/// the cut commit `e15cb55a` both there and in the release paragraph header,
+/// and the table rows this file under `release 0.19.3`. The citations are
+/// `contains` checks so the ledger may cite later commits too; the only
+/// commits this pin cannot name are the ones that touch this file.
 #[test]
 fn release_0_19_3_patchset_opens_on_the_release_patch() {
     let ledger = read_repo_file("docs/fork/PATCHSET.md");
@@ -267,13 +268,25 @@ fn release_0_19_3_patchset_opens_on_the_release_patch() {
         prose.contains("Every file changed since the `0.19.2` release"),
         "the 0.19.3 section opens on the files changed since 0.19.2"
     );
+    let release_marker = "The `release 0.19.3` patch carries no other id and is fork";
+    let release_legend_start =
+        prose.find(release_marker).expect("the 0.19.3 legend names the id-less release patch");
+    let release_legend = &prose[release_legend_start + release_marker.len()..];
+    let release_legend = &release_legend[..release_legend.find('.').expect("sentence end")];
     assert!(
-        prose.contains("The `release 0.19.3` patch carries no other id and is fork"),
-        "the 0.19.3 legend names the id-less release patch"
+        release_legend.contains("`e15cb55a`"),
+        "the `release 0.19.3` legend should cite the cut commit: {release_legend}"
     );
+    let release_label = ": release 0.19.3.";
+    let release_header_end =
+        prose.find(release_label).expect("the release paragraph header carries its label");
+    let release_header_start = prose[..release_header_end]
+        .rfind("Fork commit")
+        .expect("the release paragraph header opens on `Fork commit`");
+    let release_header = &prose[release_header_start..release_header_end];
     assert!(
-        prose.contains(": release 0.19.3."),
-        "the release paragraph header carries its label"
+        release_header.contains("`e15cb55a`"),
+        "the release paragraph header should cite the cut commit: {release_header}"
     );
     assert!(
         section.lines().any(|line| {

@@ -61,7 +61,9 @@ Removed) bullet of its own, marked as such.
 - Lint hygiene, no behaviour change: the next-hop metrics' `per_bit_latency`
   (`transport/links_parts/transport_sections/close_channel.rs`) uses
   `then_some` and the rns-rpc paper URI handler uses `map_or`, where stable
-  clippy 0.1.101 flags a closure that only substitutes a value.
+  clippy 0.1.101 flags a closure that only substitutes a value, and the
+  rngit network module keeps its test module last, as
+  `items_after_test_module` asks.
 
 ### Fixed
 

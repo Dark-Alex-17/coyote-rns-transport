@@ -34,7 +34,7 @@ Python-in-the-loop concurrent link reuse interop, U4 is toolchain lint. The
 `concurrent link reuse` patch is fork commits `6336a473` and `db787fea`.
 The `ledger pin` patch is fork commit `6a2c2aa2`. The `Python-in-the-loop
 concurrent link reuse interop` patch is fork commit `c385036b`. The
-`toolchain lint` patch is fork commit `26f648d3`.
+`toolchain lint` patch is fork commits `26f648d3` and `0e13bbaf`.
 The `release 0.19.3` patch carries no other id and is fork commits
 `e15cb55a`, `9fb1026a`, `1b31fcbd` and `2c5386d3`.
 
@@ -54,6 +54,7 @@ The `release 0.19.3` patch carries no other id and is fork commits
 | `crates/apps/reticulumd/tests/python_rns_1_6_interop_parts/harness.rs` | Python-in-the-loop concurrent link reuse interop |
 | `crates/apps/reticulumd/tests/support/python_rns16_peer.py` | Python-in-the-loop concurrent link reuse interop |
 | `crates/apps/rns-tools/Cargo.toml` | release 0.19.3 |
+| `crates/apps/rns-tools/src/bin/rngit_parts/network.rs` | toolchain lint |
 | `crates/libs/rns-rpc/src/rpc/daemon/sdk_paper_command_parts/rpcdaemon_sections/paper_uri_destination.rs` | toolchain lint |
 | `crates/libs/rns-transport/CHANGELOG.md` | concurrent link reuse, ledger pin, Python-in-the-loop concurrent link reuse interop, toolchain lint, release 0.19.3 |
 | `crates/libs/rns-transport/Cargo.toml` | release 0.19.3 |
@@ -120,13 +121,16 @@ ignored tests runs them against the pinned checkout. The crate
 `CHANGELOG.md` `### Fixed` bullet and the README 0.19.3 block name the
 proof.
 
-Fork commit `26f648d3`: U4, toolchain lint. No behaviour change. Stable
+Fork commits `26f648d3` and `0e13bbaf`: U4, toolchain lint. No behaviour change. Stable
 clippy 0.1.101 (rustc 1.101.0) flags two closures that only substitute a
 value: `map_or_else(|| parsed.uri.len(), Vec::len)` in
 `crates/libs/rns-rpc/src/rpc/daemon/sdk_paper_command_parts/rpcdaemon_sections/paper_uri_destination.rs`
 becomes `map_or`, and `per_bit_latency` in
 `crates/libs/rns-transport/src/transport/links_parts/transport_sections/close_channel.rs`
 uses `then_some` for the division of a bitrate already checked non-zero.
+The second moves the periodic cleanup test module of
+`crates/apps/rns-tools/src/bin/rngit_parts/network.rs` to the end of the
+file, where `items_after_test_module` wants it.
 
 Fork commits `e15cb55a`, `9fb1026a`, `1b31fcbd` and `2c5386d3`: release 0.19.3. The
 first bumps the crate version to 0.19.3 at every manifest and

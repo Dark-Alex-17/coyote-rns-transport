@@ -29,11 +29,13 @@ per fork task.
 ## 0.19.3 (upstream 0.14.0)
 
 Every file changed since the `0.19.2` release and the patch each change
-belongs to. Patch ids: U1 is concurrent link reuse, U2 is ledger pin. The
-`concurrent link reuse` patch is fork commit `6336a473`. The `ledger pin`
-patch is fork commit `6a2c2aa2`.
+belongs to. Patch ids: U1 is concurrent link reuse, U2 is ledger pin, U3 is
+Python-in-the-loop concurrent link reuse interop. The `concurrent link
+reuse` patch is fork commit `6336a473`. The `ledger pin` patch is fork
+commit `6a2c2aa2`. The `Python-in-the-loop concurrent link reuse interop`
+patch is fork commit `c385036b`.
 The `release 0.19.3` patch carries no other id and is fork commits
-`e15cb55a`, `9fb1026a` and `1b31fcbd`.
+`e15cb55a`, `9fb1026a`, `1b31fcbd` and `2c5386d3`.
 
 | File | Patch |
 | --- | --- |
@@ -46,16 +48,20 @@ The `release 0.19.3` patch carries no other id and is fork commits
 | `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/readme_patch_list.rs` | release 0.19.3 |
 | `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/release_0_19_2_probe.rs` | release 0.19.3 |
 | `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/release_0_19_3_probe.rs` | release 0.19.3 |
+| `crates/apps/reticulumd/tests/python_rns_1_6_interop.rs` | Python-in-the-loop concurrent link reuse interop |
+| `crates/apps/reticulumd/tests/python_rns_1_6_interop_parts/concurrent_links.rs` | Python-in-the-loop concurrent link reuse interop |
+| `crates/apps/reticulumd/tests/python_rns_1_6_interop_parts/harness.rs` | Python-in-the-loop concurrent link reuse interop |
+| `crates/apps/reticulumd/tests/support/python_rns16_peer.py` | Python-in-the-loop concurrent link reuse interop |
 | `crates/apps/rns-tools/Cargo.toml` | release 0.19.3 |
-| `crates/libs/rns-transport/CHANGELOG.md` | concurrent link reuse, ledger pin, release 0.19.3 |
+| `crates/libs/rns-transport/CHANGELOG.md` | concurrent link reuse, ledger pin, Python-in-the-loop concurrent link reuse interop, release 0.19.3 |
 | `crates/libs/rns-transport/Cargo.toml` | release 0.19.3 |
-| `crates/libs/rns-transport/README.md` | release 0.19.3 |
+| `crates/libs/rns-transport/README.md` | Python-in-the-loop concurrent link reuse interop, release 0.19.3 |
 | `crates/libs/rns-transport/fuzz/Cargo.lock` | release 0.19.3 |
 | `crates/libs/rns-transport/src/transport/links_parts/transport_sections/link_open.rs` | concurrent link reuse |
 | `crates/libs/rns-transport/src/transport/links_parts/transport_sections/link_stamped.rs` | concurrent link reuse |
 | `crates/libs/rns-transport/src/transport/tests.rs` | concurrent link reuse |
 | `crates/libs/rns-transport/src/transport/tests_parts/two_transport_loopback_concurrent_link.rs` | concurrent link reuse |
-| `docs/fork/PATCHSET.md` | concurrent link reuse, ledger pin, release 0.19.3 |
+| `docs/fork/PATCHSET.md` | concurrent link reuse, ledger pin, Python-in-the-loop concurrent link reuse interop, release 0.19.3 |
 | `docs/getting-started.md` | release 0.19.3 |
 
 Fork commit `6336a473`: U1, concurrent link reuse. `Transport::link`
@@ -83,7 +89,29 @@ open; the release patch below drops that label. The 0.19.2 range pin
 closed on its release tag and slices its section by heading, so no probe
 changed.
 
-Fork commits `e15cb55a`, `9fb1026a` and `1b31fcbd`: release 0.19.3. The
+Fork commit `c385036b`: U3, Python-in-the-loop concurrent link reuse
+interop. The live peer
+`crates/apps/reticulumd/tests/support/python_rns16_peer.py` gains
+`--link-cost`: its destination announces that link cost
+(`RNS/Destination.py:371` at RNS 1.6.2), and at 0 a link request needs no
+stamp (`RNS/Stamps.py:268-273`), so the Rust node sends a plain key and
+`Transport::link` takes the path U1 fixed; stamped requests to one
+destination already wait for one grind. `PeerOptions` in
+`python_rns_1_6_interop_parts/harness.rs` passes the cost, and
+`run_live_multi_thread` in `python_rns_1_6_interop.rs` runs a test on
+worker threads. The new part `python_rns_1_6_interop_parts/concurrent_links.rs`,
+run as `concurrent_links_share_one_link_local` and
+`concurrent_links_share_one_link_tcp`, starts four `link()` calls together
+on worker threads and requires one shared link that activates and echoes a
+packet, and exactly one `link_established` from Rust at the peer, which
+proves every valid request as a new link (`RNS/Destination.py:548-551`,
+`RNS/Link.py:190-232`). It fails on the code before U1. The tests carry
+the hil-pr ignore reason, so the `verify.yml` step that runs the binary's
+ignored tests runs them against the pinned checkout. The crate
+`CHANGELOG.md` `### Fixed` bullet and the README 0.19.3 block name the
+proof.
+
+Fork commits `e15cb55a`, `9fb1026a`, `1b31fcbd` and `2c5386d3`: release 0.19.3. The
 first bumps the crate version to 0.19.3 at every manifest and
 consumer-snippet site (`Cargo.toml`,
 `crates/libs/rns-transport/Cargo.toml`, `crates/apps/reticulumd/Cargo.toml`,
@@ -116,7 +144,10 @@ the `coyote-rns-transport-v0.19.2` tag only, skipping in so many words
 until the tag is reachable, since `HEAD` now carries commits that section
 does not cite. The third has `release_0_19_3_probe.rs` read `e15cb55a` in
 the release legend and its paragraph header, as the 0.19.2 probe reads its
-cut commit. The ledger commits that add and extend this section are
+cut commit. The fourth has the same probe require the `### Fixed` bullet
+and the README 0.19.3 block to name
+`python_rns_1_6_interop_parts/concurrent_links.rs`.
+The ledger commits that add and extend this section are
 omitted from the patch headers like every commit whose changes touch only
 this file.
 

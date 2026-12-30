@@ -8,6 +8,24 @@ no library behaviour (a test-only change such as a fixture hardening or a
 test hygiene pass, release tooling, CI) is a Changed (or, for a deleted file,
 Removed) bullet of its own, marked as such.
 
+## Unreleased
+
+### Changed
+
+- Release docs contract, test-only: the full-hash ledger pin in
+  `fork_publish_contract_parts/ledger_contract.rs` admits the reopened
+  `## Unreleased` section of `docs/fork/PATCHSET.md`.
+
+### Fixed
+
+- Concurrent `Transport::link` calls to one destination share one out link
+  (`transport/links_parts/transport_sections/link_open.rs`). Each call used
+  to send its own link request and the last one stored displaced the
+  others, whose proofs then matched no out link, so those links timed out.
+  A call that finds an open link stored while it built its request now
+  returns that link and sends nothing. Pinned by
+  `transport/tests_parts/two_transport_loopback_concurrent_link.rs`.
+
 ## 0.19.2 - 2026-12-15
 
 ### Changed

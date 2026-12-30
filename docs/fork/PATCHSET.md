@@ -26,6 +26,47 @@ parity rows this file plus the crate README `## Known divergences from
 Python RNS` are the parity ledger; `docs/status/*` matrices are not updated
 per fork task.
 
+## Unreleased (upstream 0.14.0)
+
+Every file changed since the `0.19.2` release and the patch each change
+belongs to. Patch ids: U1 is concurrent link reuse, U2 is ledger pin. The
+`concurrent link reuse` patch is fork commit `6336a473`. The `ledger pin`
+patch is fork commit `6a2c2aa2`.
+
+| File | Patch |
+| --- | --- |
+| `crates/apps/reticulumd/tests/fork_publish_contract_parts/ledger_contract.rs` | ledger pin |
+| `crates/libs/rns-transport/CHANGELOG.md` | concurrent link reuse, ledger pin |
+| `crates/libs/rns-transport/src/transport/links_parts/transport_sections/link_open.rs` | concurrent link reuse |
+| `crates/libs/rns-transport/src/transport/links_parts/transport_sections/link_stamped.rs` | concurrent link reuse |
+| `crates/libs/rns-transport/src/transport/tests.rs` | concurrent link reuse |
+| `crates/libs/rns-transport/src/transport/tests_parts/two_transport_loopback_concurrent_link.rs` | concurrent link reuse |
+| `docs/fork/PATCHSET.md` | concurrent link reuse, ledger pin |
+
+Fork commit `6336a473`: U1, concurrent link reuse. `Transport::link`
+(`crates/libs/rns-transport/src/transport/links_parts/transport_sections/link_open.rs`)
+read `out_links`, dropped the handler lock while it read the route and
+built its request, then stored the new link with no re-check, so
+concurrent calls to one destination each sent a link request and the last
+store displaced the others. A displaced link's proof matched no out link
+and the link timed out at its establishment timeout. The new link is now
+stored through `store_out_link` (renamed from `store_restarted_out_link`
+in `link_stamped.rs`), which keeps an open link another call stored
+meanwhile; the call returns that link and drops its own request unsent.
+`link_stamped` stores its new link the same way. Python RNS keeps no out
+link per destination (`RNS.Link` always opens a new one), so this is a fix
+to the upstream crate's reuse, not a parity change. The loopback test
+`concurrent_link_calls_to_one_destination_share_one_link_that_activates`
+in `transport/tests_parts/two_transport_loopback_concurrent_link.rs` fires
+six concurrent calls and requires one shared link, its activation within
+five seconds and one in-link at the listener.
+
+Fork commit `6a2c2aa2`: U2, ledger pin. The full-hash ledger pin in
+`crates/apps/reticulumd/tests/fork_publish_contract_parts/ledger_contract.rs`
+lists `Unreleased` ahead of the released sections while this section is
+open. The 0.19.2 range pin closes on its release tag and slices its
+section by heading, so no probe changed.
+
 ## 0.19.2 (upstream 0.14.0)
 
 Every file changed since the `0.19.1` release and the patch each change

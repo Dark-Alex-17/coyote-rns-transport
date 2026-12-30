@@ -59,8 +59,8 @@ fn release_0_19_3_subsections_run_changed_fixed() {
 }
 
 /// `### Fixed` of 0.19.3 is one bullet: concurrent `Transport::link` calls
-/// to one destination share one out link, citing the file that opens links
-/// and the loopback test that pins it.
+/// to one destination share one out link, citing the file that opens links,
+/// the loopback test that pins it and the Python-in-the-loop proof.
 #[test]
 fn release_0_19_3_fixed_names_the_concurrent_link_reuse() {
     let changelog = read_repo_file("crates/libs/rns-transport/CHANGELOG.md");
@@ -79,6 +79,7 @@ fn release_0_19_3_fixed_names_the_concurrent_link_reuse() {
         "`transport/links_parts/transport_sections/link_open.rs`",
         "returns that link and sends nothing",
         "`transport/tests_parts/two_transport_loopback_concurrent_link.rs`",
+        "`python_rns_1_6_interop_parts/concurrent_links.rs`",
     ] {
         assert!(bullet.contains(needle), "the 0.19.3 `### Fixed` bullet should say {needle:?}");
     }
@@ -171,10 +172,10 @@ fn readme_0_19_3_block(readme: &str) -> &str {
 
 /// The README patch list opens with the 0.19.3 block and runs 0.19.3, then
 /// 0.19.2, then 0.19.1; the block names the shared out link with the file
-/// that opens links and its pinning test, and its last bullet is the
-/// consumer note, which pins the release and says there is nothing to opt
-/// into; the dependency snippet pins the release and no 0.19.2 snippet
-/// survives.
+/// that opens links, its pinning test and its Python-in-the-loop proof, and
+/// its last bullet is the consumer note, which pins the release and says
+/// there is nothing to opt into; the dependency snippet pins the release and
+/// no 0.19.2 snippet survives.
 #[test]
 fn release_0_19_3_readme_patch_list_opens_on_the_block_and_its_consumer_note() {
     let readme = read_repo_file("crates/libs/rns-transport/README.md");
@@ -210,6 +211,7 @@ fn release_0_19_3_readme_patch_list_opens_on_the_block_and_its_consumer_note() {
         "`Transport::link`",
         "`transport/links_parts/transport_sections/link_open.rs`",
         "`transport/tests_parts/two_transport_loopback_concurrent_link.rs`",
+        "`python_rns_1_6_interop_parts/concurrent_links.rs`",
     ] {
         assert!(body.contains(needle), "the README 0.19.3 block should say {needle:?}");
     }

@@ -26,22 +26,37 @@ parity rows this file plus the crate README `## Known divergences from
 Python RNS` are the parity ledger; `docs/status/*` matrices are not updated
 per fork task.
 
-## Unreleased (upstream 0.14.0)
+## 0.19.3 (upstream 0.14.0)
 
 Every file changed since the `0.19.2` release and the patch each change
 belongs to. Patch ids: U1 is concurrent link reuse, U2 is ledger pin. The
 `concurrent link reuse` patch is fork commit `6336a473`. The `ledger pin`
 patch is fork commit `6a2c2aa2`.
+The `release 0.19.3` patch carries no other id and is fork commits
+`e15cb55a`, `9fb1026a` and `1b31fcbd`.
 
 | File | Patch |
 | --- | --- |
-| `crates/apps/reticulumd/tests/fork_publish_contract_parts/ledger_contract.rs` | ledger pin |
-| `crates/libs/rns-transport/CHANGELOG.md` | concurrent link reuse, ledger pin |
+| `Cargo.lock` | release 0.19.3 |
+| `Cargo.toml` | release 0.19.3 |
+| `crates/apps/reticulumd/Cargo.toml` | release 0.19.3 |
+| `crates/apps/reticulumd/tests/fork_publish_contract.rs` | release 0.19.3 |
+| `crates/apps/reticulumd/tests/fork_publish_contract_parts/ledger_contract.rs` | ledger pin, release 0.19.3 |
+| `crates/apps/reticulumd/tests/fork_release_docs_contract.rs` | release 0.19.3 |
+| `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/readme_patch_list.rs` | release 0.19.3 |
+| `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/release_0_19_2_probe.rs` | release 0.19.3 |
+| `crates/apps/reticulumd/tests/fork_release_docs_contract_parts/release_0_19_3_probe.rs` | release 0.19.3 |
+| `crates/apps/rns-tools/Cargo.toml` | release 0.19.3 |
+| `crates/libs/rns-transport/CHANGELOG.md` | concurrent link reuse, ledger pin, release 0.19.3 |
+| `crates/libs/rns-transport/Cargo.toml` | release 0.19.3 |
+| `crates/libs/rns-transport/README.md` | release 0.19.3 |
+| `crates/libs/rns-transport/fuzz/Cargo.lock` | release 0.19.3 |
 | `crates/libs/rns-transport/src/transport/links_parts/transport_sections/link_open.rs` | concurrent link reuse |
 | `crates/libs/rns-transport/src/transport/links_parts/transport_sections/link_stamped.rs` | concurrent link reuse |
 | `crates/libs/rns-transport/src/transport/tests.rs` | concurrent link reuse |
 | `crates/libs/rns-transport/src/transport/tests_parts/two_transport_loopback_concurrent_link.rs` | concurrent link reuse |
-| `docs/fork/PATCHSET.md` | concurrent link reuse, ledger pin |
+| `docs/fork/PATCHSET.md` | concurrent link reuse, ledger pin, release 0.19.3 |
+| `docs/getting-started.md` | release 0.19.3 |
 
 Fork commit `6336a473`: U1, concurrent link reuse. `Transport::link`
 (`crates/libs/rns-transport/src/transport/links_parts/transport_sections/link_open.rs`)
@@ -63,9 +78,47 @@ five seconds and one in-link at the listener.
 
 Fork commit `6a2c2aa2`: U2, ledger pin. The full-hash ledger pin in
 `crates/apps/reticulumd/tests/fork_publish_contract_parts/ledger_contract.rs`
-lists `Unreleased` ahead of the released sections while this section is
-open. The 0.19.2 range pin closes on its release tag and slices its
-section by heading, so no probe changed.
+listed `Unreleased` ahead of the released sections while this section was
+open; the release patch below drops that label. The 0.19.2 range pin
+closed on its release tag and slices its section by heading, so no probe
+changed.
+
+Fork commits `e15cb55a`, `9fb1026a` and `1b31fcbd`: release 0.19.3. The
+first bumps the crate version to 0.19.3 at every manifest and
+consumer-snippet site (`Cargo.toml`,
+`crates/libs/rns-transport/Cargo.toml`, `crates/apps/reticulumd/Cargo.toml`,
+`crates/apps/rns-tools/Cargo.toml`, the snippet in
+`crates/libs/rns-transport/README.md` and `docs/getting-started.md`) and in
+`Cargo.lock` and `crates/libs/rns-transport/fuzz/Cargo.lock`, where each
+lock changes only its version line, and retargets the two hand pins in
+`crates/apps/reticulumd/tests/fork_publish_contract.rs` to `0.19.3`; the
+root `VERSION` file stays. In the same commit it renames the crate
+`CHANGELOG.md` `## Unreleased` section to `## 0.19.3 - 2026-12-30`, with
+`### Changed` opening on the version bullet (0 semver findings against
+`v0.19.2`) and the restated include-set bullet naming eighteen parts,
+which reads the ledger pin in the past tense, and `### Fixed` keeping the
+concurrent link reuse bullet; it adds the 0.19.3 block to the
+`## Patch list` of the crate README, folded into the intro sentence with
+the 0.19.2 block left as a standalone paragraph. The full-hash label pin
+in `ledger_contract.rs` drops `Unreleased` and returns its doc to the
+release-tree wording, and both label pins read `0.19.3` first; the
+`release_0_19_2_probe.rs` date pin keeps only its `contains` check, its
+ledger pin slices the 0.19.2 section by heading, its patch-list pin keeps
+the 0.19.2 block's order and consumer note without the opening and
+dependency snippet pins, and its hand-pins test moves to the new
+`release_0_19_3_probe.rs`, included from `fork_release_docs_contract.rs`,
+which also holds this section to exactly the commits of
+`coyote-rns-transport-v0.19.2` up to the `coyote-rns-transport-v0.19.3`
+tag once that is reachable and `HEAD` before; `readme_patch_list.rs`
+names the four probes that pin the 0.19.3, 0.19.2, 0.19.1 and 0.19.0
+blocks. The second closes the range pin in `release_0_19_2_probe.rs` on
+the `coyote-rns-transport-v0.19.2` tag only, skipping in so many words
+until the tag is reachable, since `HEAD` now carries commits that section
+does not cite. The third has `release_0_19_3_probe.rs` read `e15cb55a` in
+the release legend and its paragraph header, as the 0.19.2 probe reads its
+cut commit. The ledger commits that add and extend this section are
+omitted from the patch headers like every commit whose changes touch only
+this file.
 
 ## 0.19.2 (upstream 0.14.0)
 

@@ -45,6 +45,7 @@ include!("python_rns_1_6_interop_parts/resources.rs");
 include!("python_rns_1_6_interop_parts/rate_table.rs");
 include!("python_rns_1_6_interop_parts/requests.rs");
 include!("python_rns_1_6_interop_parts/resource_retry_budget.rs");
+include!("python_rns_1_6_interop_parts/concurrent_links.rs");
 
 fn assert_pinned_checkout(repo: &Path) {
     let revision = Command::new("git")
@@ -64,6 +65,19 @@ fn run_live(test: impl Future<Output = ()>) {
     assert_pinned_checkout(&interop_paths().reticulum_py_repo);
     let runtime =
         tokio::runtime::Builder::new_current_thread().enable_all().build().expect("tokio runtime");
+    runtime.block_on(test);
+}
+
+// As `run_live`, on worker threads, for a test whose tasks must run in
+// parallel.
+fn run_live_multi_thread(test: impl Future<Output = ()>) {
+    let _interop = interop_lock();
+    assert_pinned_checkout(&interop_paths().reticulum_py_repo);
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(4)
+        .enable_all()
+        .build()
+        .expect("tokio runtime");
     runtime.block_on(test);
 }
 
@@ -131,4 +145,16 @@ fn request_data_bytes_both_forms_local() {
 #[ignore = "requires RETICULUM_PY_REPO at the pinned Python Reticulum 1.6.2 checkout and LXMF_PYTHON_BIN; CI runs it in the verify.yml hil-pr step"]
 fn resource_retry_budget_resets_on_new_parts_local() {
     run_live(run_resource_retry_budget_resets_on_new_parts(Topology::LocalClient));
+}
+
+#[test]
+#[ignore = "requires RETICULUM_PY_REPO at the pinned Python Reticulum 1.6.2 checkout and LXMF_PYTHON_BIN; CI runs it in the verify.yml hil-pr step"]
+fn concurrent_links_share_one_link_local() {
+    run_live_multi_thread(run_concurrent_links_share_one_link(Topology::LocalClient));
+}
+
+#[test]
+#[ignore = "requires RETICULUM_PY_REPO at the pinned Python Reticulum 1.6.2 checkout and LXMF_PYTHON_BIN; CI runs it in the verify.yml hil-pr step"]
+fn concurrent_links_share_one_link_tcp() {
+    run_live_multi_thread(run_concurrent_links_share_one_link(Topology::TcpClient));
 }

@@ -230,6 +230,7 @@ def main() -> int:
     parser.add_argument("--send-resource-size", type=int, default=0)
     parser.add_argument("--request-path", default="")
     parser.add_argument("--drop-part-requests", type=int, default=0)
+    parser.add_argument("--link-cost", type=float, default=None)
     parser.add_argument("--timeout", type=float, default=60.0)
     args = parser.parse_args()
     deadline = time.time() + args.timeout
@@ -255,6 +256,11 @@ def main() -> int:
     # (RNS/Transport.py:1011-1014,1491-1493) and could reach a Rust node
     # that attaches in between.
     destination.set_default_app_data(bytes.fromhex(args.app_data_hex))
+    # Announced in that path response (RNS/Destination.py:371); at cost 0
+    # a request needs no stamp (RNS/Stamps.py:268-273), so the Rust node
+    # sends a plain key.
+    if args.link_cost is not None:
+        destination.set_link_cost(args.link_cost)
     destination.set_link_established_callback(lambda link: peer.established(link, False))
     rust_hash = bytes.fromhex(args.rust_destination_hash) if args.rust_destination_hash else None
     if rust_hash is not None:

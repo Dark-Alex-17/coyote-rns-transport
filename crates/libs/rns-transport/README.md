@@ -2578,6 +2578,11 @@ of `0.19.2`:
   it built its request now returns that link and sends nothing.
   `transport/tests_parts/two_transport_loopback_concurrent_link.rs` pins
   it over loopback TCP.
+- The Python-in-the-loop proof: `python_rns_1_6_interop_parts/concurrent_links.rs`
+  starts four `Transport::link` calls together on worker threads to a
+  Python RNS 1.6.2 peer behind a pinned rnsd, which announces a link cost
+  of 0 so the requests carry a plain key; all four share one link and the
+  peer accepts exactly one link from Rust.
 - For a consumer: pin `coyote-rns-transport = "0.19.3"`; there is nothing
   to opt into. No public item changed, and callers that open links to one
   destination at the same time no longer need to serialize those calls.

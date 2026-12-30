@@ -67,7 +67,13 @@ Removed) bullet of its own, marked as such.
   others, whose proofs then matched no out link, so those links timed out.
   A call that finds an open link stored while it built its request now
   returns that link and sends nothing. Pinned by
-  `transport/tests_parts/two_transport_loopback_concurrent_link.rs`.
+  `transport/tests_parts/two_transport_loopback_concurrent_link.rs`, and
+  against a pinned Python RNS 1.6.2 rnsd by
+  `python_rns_1_6_interop_parts/concurrent_links.rs` in the reticulumd
+  `python_rns_1_6_interop` binary (four calls started together on worker
+  threads to a peer that announces a link cost of 0 share one link, and
+  the peer, given `--link-cost 0` in `support/python_rns16_peer.py`,
+  accepts exactly one link from Rust).
 
 ## 0.19.2 - 2026-12-15
 

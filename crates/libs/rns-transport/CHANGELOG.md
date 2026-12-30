@@ -15,12 +15,12 @@ Removed) bullet of its own, marked as such.
 - The crate version is `0.19.3`; the discovery announce carries it in the
   `TRANSPORT_VERS` field (`discovery/announce.rs`), so peers observe the fork
   patch release through discovery. The bump is a patch one under the README
-  policy, as `0.19.2` was: the one change since `0.19.2` is a fix to the
-  out-link reuse of `Transport::link` (under `### Fixed`), with no public
-  item added, removed or changed, so there is no `### Breaking` subsection
-  and nothing for a consumer to opt into. `cargo semver-checks` against
-  `v0.19.2` reports 0 findings, so the patch-level run the release check
-  makes has nothing to report, and the release check runs it as
+  policy, as `0.19.2` was: the one behaviour change since `0.19.2` is a fix
+  to the out-link reuse of `Transport::link` (under `### Fixed`), with no
+  public item added, removed or changed, so there is no `### Breaking`
+  subsection and nothing for a consumer to opt into. `cargo semver-checks`
+  against `v0.19.2` reports 0 findings, so the patch-level run the release
+  check makes has nothing to report, and the release check runs it as
   `tools/scripts/semver-major-findings-check.sh
   coyote-rns-transport-v0.19.2 0`. The release contracts are pinned by
   `crates/apps/reticulumd/tests/fork_publish_contract.rs` and
@@ -58,6 +58,10 @@ Removed) bullet of its own, marked as such.
   with no `Unreleased` label, since a release tree carries no stub; the
   full-hash label pin covered the reopened `## Unreleased` section of
   `docs/fork/PATCHSET.md` while the 0.19.3 work was in progress.
+- Lint hygiene, no behaviour change: the next-hop metrics' `per_bit_latency`
+  (`transport/links_parts/transport_sections/close_channel.rs`) uses
+  `then_some` and the rns-rpc paper URI handler uses `map_or`, where stable
+  clippy 0.1.101 flags a closure that only substitutes a value.
 
 ### Fixed
 
@@ -65,8 +69,8 @@ Removed) bullet of its own, marked as such.
   (`transport/links_parts/transport_sections/link_open.rs`). Each call used
   to send its own link request and the last one stored displaced the
   others, whose proofs then matched no out link, so those links timed out.
-  A call that finds an open link stored while it built its request now
-  returns that link and sends nothing. Pinned by
+  A call that finds a link that is not closed stored while it built its
+  request now returns that link and sends nothing. Pinned by
   `transport/tests_parts/two_transport_loopback_concurrent_link.rs`, and
   against a pinned Python RNS 1.6.2 rnsd by
   `python_rns_1_6_interop_parts/concurrent_links.rs` in the reticulumd

@@ -30,10 +30,11 @@ per fork task.
 
 Every file changed since the `0.19.2` release and the patch each change
 belongs to. Patch ids: U1 is concurrent link reuse, U2 is ledger pin, U3 is
-Python-in-the-loop concurrent link reuse interop. The `concurrent link
-reuse` patch is fork commit `6336a473`. The `ledger pin` patch is fork
-commit `6a2c2aa2`. The `Python-in-the-loop concurrent link reuse interop`
-patch is fork commit `c385036b`.
+Python-in-the-loop concurrent link reuse interop, U4 is toolchain lint. The
+`concurrent link reuse` patch is fork commits `6336a473` and `db787fea`.
+The `ledger pin` patch is fork commit `6a2c2aa2`. The `Python-in-the-loop
+concurrent link reuse interop` patch is fork commit `c385036b`. The
+`toolchain lint` patch is fork commit `26f648d3`.
 The `release 0.19.3` patch carries no other id and is fork commits
 `e15cb55a`, `9fb1026a`, `1b31fcbd` and `2c5386d3`.
 
@@ -53,18 +54,20 @@ The `release 0.19.3` patch carries no other id and is fork commits
 | `crates/apps/reticulumd/tests/python_rns_1_6_interop_parts/harness.rs` | Python-in-the-loop concurrent link reuse interop |
 | `crates/apps/reticulumd/tests/support/python_rns16_peer.py` | Python-in-the-loop concurrent link reuse interop |
 | `crates/apps/rns-tools/Cargo.toml` | release 0.19.3 |
-| `crates/libs/rns-transport/CHANGELOG.md` | concurrent link reuse, ledger pin, Python-in-the-loop concurrent link reuse interop, release 0.19.3 |
+| `crates/libs/rns-rpc/src/rpc/daemon/sdk_paper_command_parts/rpcdaemon_sections/paper_uri_destination.rs` | toolchain lint |
+| `crates/libs/rns-transport/CHANGELOG.md` | concurrent link reuse, ledger pin, Python-in-the-loop concurrent link reuse interop, toolchain lint, release 0.19.3 |
 | `crates/libs/rns-transport/Cargo.toml` | release 0.19.3 |
-| `crates/libs/rns-transport/README.md` | Python-in-the-loop concurrent link reuse interop, release 0.19.3 |
+| `crates/libs/rns-transport/README.md` | concurrent link reuse, Python-in-the-loop concurrent link reuse interop, release 0.19.3 |
 | `crates/libs/rns-transport/fuzz/Cargo.lock` | release 0.19.3 |
+| `crates/libs/rns-transport/src/transport/links_parts/transport_sections/close_channel.rs` | toolchain lint |
 | `crates/libs/rns-transport/src/transport/links_parts/transport_sections/link_open.rs` | concurrent link reuse |
 | `crates/libs/rns-transport/src/transport/links_parts/transport_sections/link_stamped.rs` | concurrent link reuse |
 | `crates/libs/rns-transport/src/transport/tests.rs` | concurrent link reuse |
 | `crates/libs/rns-transport/src/transport/tests_parts/two_transport_loopback_concurrent_link.rs` | concurrent link reuse |
-| `docs/fork/PATCHSET.md` | concurrent link reuse, ledger pin, Python-in-the-loop concurrent link reuse interop, release 0.19.3 |
+| `docs/fork/PATCHSET.md` | concurrent link reuse, ledger pin, Python-in-the-loop concurrent link reuse interop, toolchain lint, release 0.19.3 |
 | `docs/getting-started.md` | release 0.19.3 |
 
-Fork commit `6336a473`: U1, concurrent link reuse. `Transport::link`
+Fork commits `6336a473` and `db787fea`: U1, concurrent link reuse. `Transport::link`
 (`crates/libs/rns-transport/src/transport/links_parts/transport_sections/link_open.rs`)
 read `out_links`, dropped the handler lock while it read the route and
 built its request, then stored the new link with no re-check, so
@@ -72,15 +75,21 @@ concurrent calls to one destination each sent a link request and the last
 store displaced the others. A displaced link's proof matched no out link
 and the link timed out at its establishment timeout. The new link is now
 stored through `store_out_link` (renamed from `store_restarted_out_link`
-in `link_stamped.rs`), which keeps an open link another call stored
-meanwhile; the call returns that link and drops its own request unsent.
+in `link_stamped.rs`), which keeps a link that is not closed when another
+call stored it meanwhile; the call returns that link and drops its own
+request unsent.
 `link_stamped` stores its new link the same way. Python RNS keeps no out
 link per destination (`RNS.Link` always opens a new one), so this is a fix
 to the upstream crate's reuse, not a parity change. The loopback test
 `concurrent_link_calls_to_one_destination_share_one_link_that_activates`
 in `transport/tests_parts/two_transport_loopback_concurrent_link.rs` fires
 six concurrent calls and requires one shared link, its activation within
-five seconds and one in-link at the listener.
+five seconds and one in-link at the listener. The second has that test
+wait 500 ms after the activation, so a duplicate request still in flight
+would be registered before the in-links are counted, and require the
+listener's in-links to hold the shared link id, as the stamped loopback
+test does; it also has the README 0.19.3 block say a link that is not
+closed.
 
 Fork commit `6a2c2aa2`: U2, ledger pin. The full-hash ledger pin in
 `crates/apps/reticulumd/tests/fork_publish_contract_parts/ledger_contract.rs`
@@ -110,6 +119,14 @@ the hil-pr ignore reason, so the `verify.yml` step that runs the binary's
 ignored tests runs them against the pinned checkout. The crate
 `CHANGELOG.md` `### Fixed` bullet and the README 0.19.3 block name the
 proof.
+
+Fork commit `26f648d3`: U4, toolchain lint. No behaviour change. Stable
+clippy 0.1.101 (rustc 1.101.0) flags two closures that only substitute a
+value: `map_or_else(|| parsed.uri.len(), Vec::len)` in
+`crates/libs/rns-rpc/src/rpc/daemon/sdk_paper_command_parts/rpcdaemon_sections/paper_uri_destination.rs`
+becomes `map_or`, and `per_bit_latency` in
+`crates/libs/rns-transport/src/transport/links_parts/transport_sections/close_channel.rs`
+uses `then_some` for the division of a bitrate already checked non-zero.
 
 Fork commits `e15cb55a`, `9fb1026a`, `1b31fcbd` and `2c5386d3`: release 0.19.3. The
 first bumps the crate version to 0.19.3 at every manifest and

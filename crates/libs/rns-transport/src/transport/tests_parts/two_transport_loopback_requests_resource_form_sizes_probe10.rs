@@ -86,10 +86,16 @@ async fn two_transport_loopback_request_resource_form_sizes_probe10_owed_cancel_
     await_link_packets(&mut part_request_tap, link_id, PacketContext::ResourceRequest, 1).await;
 
     // Over the kept limit: refused at its advertisement, and the record was receiving the
-    // re-admitted transfer, so that partial assembly is cancelled with it.
+    // re-admitted transfer, so that partial assembly is cancelled with it: two receiver
+    // cancels, sent one after the other, so both are awaited before the tap is counted.
     let over = sizes_cancel_unbacked_response_advertisement(id, SIZES_OVER_D);
     inject_advertisement_from_listener(&pair, &over).await;
-    await_link_packets(&mut listener_tap, link_id, PacketContext::ResourceReceiverCancel, 1).await;
+    assert_eq!(
+        await_link_packets(&mut listener_tap, link_id, PacketContext::ResourceReceiverCancel, 2)
+            .await,
+        2,
+        "the refusal and the partial assembly's cancel leave the connector"
+    );
     sizes_probe8_await_inbound_failed(&mut events, link_id, id, advertisement.hash).await;
 
     sizes_assert_link_still_answers(&pair).await;

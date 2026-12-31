@@ -477,6 +477,7 @@ struct PeerOptions<'a> {
     send_resource_size: usize,
     request_path: &'a str,
     drop_part_requests: usize,
+    link_cost: Option<f64>,
 }
 
 // A second local client of rnsd running `support/python_rns16_peer.py`;
@@ -508,6 +509,9 @@ impl Peer {
             .env("PYTHONPATH", &paths.reticulum_py_repo);
         if options.dial {
             command.arg("--dial");
+        }
+        if let Some(cost) = options.link_cost {
+            command.args(["--link-cost", &cost.to_string()]);
         }
         let process = Process::spawn("python peer".to_string(), &mut command);
         let ready = process

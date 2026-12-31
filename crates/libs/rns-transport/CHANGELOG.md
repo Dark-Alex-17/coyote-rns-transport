@@ -8,6 +8,88 @@ no library behaviour (a test-only change such as a fixture hardening or a
 test hygiene pass, release tooling, CI) is a Changed (or, for a deleted file,
 Removed) bullet of its own, marked as such.
 
+## 0.19.3 - 2026-12-30
+
+### Changed
+
+- The crate version is `0.19.3`; the discovery announce carries it in the
+  `TRANSPORT_VERS` field (`discovery/announce.rs`), so peers observe the fork
+  patch release through discovery. The bump is a patch one under the README
+  policy, as `0.19.2` was: the one behaviour change since `0.19.2` is a fix
+  to the out-link reuse of `Transport::link` (under `### Fixed`), with no
+  public item added, removed or changed, so there is no `### Breaking`
+  subsection and nothing for a consumer to opt into. `cargo semver-checks`
+  against `v0.19.2` reports 0 findings, so the patch-level run the release
+  check makes has nothing to report, and the release check runs it as
+  `tools/scripts/semver-major-findings-check.sh
+  coyote-rns-transport-v0.19.2 0`. The release contracts are pinned by
+  `crates/apps/reticulumd/tests/fork_publish_contract.rs` and
+  `fork_release_docs_contract.rs`; its
+  `fork_release_docs_contract_parts/release_0_19_3_probe.rs` pins the
+  heading date and its place as the first release heading, the subsection
+  set `### Changed`, `### Fixed` of this release with no `### Breaking`,
+  the `### Fixed` item by its pinning test, the patch digit and the semver
+  sentence above, the README patch-list order with the 0.19.3 block on top,
+  the eighteen parts the include-set bullet names, and the usage pins a
+  consumer reads cold: the ledger's release patch with its commits, the
+  README consumer note, the publish contract's two hand pins reading
+  `0.19.3` and the release artefacts ASCII with no plan ids; one more pin
+  holds the ledger's 0.19.3 section to exactly the commits of its range,
+  with the release patch citing no ledger-only commit.
+- Release docs contract, test-only: `fork_release_docs_contract.rs` includes
+  its tests from `fork_release_docs_contract_parts/`
+  (`crate_readme_sections.rs`, `readme_patch_list.rs`,
+  `release_0_17_0_probe.rs`, `release_0_17_0_probe2.rs`,
+  `release_0_17_0_probe3.rs`, `release_0_17_0_probe4.rs`,
+  `release_0_18_0_probe.rs`, `release_0_18_1_probe.rs`,
+  `release_0_18_2_probe.rs`, `release_0_18_3_probe.rs`,
+  `release_0_18_4_probe.rs`, `release_0_18_5_probe.rs`,
+  `release_0_19_0_probe.rs`, `release_0_19_1_probe.rs`,
+  `release_0_19_2_probe.rs`, `release_0_19_3_probe.rs`,
+  `release_notes_breaking.rs` and `request_layer_api_docs.rs`); the 0.19.3
+  block that opens the README patch list is pinned by
+  `release_0_19_3_probe.rs`, and the 0.19.2 probe keeps the 0.19.2 block as
+  a demoted block above the 0.19.1 and 0.19.0 blocks, keeps its date pin
+  and no longer claims the first release heading, the ledger opening, the
+  README dependency snippet or the publish contract's hand pins, which
+  `release_0_19_3_probe.rs` owns; its range pin closes on the
+  `coyote-rns-transport-v0.19.2` tag and skips without it. The label pins
+  in `fork_publish_contract_parts/ledger_contract.rs` read `0.19.3` first,
+  with no `Unreleased` label, since a release tree carries no stub; the
+  full-hash label pin covered the reopened `## Unreleased` section of
+  `docs/fork/PATCHSET.md` while the 0.19.3 work was in progress.
+- Lint hygiene, no behaviour change: the next-hop metrics' `per_bit_latency`
+  (`transport/links_parts/transport_sections/close_channel.rs`) uses
+  `then_some` and the rns-rpc paper URI handler uses `map_or`, where stable
+  clippy 0.1.101 flags a closure that only substitutes a value, and the
+  rngit network module keeps its test module last, as
+  `items_after_test_module` asks.
+- Test-only, no behaviour change: the over-limit refusal steps of
+  `transport/tests_parts/two_transport_loopback_requests_resource_form_sizes_probe10.rs`
+  and
+  `transport/tests_parts/two_transport_loopback_requests_resource_form_sizes_probe11.rs`
+  await both receiver cancels the refusal sends (the
+  refused advertisement and the partial assembly it cancels) before counting
+  further cancels, as the probe8 step does; they awaited one, and under load
+  the second could land after that poll and fail the final count, which
+  still requires none.
+
+### Fixed
+
+- Concurrent `Transport::link` calls to one destination share one out link
+  (`transport/links_parts/transport_sections/link_open.rs`). Each call used
+  to send its own link request and the last one stored displaced the
+  others, whose proofs then matched no out link, so those links timed out.
+  A call that finds a link that is not closed stored while it built its
+  request now returns that link and sends nothing. Pinned by
+  `transport/tests_parts/two_transport_loopback_concurrent_link.rs`, and
+  against a pinned Python RNS 1.6.2 rnsd by
+  `python_rns_1_6_interop_parts/concurrent_links.rs` in the reticulumd
+  `python_rns_1_6_interop` binary (four calls started together on worker
+  threads to a peer that announces a link cost of 0 share one link, and
+  the peer, given `--link-cost 0` in `support/python_rns16_peer.py`,
+  accepts exactly one link from Rust).
+
 ## 0.19.2 - 2026-12-15
 
 ### Changed

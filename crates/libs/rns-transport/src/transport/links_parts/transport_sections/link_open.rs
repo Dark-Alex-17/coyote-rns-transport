@@ -3,7 +3,10 @@
 
 impl Transport {
     /// Opens an outbound link to `destination`, reusing an existing open
-    /// out-link when there is one.
+    /// out-link when there is one. Calls for the same destination made at
+    /// the same time share one link: a call that finds an open link stored
+    /// while it built its request returns that link and drops its own
+    /// request unsent.
     ///
     /// Fails with [`RnsError::NoPath`] when the path table has no next hop
     /// for the destination and this transport does not broadcast: the request
@@ -85,7 +88,14 @@ impl Transport {
 
         let link = Arc::new(Mutex::new(link));
 
-        self.handler.lock().await.out_links.insert(destination.address_hash, link.clone());
+        if let Some(open) = self.store_out_link(&destination.address_hash, &link).await {
+            log::debug!(
+                "tp({}): open link to {} stored meanwhile, request not sent",
+                self.name,
+                destination
+            );
+            return Ok(open);
+        }
 
         self.send_packet(packet).await;
 
